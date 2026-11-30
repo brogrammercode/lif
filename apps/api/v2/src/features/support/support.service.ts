@@ -6,8 +6,11 @@ import type { MessageInput, TicketInput } from './dto/support.dto.js';
 @Injectable()
 export class SupportService {
   constructor(private readonly supportRepository: SupportRepository) {}
-  readonly get_support_tickets = (user_id: string) =>
-    this.supportRepository.list_tickets(user_id);
+  readonly get_support_tickets = (
+    user_id: string,
+    open_only: boolean,
+    page: number,
+  ) => this.supportRepository.list_tickets(user_id, open_only, page);
 
   readonly get_support_ticket = async (user_id: string, ticket_id: string) => {
     const ticket = await this.supportRepository.get_ticket(user_id, ticket_id);

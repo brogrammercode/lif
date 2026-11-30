@@ -25,7 +25,7 @@ class UserAppCopy {
   static const String EMPTY_CONTACTS = 'Add someone you trust';
   static const String EMPTY_CONTACTS_DESCRIPTION =
       'Emergency contacts are available from your ride safety tools.';
-  static const String EMPTY_SUPPORT = 'No support requests yet';
+  static const String EMPTY_SUPPORT = 'No open support requests';
   static const String EMPTY_SUPPORT_DESCRIPTION =
       'Create a request and our team will help you.';
   static const String EMPTY_PAYMENTS = 'No payment methods saved';

@@ -1,3 +1,5 @@
+import 'package:user/features/support/models/support_entry_point.dart';
+import 'package:user/features/support/widgets/context_support_action.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/features/driver_operations/driver_operations.repo.dart';
 import 'ride_detail_page.dart';
@@ -82,6 +84,7 @@ class _RidesState extends State<RidesPage> with WidgetsBindingObserver {
     return SolidPage(
       bodyColor: const Color(0xFFF6F7F8),
       title: 'My rides',
+      action: const ContextSupportAction(SupportEntryPoint.rideHistory),
       child: RefreshIndicator(
         onRefresh: _load,
         child: NotificationListener<ScrollNotification>(

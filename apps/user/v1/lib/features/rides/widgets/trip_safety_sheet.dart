@@ -11,6 +11,8 @@ import 'package:user/core/network/api_result.dart';
 import 'package:user/core/routes.dart';
 import 'package:user/features/rides/ride_display.dart';
 import 'package:user/features/support/widgets/support_contact_card.dart';
+import 'package:user/features/support/models/support_entry_point.dart';
+import 'package:user/features/support/widgets/context_support_action.dart';
 import 'package:user/features/user_app/user_app.repo.dart';
 
 class TripSafetySheet extends StatefulWidget {
@@ -193,12 +195,13 @@ class _TripSafetySheetState extends State<TripSafetySheet> {
             ),
             const SizedBox(height: 10),
             TextButton(
-              onPressed: () => Navigator.pushNamed(
+              onPressed: () => openSupportRequest(
                 context,
-                AppRoutes.support,
-                arguments: widget.trip['id']?.toString(),
+                entryPoint: SupportEntryPoint.riderTrip,
+                rideId: trip['id']?.toString(),
+                repository: widget.repository,
               ),
-              child: const Text('View support requests'),
+              child: const Text('Get help with this ride'),
             ),
           ],
         ),

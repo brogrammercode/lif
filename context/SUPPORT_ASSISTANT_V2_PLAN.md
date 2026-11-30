@@ -62,7 +62,7 @@ Rider aur driver ek hi Support chat mein 1More kaise use karein aur apne account
 
 - [x] Agent-needed queue, assigned agent ke unread messages aur customer closure request existing admin pending counts mein count hote hain. Inbox badge se filtered queue khulti hai. Account notifications assigned agent ko existing in-app path se milti hain.
 - [x] Agent assignment ke baad dono sides ke read receipts displayed hain. Read marker visible conversation tak advance hota hai. New assignee ka marker reset hota hai.
-- [x] Final draft aur closure request ek transaction mein chat history mein save hote hain. Pending request ke baad composer hide hota hai. Assigned agent ticket close kar sakta hai aur customer agent ke closure request ko chat se confirm kar sakta hai.
+- [x] Final draft aur closure request ek transaction mein chat history mein save hote hain. Pending request ke baad composer hide hota hai. Ticket owner aur assigned agent dono chat se pending closure confirm kar sakte hain. Agent ki closure request actual sender ke naam aur avatar ke saath dikhti hai.
 - [x] Closure aur read receipts migration `202611300006_support_read_and_close` configured `lif_test.public` par applied hai. Prisma `db push` aur generate pass hue. API unit, PostgreSQL integration, 10 Flutter support tests aur 4 admin browser tests pass hue.
 - [x] Android source `0.1.25+25` hai. Installed base `0.1.24+24` par Shorebird Patch 1 staging mein publish hua. Stable device verification pending hai.
 
@@ -79,3 +79,10 @@ Yeh proposed acceptance targets hain. Actual score Preview aur device checks ke 
 - [x] Isolated PostgreSQL fixtures ne own ride, exact balance, cross-account denial, ride follow-up, stale handoff rejection, private FAQ exclusion aur module lookups verify kiye. Additive migration `lif_test.public` par deployed hai. `db push` aur Prisma generate pass hue.
 - [x] 259 API unit tests, isolated PostgreSQL integration, nine focused Flutter chat tests aur three Admin Playwright tests pass hue. Tests mid-chat agent join, duplicate prevention, dono taraf follow-ups, draft preservation, scrollback, account cards aur agent identity cover karte hain.
 - [ ] API ka hosted Preview/production rollout, affected Android device verification, correct Shorebird base par patch aur stable device relaunch verify karo. Local ADB par device connected nahi tha.
+
+## Mobile active inbox aur contextual help
+
+- [x] Help Me mein open, in-progress aur waiting tickets list hote hain. Pending closure confirm hone tak ticket visible hai. Closed aur resolved chats apne direct link se accessible hain. Mobile `view=OPEN` bhejta hai, API pagination se pehle filter lagati hai, aur next batches `Load more` se milte hain.
+- [x] Booking/pickup-drop-off, account/profile, My Rides, rider trip, driver trip, rider wallet, driver wallet, payment methods, vehicle registration/My Vehicles, Partner Program aur Saved Places mein shared request sheet use hoti hai. Har context ke eight suggested subjects hain. Topic select karne par editable Subject autofill hota hai. Trip actions ticket ke saath ride reference bhejte hain.
+- [x] Flutter analyzer, 13 support tests, 259 API unit tests aur isolated PostgreSQL integration pass hue. Pagination test mein 52 resolved tickets ke peeche se saare 51 open tickets mile.
+- [ ] Updated mobile entry points ka real-device check pending hai.

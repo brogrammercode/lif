@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -28,6 +29,8 @@ import {
   message_schema,
   supportFeedback,
   supportHandoff,
+  supportTicketList,
+  type SupportTicketList,
   supportWorkflow,
   type SupportWorkflow,
   ticket_schema,
@@ -45,9 +48,16 @@ export class SupportController {
   ) {}
 
   @Get()
-  async list(@CurrentUserId() userId: string) {
+  async list(
+    @CurrentUserId() userId: string,
+    @Query(new ZodValidationPipe(supportTicketList)) query: SupportTicketList,
+  ) {
     return success(
-      await this.supportService.get_support_tickets(userId),
+      await this.supportService.get_support_tickets(
+        userId,
+        query.view === 'OPEN',
+        query.page,
+      ),
       TICKETS_LOADED_MESSAGE,
     );
   }

@@ -1,3 +1,5 @@
+import 'package:user/features/support/models/support_entry_point.dart';
+import 'package:user/features/support/widgets/context_support_action.dart';
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/features/partner_program/controllers/partner_program_controller.dart';
 import 'package:user/components/ui/focus_field_hint.dart';
@@ -2400,6 +2402,7 @@ class _PartnerProgramPageState extends State<PartnerProgramPage>
       },
       child: AppPage(
         title: 'Partner Program',
+        action: const ContextSupportAction(SupportEntryPoint.partner),
         child: _loading
             ? _loadingContent()
             : _workflow == null

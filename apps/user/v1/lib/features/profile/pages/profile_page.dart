@@ -1,3 +1,5 @@
+import 'package:user/features/support/models/support_entry_point.dart';
+import 'package:user/features/support/widgets/context_support_action.dart';
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:user/components/ui/app_page.dart';
@@ -147,6 +149,10 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) => SolidPage(
     title: widget.phoneOnly ? 'Change Phone Number' : UserAppCopy.PROFILE,
+    action: ContextSupportAction(
+      SupportEntryPoint.account,
+      repository: _repository,
+    ),
     child: FutureBuilder<Map<String, dynamic>>(
       future: _profile,
       builder: (context, snapshot) {

@@ -2,6 +2,8 @@ import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/core/state/data_source_scope.dart';
 import 'package:user/features/demos/widgets/demo_launcher.dart';
 import 'package:user/features/home/controllers/home_controller.dart';
+import 'package:user/features/support/models/support_entry_point.dart';
+import 'package:user/features/support/widgets/context_support_action.dart';
 import 'package:user/features/user_app/location_search.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/components/ui/location_access_sheet.dart';
@@ -1523,14 +1525,30 @@ class HomePageState extends State<HomePage>
   }
 
   Widget _buildLayer1(BuildContext context) {
+    final help = SolidIconButton(
+      icon: Icons.support_agent_outlined,
+      tooltip: 'Get booking help',
+      onPressed: () => openSupportRequest(
+        context,
+        entryPoint: SupportEntryPoint.booking,
+        repository: _controller.repository,
+      ),
+    );
     if (_isLocationSelection) {
       return Positioned(
         top: MediaQuery.paddingOf(context).top + 10.r,
         left: 20.r,
-        child: SolidIconButton(
-          icon: Icons.chevron_left,
-          tooltip: 'Back to ride planning',
-          onPressed: () => Navigator.maybePop(context),
+        right: 20.r,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            SolidIconButton(
+              icon: Icons.chevron_left,
+              tooltip: 'Back to ride planning',
+              onPressed: () => Navigator.maybePop(context),
+            ),
+            help,
+          ],
         ),
       );
     }
@@ -1569,17 +1587,22 @@ class HomePageState extends State<HomePage>
                     ),
             ),
           ),
-          // The map header intentionally omits the centered 1More logo.
-          // Notification Button
-          GestureDetector(
-            onTap: () => Navigator.pushNamed(context, AppRoutes.notifications),
-            child: _buildMapControl(
-              child: Icon(
-                Iconsax.notification,
-                color: Colors.black87,
-                size: 24.r,
+          Row(
+            children: [
+              help,
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () =>
+                    Navigator.pushNamed(context, AppRoutes.notifications),
+                child: _buildMapControl(
+                  child: Icon(
+                    Iconsax.notification,
+                    color: Colors.black87,
+                    size: 24.r,
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),

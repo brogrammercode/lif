@@ -5,7 +5,26 @@ import 'package:user/core/network/api_result.dart';
 import 'package:user/features/rides/widgets/rider_flow_components.dart'
     show RideArrivalStrip, RideStagePanel;
 import 'package:user/features/support/controllers/support_request_controller.dart';
+import 'package:user/features/support/models/support_entry_point.dart';
 import 'package:user/features/user_app/user_app.repo.dart';
+
+Future<Map<String, dynamic>?> showSupportRequestSheet(
+  BuildContext context, {
+  required UserAppRepository repository,
+  SupportEntryPoint? entryPoint,
+  bool information = false,
+  String? rideId,
+}) => showModalBottomSheet<Map<String, dynamic>>(
+  context: context,
+  isScrollControlled: true,
+  backgroundColor: Colors.transparent,
+  builder: (_) => SupportRequestSheet(
+    repository: repository,
+    entryPoint: entryPoint,
+    information: information,
+    rideId: rideId,
+  ),
+);
 
 /// Shared complaint/support request form used by all support entry points.
 /// Returns the created ticket when submission succeeds.
@@ -14,6 +33,7 @@ class SupportRequestSheet extends StatefulWidget {
   final String initialDetails;
   final bool information;
   final String? rideId;
+  final SupportEntryPoint? entryPoint;
 
   const SupportRequestSheet({
     super.key,
@@ -21,6 +41,7 @@ class SupportRequestSheet extends StatefulWidget {
     this.initialDetails = '',
     this.information = false,
     this.rideId,
+    this.entryPoint,
   });
 
   @override
@@ -32,9 +53,11 @@ class _SupportRequestSheetState extends State<SupportRequestSheet> {
   final _form = GlobalKey<FormState>();
   final _subject = TextEditingController();
   final _details = TextEditingController();
+  List<String> get _subjects => widget.entryPoint?.subjects ?? const [];
 
   bool get _hasRequestContent =>
-      _subject.text.trim().isNotEmpty || _details.text.trim().isNotEmpty;
+      _details.text.trim().isNotEmpty ||
+      (_subjects.isEmpty && _subject.text.trim().isNotEmpty);
 
   void _changed() {
     if (mounted) setState(() {});
@@ -43,6 +66,7 @@ class _SupportRequestSheetState extends State<SupportRequestSheet> {
   @override
   void initState() {
     super.initState();
+    if (_subjects.isNotEmpty) _subject.text = _subjects.first;
     _details.text = widget.initialDetails;
   }
 
@@ -107,6 +131,8 @@ class _SupportRequestSheetState extends State<SupportRequestSheet> {
             header: RideArrivalStrip(
               label: widget.information
                   ? 'Ask a question'
+                  : widget.entryPoint != null
+                  ? 'Get help'
                   : 'Report a complaint',
               value: 'New',
             ),
@@ -134,7 +160,7 @@ class _SupportRequestSheetState extends State<SupportRequestSheet> {
                             Text(
                               widget.information
                                   ? 'Ask about using 1More. Support can help in the same conversation.'
-                                  : 'A support agent will review your request and reply here.',
+                                  : 'Describe what happened. Replies will appear in this conversation.',
                               style: const TextStyle(
                                 color: RideTokens.muted,
                                 fontSize: 13,
@@ -148,6 +174,27 @@ class _SupportRequestSheetState extends State<SupportRequestSheet> {
                                 child: ListView(
                                   padding: EdgeInsets.zero,
                                   children: [
+                                    if (_subjects.isNotEmpty) ...[
+                                      SolidDropdownFormField<String>(
+                                        initialValue: _subjects.first,
+                                        label: 'Suggested topics',
+                                        items: [
+                                          for (final subject in _subjects)
+                                            DropdownMenuItem(
+                                              value: subject,
+                                              child: Text(subject),
+                                            ),
+                                        ],
+                                        onChanged: _controller.sending
+                                            ? null
+                                            : (value) {
+                                                if (value != null) {
+                                                  _subject.text = value;
+                                                }
+                                              },
+                                      ),
+                                      const SizedBox(height: 14),
+                                    ],
                                     SolidTextFormField(
                                       controller: _subject,
                                       enabled: !_controller.sending,

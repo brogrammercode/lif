@@ -1,3 +1,5 @@
+import 'package:user/features/support/models/support_entry_point.dart';
+import 'package:user/features/support/widgets/context_support_action.dart';
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/features/driver_vehicles/controllers/driver_vehicles_controller.dart';
 import 'package:user/components/ui/liquid_glass.dart';
@@ -431,12 +433,9 @@ class _DriverVehiclesPageState extends State<DriverVehiclesPage>
                       : () => Navigator.pushNamed(context, AppRoutes.settings),
                   icon: const Icon(Icons.settings_outlined),
                 ),
-                IconButton(
-                  tooltip: 'Help',
-                  onPressed: _busy
-                      ? null
-                      : () => Navigator.pushNamed(context, AppRoutes.support),
-                  icon: const Icon(Icons.support_agent),
+                ContextSupportAction(
+                  SupportEntryPoint.vehicles,
+                  enabled: !_busy,
                 ),
                 IconButton(
                   tooltip: 'Sign out',
@@ -456,7 +455,7 @@ class _DriverVehiclesPageState extends State<DriverVehiclesPage>
                 ),
               ],
             )
-          : null,
+          : const ContextSupportAction(SupportEntryPoint.vehicles),
       child: FutureBuilder<Map<String, dynamic>>(
         future: _data,
         builder: (context, snapshot) {

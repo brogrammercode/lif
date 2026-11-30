@@ -2,7 +2,8 @@ import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/features/rides/ride_display.dart' show rideMoney;
 import 'package:user/features/settings/controllers/settings_controller.dart';
 import 'package:user/components/ui/solid_ui.dart';
-import 'package:user/features/support/pages/complaint_chat_page.dart';
+import 'package:user/features/support/models/support_entry_point.dart';
+import 'package:user/features/support/widgets/context_support_action.dart';
 import 'package:user/features/support/pages/faq_page.dart';
 import 'package:user/features/profile/pages/profile_page.dart';
 import 'package:user/features/partner_program/pages/driver_exit_page.dart';
@@ -454,11 +455,9 @@ class _SettingsPageState extends State<SettingsPage> {
             row(
               Icons.report_problem_outlined,
               'Report a Complaint',
-              () => Navigator.push(
+              () => openSupportRequest(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const SolidScope(child: ComplaintChatPage()),
-                ),
+                entryPoint: SupportEntryPoint.account,
               ),
             ),
             row(

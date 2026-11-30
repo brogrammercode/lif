@@ -511,21 +511,14 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
             ],
           ),
         ),
-        if (requestedBy == 'AGENT')
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        if (status != 'CLOSED' && requestedBy != null)
+          SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(16, 4, 16, 12),
             child: SolidButton(
               text: 'Close ticket',
               busy: _handingOff,
               onPressed: () => _closeTicket(confirm: true),
-            ),
-          ),
-        if (requestedBy == 'USER')
-          const Padding(
-            padding: EdgeInsets.all(12),
-            child: Text(
-              'Waiting for support to close this ticket.',
-              style: TextStyle(color: RideTokens.muted, fontSize: 12),
             ),
           ),
         if (composerOpen)

@@ -7,6 +7,7 @@ import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/core/network/api_result.dart';
 import 'package:user/core/state/data_source_scope.dart';
 import 'package:user/features/support/pages/support_ticket_page.dart';
+import 'package:user/features/support/models/support_entry_point.dart';
 import 'package:user/features/settings/widgets/settings_secondary.dart';
 import 'package:user/features/support/widgets/support_contact_card.dart';
 import 'package:user/features/support/widgets/support_request_sheet.dart';
@@ -53,8 +54,8 @@ class _SupportPageState extends State<SupportPage> {
     }
   }
 
-  Future<void> _load({bool preserve = false}) async {
-    await _controller.load(preserve: preserve);
+  Future<void> _load({bool preserve = false, bool more = false}) async {
+    await _controller.load(preserve: preserve, more: more);
     final notice = _controller.notice;
     _controller.notice = null;
     if (mounted && notice != null) {
@@ -63,15 +64,12 @@ class _SupportPageState extends State<SupportPage> {
   }
 
   Future<void> _newRequest({bool information = false}) async {
-    final ticket = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => SupportRequestSheet(
-        repository: _repository,
-        information: information,
-        rideId: widget.rideId,
-      ),
+    final ticket = await showSupportRequestSheet(
+      context,
+      repository: _repository,
+      information: information,
+      rideId: widget.rideId,
+      entryPoint: widget.rideId == null ? null : SupportEntryPoint.riderTrip,
     );
     if (!mounted || ticket == null) return;
     final ticketId = '${ticket['id'] ?? ''}';
@@ -164,6 +162,18 @@ class _SupportPageState extends State<SupportPage> {
                   child: Divider(height: 1, color: Color(0xFFEEEEEE)),
                 ),
             ],
+          if (_controller.hasMore) ...[
+            const SizedBox(height: 12),
+            Center(
+              child: SolidButton(
+                text: 'Load more',
+                busy: _controller.loadingMore,
+                onPressed: _controller.loadingMore
+                    ? null
+                    : () => _load(more: true),
+              ),
+            ),
+          ],
           const SizedBox(height: 28),
           SupportContactCard(repository: _repository),
         ],

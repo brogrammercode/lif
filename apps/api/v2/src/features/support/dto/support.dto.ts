@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { opaqueIdSchema } from '../../../common/dto/opaque-id.dto.js';
+export const supportTicketList = z.object({
+  view: z.enum(['ALL', 'OPEN']).default('ALL'),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+export type SupportTicketList = z.output<typeof supportTicketList>;
 export const ticket_schema = z.object({
   mode: z.enum(['INFORMATION', 'COMPLAINT']).default('COMPLAINT'),
   ride_id: opaqueIdSchema.optional(),

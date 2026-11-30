@@ -13,6 +13,8 @@ import 'package:user/components/ui/app_page.dart';
 import 'package:user/core/color.dart';
 import 'package:user/core/network/api_result.dart';
 import 'package:user/core/routes.dart';
+import 'package:user/features/support/models/support_entry_point.dart';
+import 'package:user/features/support/widgets/context_support_action.dart';
 import 'package:user/features/driver_operations/driver_operations.repo.dart';
 import 'package:user/features/driver_operations/widgets/driver_glass.dart';
 import 'package:user/features/driver_operations/pages/trip_start_qr_scanner_page.dart';
@@ -49,6 +51,14 @@ class TripActionsPanel extends StatefulWidget {
 }
 
 class _TripActionsPanelState extends State<TripActionsPanel> {
+  Future<void> _openSupport(bool driver) => openSupportRequest(
+    context,
+    entryPoint: driver
+        ? SupportEntryPoint.driverTrip
+        : SupportEntryPoint.riderTrip,
+    rideId: widget.rideId,
+  );
+
   late final _controller = TripActionsController(
     widget.repository ?? DriverOperationsRepository(),
     widget.rideId,
@@ -300,11 +310,7 @@ class _TripActionsPanelState extends State<TripActionsPanel> {
                   dark: true,
                   icon: Icons.help_outline_rounded,
                   tooltip: 'Ride support',
-                  onPressed: () => Navigator.pushNamed(
-                    context,
-                    AppRoutes.support,
-                    arguments: widget.rideId,
-                  ),
+                  onPressed: () => _openSupport(driver),
                 ),
               ],
             ],
@@ -422,12 +428,8 @@ class _TripActionsPanelState extends State<TripActionsPanel> {
                   label: const Text('Chat'),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.pushNamed(
-                    context,
-                    AppRoutes.support,
-                    arguments: widget.rideId,
-                  ),
-                  child: const Text('Help'),
+                  onPressed: () => _openSupport(driver),
+                  child: const Text('Get help'),
                 ),
               ],
             ),

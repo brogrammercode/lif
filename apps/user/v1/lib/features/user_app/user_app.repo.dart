@@ -255,9 +255,15 @@ class UserAppRepository {
       _client.patchData('${ApiConstants.EMERGENCY_CONTACTS}/$id', data: input);
   Future<void> deleteEmergencyContact(String id) async =>
       _client.deleteData('${ApiConstants.EMERGENCY_CONTACTS}/$id');
-  Future<List<Map<String, dynamic>>> supportTickets() async =>
+  Future<List<Map<String, dynamic>>> supportTickets({int page = 1}) async =>
       List<Map<String, dynamic>>.from(
-        (_data(await _client.getData(ApiConstants.SUPPORT_TICKETS)) as List)
+        (_data(
+                  await _client.getData(
+                    ApiConstants.SUPPORT_TICKETS,
+                    queryParameters: {'view': 'OPEN', 'page': page},
+                  ),
+                )
+                as List)
             .map((value) => Map<String, dynamic>.from(value as Map)),
       );
   Future<List<Map<String, dynamic>>> publishedSupportFaqs(

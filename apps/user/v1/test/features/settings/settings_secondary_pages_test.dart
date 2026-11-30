@@ -5,15 +5,18 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:user/components/ui/liquid_glass.dart';
+import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/core/color.dart';
 import 'package:user/features/emergency/pages/emergency_contacts_page.dart';
 import 'package:user/features/notifications/pages/notifications_page.dart';
 import 'package:user/features/payments/pages/payment_methods_page.dart';
 import 'package:user/features/settings/controllers/settings_controller.dart';
 import 'package:user/features/support/controllers/support_request_controller.dart';
+import 'package:user/features/support/models/support_entry_point.dart';
 import 'package:user/features/support/pages/faq_page.dart';
 import 'package:user/features/support/pages/support_page.dart';
 import 'package:user/features/support/pages/support_ticket_page.dart';
+import 'package:user/features/support/widgets/context_support_action.dart';
 import 'package:user/features/user_app/user_app.repo.dart';
 
 class FakeSecondarySettingsRepository extends UserAppRepository {
@@ -60,6 +63,7 @@ class FakeSecondarySettingsRepository extends UserAppRepository {
   int createdPayments = 0;
   int createdTickets = 0;
   int sentMessages = 0;
+  Map<String, dynamic>? createdTicketInput;
 
   @override
   Future<List<Map<String, dynamic>>> notifications() async => notificationRows;
@@ -131,7 +135,8 @@ class FakeSecondarySettingsRepository extends UserAppRepository {
   };
 
   @override
-  Future<List<Map<String, dynamic>>> supportTickets() async => ticketRows;
+  Future<List<Map<String, dynamic>>> supportTickets({int page = 1}) async =>
+      ticketRows.skip((page - 1) * 50).take(50).toList();
 
   @override
   Future<Map<String, dynamic>> supportTicket(String id) async =>
@@ -146,6 +151,7 @@ class FakeSecondarySettingsRepository extends UserAppRepository {
     String? requestKey,
   }) async {
     createdTickets++;
+    createdTicketInput = input;
     ticketRows = [
       {
         'id': 'new-ticket-$createdTickets',
@@ -203,7 +209,7 @@ class FakeSecondarySettingsRepository extends UserAppRepository {
     ticket['close_requested_by'] = action == 'REQUEST_CLOSE' ? 'USER' : null;
     if (action == 'CONFIRM_CLOSE') ticket['status'] = 'CLOSED';
     messages.add({
-      'id': 'closing-event',
+      'id': 'closing-$action',
       'sender_kind': 'SYSTEM',
       'body': action == 'REQUEST_CLOSE'
           ? 'Closure requested.'
@@ -346,6 +352,21 @@ void main() {
     tester,
   ) async {
     final repository = FakeSecondarySettingsRepository();
+    repository.ticketRows.addAll([
+      {'id': 'open-ticket', 'subject': 'Open ticket', 'status': 'OPEN'},
+      {
+        'id': 'in-progress-ticket',
+        'subject': 'In progress ticket',
+        'status': 'IN_PROGRESS',
+        'close_requested_by': 'AGENT',
+      },
+      {'id': 'closed-ticket', 'subject': 'Closed ticket', 'status': 'CLOSED'},
+      {
+        'id': 'resolved-ticket',
+        'subject': 'Resolved ticket',
+        'status': 'RESOLVED',
+      },
+    ]);
     await tester.pumpWidget(screen(SupportPage(repository: repository)));
     await tester.pumpAndSettle();
 
@@ -356,8 +377,102 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Pickup concern'), findsOneWidget);
+    expect(find.text('Open ticket'), findsOneWidget);
+    expect(find.text('In progress ticket'), findsOneWidget);
+    expect(find.text('Closed ticket'), findsNothing);
+    expect(find.text('Resolved ticket'), findsNothing);
     expect(find.byTooltip('Waiting For User · High priority'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  test('support entry points provide eight distinct subjects each', () {
+    expect(SupportEntryPoint.values.length, greaterThanOrEqualTo(8));
+    for (final entryPoint in SupportEntryPoint.values) {
+      expect(
+        entryPoint.subjects.toSet(),
+        hasLength(8),
+        reason: entryPoint.name,
+      );
+    }
+  });
+
+  testWidgets('support loads older open tickets in another batch', (
+    tester,
+  ) async {
+    final repository = FakeSecondarySettingsRepository();
+    repository.ticketRows = [
+      for (var index = 1; index <= 51; index++)
+        {'id': 'ticket-$index', 'subject': 'Issue $index', 'status': 'OPEN'},
+    ];
+    await tester.pumpWidget(screen(SupportPage(repository: repository)));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Load more'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Load more'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Issue 51'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Issue 51'), findsOneWidget);
+    expect(find.text('Load more'), findsNothing);
+  });
+
+  testWidgets('support contextual topic autofills and submits with the ride', (
+    tester,
+  ) async {
+    final repository = FakeSecondarySettingsRepository();
+    const entry = SupportEntryPoint.riderTrip;
+    await tester.pumpWidget(
+      screen(
+        Scaffold(
+          body: ContextSupportAction(
+            entry,
+            repository: repository,
+            rideId: 'ride-a',
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Get help'));
+    await tester.pumpAndSettle();
+
+    final subject = find.byType(TextField).first;
+    expect(
+      tester.widget<TextField>(subject).controller!.text,
+      entry.subjects.first,
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SolidDropdownFormField<String>).first,
+        matching: find.text(entry.subjects.first),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My driver did not arrive'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(subject).controller!.text,
+      'My driver did not arrive',
+    );
+
+    await tester.enterText(
+      find.byType(TextField).last,
+      'I am at the pickup pin.',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send complaint'));
+    await tester.pumpAndSettle();
+    expect(repository.createdTicketInput?['ride_id'], 'ride-a');
+    expect(
+      repository.createdTicketInput?['subject'],
+      'My driver did not arrive',
+    );
+    expect(find.text('I am at the pickup pin.'), findsOneWidget);
   });
 
   testWidgets(
@@ -584,6 +699,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Everything is fixed. Thanks.'), findsOneWidget);
       expect(find.text('Closure requested.'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.text('Close ticket'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Close ticket'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('This ticket was closed.'), findsOneWidget);
+      expect(find.text('Everything is fixed. Thanks.'), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
     },
   );

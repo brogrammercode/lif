@@ -66,10 +66,10 @@ function mapTicket(row: Ticket & { messages: Message[] }) {
 export class SupportRepository {
   constructor(private readonly database: PostgresService) {}
 
-  async list_tickets(user_id: string) {
+  async list_tickets(user_id: string, open_only: boolean, page: number) {
     const { rows } = await this.database.query<
       Ticket & { messages: Message[] }
-    >(supportSql.list, [user_id]);
+    >(supportSql.list, [user_id, open_only, (page - 1) * 50]);
     return rows.map(mapTicket);
   }
 

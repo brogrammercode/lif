@@ -18,6 +18,8 @@ import 'package:user/features/rides/ride_display.dart';
 import 'package:user/features/rides/widgets/rider_flow_components.dart';
 import 'package:user/features/rides/widgets/rider_live_panel.dart';
 import 'package:user/features/rides/widgets/trip_receipt_sheet.dart';
+import 'package:user/features/support/models/support_entry_point.dart';
+import 'package:user/features/support/widgets/context_support_action.dart';
 
 class DriverTripPage extends StatefulWidget {
   final DriverOperationsRepository? repository;
@@ -262,7 +264,11 @@ class _DriverTripPageState extends State<DriverTripPage>
           unawaited(_controller.navigation(force: true));
         },
         onBack: _controller.active
-            ? () => Navigator.pushNamed(context, AppRoutes.support)
+            ? () => openSupportRequest(
+                context,
+                entryPoint: SupportEntryPoint.driverTrip,
+                rideId: _controller.id,
+              )
             : () => Navigator.maybePop(context),
         onRecenter: () => setState(() {
           _controller.follow = true;

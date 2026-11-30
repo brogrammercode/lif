@@ -1,3 +1,5 @@
+import 'package:user/features/support/models/support_entry_point.dart';
+import 'package:user/features/support/widgets/context_support_action.dart';
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/features/saved_places/controllers/saved_places_controller.dart';
@@ -624,10 +626,16 @@ class _SavedPlacesState extends State<SavedPlacesPage>
   @override
   Widget build(BuildContext context) => SolidPage(
     title: 'Saved Places',
-    action: IconButton(
-      tooltip: 'Add a place',
-      icon: const Icon(Icons.add),
-      onPressed: () => _add(),
+    action: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const ContextSupportAction(SupportEntryPoint.savedPlaces),
+        IconButton(
+          tooltip: 'Add a place',
+          icon: const Icon(Icons.add),
+          onPressed: () => _add(),
+        ),
+      ],
     ),
     child: LayoutBuilder(
       builder: (context, constraints) {

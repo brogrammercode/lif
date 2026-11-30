@@ -1164,6 +1164,48 @@ it(
         },
       );
 
+      await t.test('mobile ticket view filters before paginating', async () => {
+        const customer = randomUUID();
+        await db.query('INSERT INTO users (id,updated_at) VALUES ($1,NOW())', [
+          customer,
+        ]);
+        try {
+          await db.query(
+            `INSERT INTO support_tickets(id,user_id,subject,status,updated_at)
+          SELECT gen_random_uuid()::text,$1,'Pagination fixture ' || sequence,
+            (CASE WHEN sequence <= 51 THEN 'OPEN' ELSE 'RESOLVED' END)::"TicketStatus",
+            NOW() - interval '1 day' + sequence * interval '1 second'
+            FROM generate_series(1,103) AS sequence`,
+            [customer],
+          );
+          const firstPage = await request(
+            '/support/tickets?view=OPEN',
+            customer,
+          );
+          assert.equal(firstPage.status, 200);
+          assert.equal(firstPage.body.data.length, 50);
+          assert.equal(firstPage.body.data[0].subject, 'Pagination fixture 51');
+          const secondPage = await request(
+            '/support/tickets?view=OPEN&page=2',
+            customer,
+          );
+          assert.equal(secondPage.status, 200);
+          assert.deepEqual(
+            secondPage.body.data.map((row: { subject: string }) => row.subject),
+            ['Pagination fixture 1'],
+          );
+          assert.equal(
+            (await request('/support/tickets', customer)).body.data[0].status,
+            'RESOLVED',
+          );
+        } finally {
+          await db.query('DELETE FROM support_tickets WHERE user_id=$1', [
+            customer,
+          ]);
+          await db.query('DELETE FROM users WHERE id=$1', [customer]);
+        }
+      });
+
       await t.test(
         'an agent can join mid-chat and resume two-way replies',
         async () => {
@@ -1276,6 +1318,13 @@ it(
           );
           assert.equal(requested.body.data.close_requested_by, 'USER');
           assert.equal(requested.body.data.messages.at(-2).body, close.body);
+          const openTickets = '/support/tickets?view=OPEN';
+          const hasTicket = (rows: { id: string }[]) =>
+            rows.some((ticket) => ticket.id === id);
+          assert.equal(
+            hasTicket((await request(openTickets, owner)).body.data),
+            true,
+          );
           assert.equal(
             (await request(customerCase + '/state', owner, 'PATCH', close)).body
               .data.messages.length,
@@ -1283,11 +1332,11 @@ it(
           );
           assert.equal(
             (
-              await request(customerCase + '/state', owner, 'PATCH', {
+              await request(customerCase + '/state', stranger, 'PATCH', {
                 action: 'CONFIRM_CLOSE',
               })
             ).status,
-            409,
+            404,
           );
           assert.equal(
             (
@@ -1297,10 +1346,27 @@ it(
             ).status,
             409,
           );
-          const closed = await request(adminCase, admin, 'PATCH', {
-            action: 'CONFIRM_CLOSE',
-          });
+          const closed = await request(
+            customerCase + '/state',
+            owner,
+            'PATCH',
+            {
+              action: 'CONFIRM_CLOSE',
+            },
+          );
           assert.equal(closed.body.data.status, 'CLOSED');
+          assert.equal(
+            hasTicket((await request(openTickets, owner)).body.data),
+            false,
+          );
+          assert.equal(
+            hasTicket((await request('/support/tickets', owner)).body.data),
+            true,
+          );
+          assert.equal(
+            (await request(customerCase, owner)).body.data.status,
+            'CLOSED',
+          );
           assert.equal(
             closed.body.data.messages.at(-1).body,
             'This ticket was closed.',
@@ -1323,14 +1389,50 @@ it(
             agentRequested.body.data.messages.at(-2).body,
             'We verified the fix.',
           );
+          const agentClosure = (
+            await request('/support/tickets/' + agentRequestId, owner)
+          ).body.data.messages.at(-1);
+          assert.equal(agentClosure.body, 'I requested to close this ticket.');
+          assert.equal(agentClosure.sender_kind, 'AGENT');
+          assert.equal(agentClosure.author_id, admin);
+          assert.equal(agentClosure.agent_name, 'Renamed Agent');
+          assert.equal(
+            agentClosure.agent_avatar_url,
+            'https://example.invalid/support-agent.webp',
+          );
           assert.equal(
             (
-              await request(agentRequestPath, admin, 'PATCH', {
-                action: 'CONFIRM_CLOSE',
-              })
+              await request(
+                '/support/tickets/' + agentRequestId + '/state',
+                owner,
+                'PATCH',
+                {
+                  action: 'CONFIRM_CLOSE',
+                },
+              )
             ).body.data.status,
             'CLOSED',
           );
+
+          const legacyId = randomUUID();
+          await db.query(
+            `INSERT INTO support_tickets(id,user_id,subject,routing,close_requested_by,updated_at)
+            VALUES($1,$2,'Legacy closure','AGENT_QUEUE','AGENT',clock_timestamp())`,
+            [legacyId, owner],
+          );
+          await db.query(
+            `INSERT INTO support_messages(id,ticket_id,sender_kind,body,updated_at)
+            VALUES($1,$2,'SYSTEM','Support requested to close this ticket.',clock_timestamp())`,
+            [randomUUID(), legacyId],
+          );
+          await db.query(
+            `INSERT INTO user_logs(id,actor_id,entity_type,entity_id,action,updated_at) VALUES($1,$2,'SupportTicket',$3,'REQUEST_CLOSE_SUPPORT_TICKET',clock_timestamp())`,
+            [randomUUID(), admin, legacyId],
+          );
+          const legacy = (await request('/support/tickets/' + legacyId, owner))
+            .body.data.messages[0];
+          assert.equal(legacy.sender_kind, 'AGENT');
+          assert.equal(legacy.agent_name, 'Renamed Agent');
         },
       );
 

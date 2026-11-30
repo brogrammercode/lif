@@ -1,3 +1,5 @@
+import 'package:user/features/support/models/support_entry_point.dart';
+import 'package:user/features/support/widgets/context_support_action.dart';
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:user/components/ui/solid_ui.dart';
@@ -57,6 +59,10 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
   @override
   Widget build(BuildContext context) => SolidPage(
     title: 'Payment methods',
+    action: ContextSupportAction(
+      SupportEntryPoint.paymentMethods,
+      repository: widget.repository,
+    ),
     child: ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
