@@ -138,6 +138,85 @@ test("reviews and publishes an FAQ drafted from an assistant reply", async ({
   );
 });
 
+test("joins an assistant case and receives new customer messages without clearing the draft", async ({
+  page,
+}) => {
+  const ticket = {
+    id: "ongoing-case",
+    subject: "Trip help",
+    category: "GENERAL",
+    priority: "NORMAL",
+    status: "OPEN",
+    routing: "ASSISTANT",
+    version: 2,
+    assigned_agent_id: null as string | null,
+    customer_name: "Riya Kumar",
+    messages: [
+      {
+        id: "first",
+        author_id: "customer",
+        sender_kind: "USER",
+        visibility: "PUBLIC",
+        body: "I need help with my ride.",
+      },
+    ],
+  };
+  await page.route("**/api/v2/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const respond = (data: unknown) =>
+      route.fulfill({ json: { status: "success", data } });
+    if (path.endsWith("/auth/refresh"))
+      return respond({ user, access_token: token });
+    if (path.endsWith("/auth/me")) return respond(user);
+    if (path.endsWith("/support/tickets")) return respond([ticket]);
+    if (path.endsWith("/support/tickets/ongoing-case")) {
+      if (request.method() === "PATCH") {
+        const input = request.postDataJSON();
+        expect(input).toMatchObject({
+          action: "JOIN_REPLY",
+          body: "I can take over here.",
+          client_message_key: expect.any(String),
+        });
+        ticket.assigned_agent_id = user.id;
+        ticket.routing = "AGENT_ASSIGNED";
+        ticket.version++;
+        ticket.messages.push({
+          id: "joined",
+          author_id: user.id,
+          sender_kind: "AGENT",
+          visibility: "PUBLIC",
+          body: input.body,
+        });
+      }
+      return respond(ticket);
+    }
+    return respond({});
+  });
+  await page.goto("/support/help-desk/inbox");
+  await (await entityAction(page, "Open conversation")).click();
+  const log = page.getByRole("log", { name: "Conversation messages" });
+  await expect(log.getByText("I need help with my ride.")).toBeVisible();
+  const input = page.getByRole("textbox", { name: "Message" });
+  await input.fill("I can take over here.");
+  await input.press("Enter");
+  await expect(log.getByText("I can take over here.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send reply" })).toBeVisible();
+  await input.fill("My next reply");
+  ticket.version++;
+  ticket.messages.push({
+    id: "next",
+    author_id: "customer",
+    sender_kind: "USER",
+    visibility: "PUBLIC",
+    body: "Here is another detail.",
+  });
+  await expect(log.getByText("Here is another detail.")).toBeVisible({
+    timeout: 10_000,
+  });
+  await expect(input).toHaveValue("My next reply");
+});
+
 test("configures the support model and shows persisted provider measurements", async ({
   page,
 }) => {
@@ -145,6 +224,7 @@ test("configures the support model and shows persisted provider measurements", a
   const gpt = "@cf/openai/gpt-oss-20b";
   let settings = {
     enabled: true,
+    account_context_enabled: true,
     model_id: gemma,
     daily_limit: 20,
     minute_limit: 5,
@@ -155,6 +235,7 @@ test("configures the support model and shows persisted provider measurements", a
     requests: 4,
     faq_replies: 1,
     model_replies: 2,
+    account_replies: 3,
     handoffs: 1,
     provider_calls: 2,
     last_minute_calls: 1,
@@ -189,6 +270,7 @@ test("configures the support model and shows persisted provider measurements", a
         const data = request.postDataJSON();
         expect(data).toEqual({
           enabled: false,
+          account_context_enabled: false,
           model_id: gpt,
           daily_limit: 250,
           minute_limit: 2,
@@ -233,6 +315,7 @@ test("configures the support model and shows persisted provider measurements", a
   await page.getByLabel("Calls per minute").fill("2");
   await page.getByLabel("Calls per day").fill("250");
   await page.getByRole("switch", { name: "Enable AI replies" }).click();
+  await page.getByRole("switch", { name: "Account lookups" }).click();
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByRole("status")).toHaveText("Settings saved");
   await page.reload();
@@ -243,4 +326,7 @@ test("configures the support model and shows persisted provider measurements", a
     page.getByRole("switch", { name: "Enable AI replies" }),
   ).toHaveAttribute("aria-checked", "false");
   await expect(page.getByText("2 / 250")).toBeVisible();
+  await expect(
+    page.getByRole("switch", { name: "Account lookups" }),
+  ).toHaveAttribute("aria-checked", "false");
 });

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -28,6 +30,7 @@ class FakeSecondarySettingsRepository extends UserAppRepository {
   ];
   List<Map<String, dynamic>> contactRows = [];
   List<Map<String, dynamic>> paymentRows = [];
+  Future<void>? sendDelay;
   List<Map<String, dynamic>> ticketRows = [
     {
       'id': 'support-ticket-12345678',
@@ -191,19 +194,20 @@ class FakeSecondarySettingsRepository extends UserAppRepository {
   }
 
   @override
-  Future<void> requestSupportAgent(String id) async {
+  Future<void> requestSupportAgent(String id, {String? messageId}) async {
     handoffs++;
     ticketRows.firstWhere((ticket) => ticket['id'] == id)['routing'] =
         'AGENT_QUEUE';
   }
 
   @override
-  Future<void> sendSupportMessage(
+  Future<Map<String, dynamic>> sendSupportMessage(
     String id,
     String body, {
     String? requestKey,
   }) async {
     sentMessages++;
+    await sendDelay;
     final ticket = ticketRows.firstWhere((ticket) => ticket['id'] == id);
     final messages = List<Map<String, dynamic>>.from(
       (ticket['messages'] as List).map(
@@ -219,6 +223,7 @@ class FakeSecondarySettingsRepository extends UserAppRepository {
     ticket['messages'] = messages;
     ticket['status'] = 'OPEN';
     ticket['assistant_pending'] = ticket['routing'] == 'ASSISTANT';
+    return messages.last;
   }
 }
 
@@ -375,7 +380,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Where is my pickup?'), findsOneWidget);
       expect(find.text('Thinking'), findsOneWidget);
-      expect(find.text('Useful'), findsNothing);
+      expect(find.text('This helped'), findsNothing);
 
       ticket['assistant_pending'] = false;
       (ticket['messages'] as List<Map<String, dynamic>>).add({
@@ -390,13 +395,13 @@ void main() {
         find.text('Open your ride details to see the pickup pin.'),
         findsOneWidget,
       );
-      expect(find.text('Useful'), findsOneWidget);
-      expect(find.text('Not useful'), findsOneWidget);
+      expect(find.text('This helped'), findsOneWidget);
+      expect(find.text('Talk to an agent'), findsOneWidget);
     },
   );
 
   testWidgets(
-    'support feedback reveals handoff only below a not useful reply',
+    'support feedback and direct handoff are shown only on the newest answer',
     (tester) async {
       final repository = FakeSecondarySettingsRepository();
       final ticket = repository.ticketRows.first;
@@ -411,6 +416,11 @@ void main() {
         'sender_kind': 'ASSISTANT',
         'can_rate': true,
       };
+      messages.add({
+        'id': 'newer-answer',
+        'sender_kind': 'ASSISTANT',
+        'body': 'This is the latest reply.',
+      });
       await tester.pumpWidget(
         screen(
           SupportTicketPage(
@@ -421,14 +431,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Talk to an agent'), findsNothing);
-      await tester.tap(find.text('Useful'));
+      expect(find.text('Talk to an agent'), findsOneWidget);
+      expect(find.text('This helped'), findsOneWidget);
+      await tester.tap(find.text('This helped'));
       await tester.pumpAndSettle();
-      expect(find.text('Talk to an agent'), findsNothing);
       expect(ticket['routing'], 'ASSISTANT');
-
-      await tester.tap(find.text('Not useful'));
-      await tester.pumpAndSettle();
+      expect(messages.last['helpful'], true);
       expect(find.text('Talk to an agent'), findsOneWidget);
       expect(repository.handoffs, 0);
       await tester.tap(find.text('Talk to an agent'));
@@ -437,6 +445,148 @@ void main() {
       expect(find.text('Talk to an agent'), findsNothing);
     },
   );
+
+  testWidgets(
+    'support keeps scrollback on new replies and offers a jump to latest',
+    (tester) async {
+      final repository = FakeSecondarySettingsRepository();
+      final ticket = repository.ticketRows.first;
+      ticket['routing'] = 'ASSISTANT';
+      ticket['status'] = 'OPEN';
+      final messages = List.generate(
+        30,
+        (index) => <String, dynamic>{
+          'id': 'history-$index',
+          'sender_kind': 'USER',
+          'body': 'Earlier message $index',
+        },
+      );
+      ticket['messages'] = messages;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(
+        screen(
+          SupportTicketPage(
+            repository: repository,
+            ticketId: ticket['id'] as String,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final scroll = tester.widget<ListView>(find.byType(ListView)).controller!;
+      expect(scroll.offset, 0);
+      scroll.jumpTo(600);
+      await tester.pumpAndSettle();
+      messages.add({
+        'id': 'new-reply',
+        'sender_kind': 'ASSISTANT',
+        'body': 'A fresh reply',
+      });
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(scroll.offset, greaterThan(400));
+      expect(find.text('New reply'), findsOneWidget);
+      await tester.tap(find.text('New reply'));
+      await tester.pumpAndSettle();
+      expect(scroll.offset, 0);
+      expect(find.text('A fresh reply'), findsOneWidget);
+    },
+  );
+
+  testWidgets('support keeps a new draft while the previous message sends', (
+    tester,
+  ) async {
+    final repository = FakeSecondarySettingsRepository();
+    final delay = Completer<void>();
+    repository.sendDelay = delay.future;
+    final ticket = repository.ticketRows.first;
+    ticket['routing'] = 'AGENT_ASSIGNED';
+    await tester.pumpWidget(
+      screen(
+        SupportTicketPage(
+          repository: repository,
+          ticketId: ticket['id'] as String,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final composer = find.byType(TextField);
+    await tester.enterText(composer, 'First outgoing message');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send reply'));
+    await tester.pump();
+    await tester.enterText(composer, 'A second draft');
+    delay.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('First outgoing message'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(composer).controller!.text,
+      'A second draft',
+    );
+    await tester.tap(find.byTooltip('Send reply'));
+    await tester.pumpAndSettle();
+    expect(repository.sentMessages, 2);
+    expect(find.text('A second draft'), findsOneWidget);
+  });
+
+  testWidgets('support renders account cards and keeps each agent identity', (
+    tester,
+  ) async {
+    final repository = FakeSecondarySettingsRepository();
+    final ticket = repository.ticketRows.first;
+    ticket['routing'] = 'AGENT_ASSIGNED';
+    ticket['messages'] = <Map<String, dynamic>>[
+      {
+        'id': 'wallet-reply',
+        'sender_kind': 'ASSISTANT',
+        'body': 'Your 1More account',
+        'answer_payload': {
+          'version': 1,
+          'cards': [
+            {
+              'kind': 'wallet',
+              'title': 'Wallet balance',
+              'destination': 'wallet',
+              'fields': [
+                {
+                  'label': 'Available',
+                  'value': '123.45',
+                  'format': 'money',
+                  'currency': 'INR',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        'id': 'first-agent',
+        'sender_kind': 'AGENT',
+        'agent_name': 'Diya Singh',
+        'body': 'I can help.',
+      },
+      {
+        'id': 'next-agent',
+        'sender_kind': 'AGENT',
+        'agent_name': 'Arun Das',
+        'body': 'I am following up.',
+      },
+    ];
+    await tester.pumpWidget(
+      screen(
+        SupportTicketPage(
+          repository: repository,
+          ticketId: ticket['id'] as String,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('₹123.45'), findsOneWidget);
+    expect(find.text('Diya Singh'), findsOneWidget);
+    expect(find.text('Arun Das'), findsWidgets);
+    expect(find.text('DS'), findsOneWidget);
+    expect(find.text('AD'), findsWidgets);
+    expect(find.text('Talk to an agent'), findsNothing);
+  });
 
   testWidgets(
     'support FAQ shows published answers and keeps built-in guidance',

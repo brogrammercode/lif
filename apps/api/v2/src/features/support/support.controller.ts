@@ -27,6 +27,7 @@ import {
 import {
   message_schema,
   supportFeedback,
+  supportHandoff,
   ticket_schema,
   type MessageInput,
   type TicketInput,
@@ -101,8 +102,10 @@ export class SupportController {
   async handoff(
     @CurrentUserId() user: string,
     @Param('id', new ZodValidationPipe(opaqueIdSchema)) id: string,
+    @Body(new ZodValidationPipe(supportHandoff))
+    input?: { message_id?: string },
   ) {
-    await this.inbox.handoff(user, id);
+    await this.inbox.handoff(user, id, input?.message_id);
     return success(null, 'Support agent requested');
   }
   @Patch(':id/messages/:messageId/feedback')

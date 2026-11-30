@@ -55,10 +55,12 @@ export class SupportInboxRepository {
     } = await this.db.query(
       `SELECT t.id,t.subject,t.category,t.priority,t.status,t.routing,t.ride_id,t.user_id,t.assigned_agent_id,t.version,
         NULLIF(concat_ws(' ',u.first_name,u.last_name),'') AS customer_name,
+        u.avatar_url AS customer_avatar_url,
         NULLIF(concat_ws(' ',a.first_name,a.last_name),'') AS assigned_agent_name,
         COALESCE(a.role='ADMIN' AND a.status='ACTIVE' AND a.deleted_at IS NULL,false) AS assignee_active,
         COALESCE((SELECT jsonb_agg(to_jsonb(m) ORDER BY m.created_at,m.id) FROM
-          (SELECT id,sender_kind,visibility,body,created_at FROM support_messages WHERE ticket_id=t.id ORDER BY created_at DESC,id DESC LIMIT 100) m),'[]'::jsonb) AS messages
+          (SELECT id,author_id,sender_kind,visibility,body,created_at,agent_name,agent_avatar_url,answer_payload IS NULL AS faq_candidate
+           FROM support_messages WHERE ticket_id=t.id ORDER BY created_at DESC,id DESC LIMIT 100) m),'[]'::jsonb) AS messages
         FROM support_tickets t JOIN users u ON u.id=t.user_id LEFT JOIN users a ON a.id=t.assigned_agent_id WHERE t.id=$1`,
       [id],
     );
@@ -66,7 +68,7 @@ export class SupportInboxRepository {
     return ticket;
   }
 
-  async handoff(actor: string, id: string) {
+  async handoff(actor: string, id: string, answerId?: string) {
     await this.db.transaction(async (tx) => {
       await requireActiveAccount(tx, actor);
       const {
@@ -78,6 +80,13 @@ export class SupportInboxRepository {
       if (!ticket) throw missing();
       if (['RESOLVED', 'CLOSED'].includes(ticket.status)) throw conflict();
       if (ticket.routing !== 'ASSISTANT') return;
+      if (answerId) {
+        const { rows } = await tx.query<{ id: string | null }>(
+          supportSql.latestAnswer,
+          [id],
+        );
+        if (rows[0]?.id !== answerId) throw conflict();
+      }
       await tx.query(
         "UPDATE support_tickets SET routing='AGENT_QUEUE',version=version+1,updated_at=clock_timestamp() WHERE id=$1",
         [id],
@@ -88,6 +97,7 @@ export class SupportInboxRepository {
         entity_type: 'SupportTicket',
         entity_id: id,
         action: 'HANDOFF_SUPPORT_TICKET',
+        after_data: answerId ? { message_id: answerId } : undefined,
       });
     });
   }
@@ -100,6 +110,13 @@ export class SupportInboxRepository {
   ) {
     await this.db.transaction(async (tx) => {
       await requireActiveAccount(tx, actor);
+      if ((await tx.query(supportSql.lockTicket, [id, actor])).rowCount) {
+        const { rows } = await tx.query<{ id: string | null }>(
+          supportSql.latestAnswer,
+          [id],
+        );
+        if (rows[0]?.id && rows[0].id !== messageId) throw conflict();
+      }
       const result = await tx.query(supportSql.feedback, [
         actor,
         id,
@@ -162,8 +179,27 @@ export class SupportInboxRepository {
         [id],
       );
       if (!ticket) throw missing();
+      const joining = input.action === 'JOIN_REPLY';
+      const appending = joining || input.action === 'REPLY';
+      const messageKey =
+        input.action === 'CLAIM' || !input.client_message_key
+          ? null
+          : `agent:${input.action}:${input.client_message_key}`;
+      if (messageKey && input.action !== 'CLAIM') {
+        const {
+          rows: [previous],
+        } = await tx.query<{ author_id: string; body: string }>(
+          'SELECT author_id,body FROM support_messages WHERE ticket_id=$1 AND client_message_key=$2',
+          [id, messageKey],
+        );
+        if (previous) {
+          if (previous.author_id !== actor || previous.body !== input.body)
+            throw conflict();
+          return;
+        }
+      }
       if (
-        ticket.version !== input.version ||
+        (!appending && ticket.version !== input.version) ||
         ['RESOLVED', 'CLOSED'].includes(ticket.status)
       )
         throw conflict();
@@ -179,17 +215,42 @@ export class SupportInboxRepository {
         );
         await tx.query(supportAiSql.supersede, [id]);
       } else {
-        if (ticket.assigned_agent_id !== actor) throw conflict();
+        if (
+          joining
+            ? (ticket.routing !== 'ASSISTANT' &&
+                ticket.routing !== 'AGENT_QUEUE') ||
+              ticket.assignee_active
+            : ticket.assigned_agent_id !== actor
+        )
+          throw conflict();
         const isNote = input.action === 'NOTE';
+        const identity = isNote
+          ? undefined
+          : (
+              await tx.query<{ name: string; avatar_url: string | null }>(
+                `SELECT TRIM(CONCAT_WS(' ',first_name,last_name)) AS name, avatar_url FROM users WHERE id=$1`,
+                [actor],
+              )
+            ).rows[0];
+        if (!isNote && !identity?.name) {
+          throw new AppError(
+            422,
+            'SUPPORT_AGENT_NAME_REQUIRED',
+            'Add your display name before sending a public support reply.',
+          );
+        }
         await tx.query(
-          `INSERT INTO support_messages(id,ticket_id,author_id,sender_kind,visibility,body,created_at,updated_at)
-            VALUES($1,$2,$3,'AGENT',$4,$5,${supportMessageTime},clock_timestamp())`,
+          `INSERT INTO support_messages(id,ticket_id,author_id,sender_kind,visibility,body,created_at,updated_at,agent_name,agent_avatar_url,client_message_key)
+            VALUES($1,$2,$3,'AGENT',$4,$5,${supportMessageTime},clock_timestamp(),$6,$7,$8)`,
           [
             nextEntityId(),
             id,
             actor,
             isNote ? 'INTERNAL' : 'PUBLIC',
             input.body,
+            identity?.name ?? null,
+            identity?.avatar_url ?? null,
+            messageKey,
           ],
         );
         const status =
@@ -208,10 +269,13 @@ export class SupportInboxRepository {
         } else {
           await tx.query(
             `UPDATE support_tickets SET status=$2::"TicketStatus",
+            assigned_agent_id=CASE WHEN $3::boolean THEN $4 ELSE assigned_agent_id END,
+            routing=CASE WHEN $3::boolean THEN 'AGENT_ASSIGNED' ELSE routing END,
             resolved_at=CASE WHEN $2='RESOLVED' THEN clock_timestamp() ELSE NULL END,
             version=version+1,updated_at=clock_timestamp() WHERE id=$1`,
-            [id, status],
+            [id, status, joining, actor],
           );
+          if (joining) await tx.query(supportAiSql.supersede, [id]);
           await tx.query(
             `INSERT INTO notifications(id,user_id,type,title,body,data,updated_at)
             VALUES($1,$2,'SYSTEM',$3,$4,jsonb_build_object('ticket_id',$5::text),clock_timestamp())`,

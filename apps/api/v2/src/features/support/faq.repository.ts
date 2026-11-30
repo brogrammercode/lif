@@ -89,24 +89,30 @@ function normalizedDraft(input: FaqDraft) {
 export class FaqRepository {
   constructor(private readonly db: PostgresService) {}
 
-  async list(query: FaqQuery, admin = false) {
+  async list(query: FaqQuery, admin = false, userId?: string) {
     const { rows } = await this.db.query<FaqArticle>(
       admin ? faqSql.admin : faqSql.published,
-      [query.locale, query.q, (query.page - 1) * 25],
+      [
+        query.locale,
+        query.q,
+        (query.page - 1) * 25,
+        ...(!admin ? [userId ?? null] : []),
+      ],
     );
     return rows;
   }
 
-  async exact(locale: string, question: string) {
+  async exact(locale: string, question: string, role: string) {
     return (
       await this.db.query<FaqArticle>(faqSql.exact, [
         locale,
         normalizeFaqQuestion(question),
+        role,
       ])
     ).rows[0];
   }
 
-  async relevant(locale: string, query: string) {
+  async relevant(locale: string, query: string, role: string) {
     const terms = [...new Set(normalizeFaqQuestion(query).split(' '))]
       .filter((word) => word.length > 2 && !faqStopWords.has(word))
       .slice(0, 12);
@@ -115,6 +121,7 @@ export class FaqRepository {
       await this.db.query<FaqArticle>(faqSql.relevant, [
         locale,
         terms.join(' OR '),
+        role,
       ])
     ).rows;
   }

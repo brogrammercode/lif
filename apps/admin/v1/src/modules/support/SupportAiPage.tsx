@@ -15,6 +15,7 @@ import { useAdminResource, useAdminSave } from "../../lib/useAdminResource";
 
 type Settings = {
   enabled: boolean;
+  account_context_enabled?: boolean;
   model_id: string;
   daily_limit: number;
   minute_limit: number;
@@ -49,6 +50,8 @@ type Dashboard = {
     requests: number;
     faq_replies: number;
     model_replies: number;
+    account_replies?: number;
+    unavailable_replies?: number;
     handoffs: number;
     provider_calls: number;
     last_minute_calls: number;
@@ -125,6 +128,8 @@ export function SupportAiPage() {
                 signal,
                 data: {
                   enabled: draft.enabled,
+                  account_context_enabled:
+                    draft.account_context_enabled ?? true,
                   model_id: draft.model_id,
                   daily_limit: draft.daily_limit,
                   minute_limit: draft.minute_limit,
@@ -149,6 +154,13 @@ export function SupportAiPage() {
                 checked={draft.enabled}
                 disabled={save.busy}
                 onChange={(value) => update("enabled", value)}
+              />
+              <SettingRow
+                label="Account lookups"
+                description="Show signed-in riders and drivers their own ride, wallet and account details in support chat."
+                checked={draft.account_context_enabled ?? true}
+                disabled={save.busy}
+                onChange={(value) => update("account_context_enabled", value)}
               />
               {!provider_configured && (
                 <PanelNote>
@@ -279,6 +291,8 @@ export function SupportAiPage() {
             ],
             ["FAQ replies", usage.faq_replies],
             ["AI replies", usage.model_replies],
+            ["Account replies", usage.account_replies ?? 0],
+            ["Unavailable replies", usage.unavailable_replies ?? 0],
             ["Agent handoffs", usage.handoffs],
             [
               "Est. neurons",

@@ -5,8 +5,11 @@ const messageColumns =
 const canRateReply = `(m.sender_kind='ASSISTANT' OR (m.sender_kind='SYSTEM' AND EXISTS (
   SELECT 1 FROM support_ai_jobs j WHERE j.id=substring(m.client_message_key from 11)
   AND j.ticket_id=m.ticket_id AND m.client_message_key='assistant:'||j.id
-  AND j.resolution IN ('FAQ','UNAVAILABLE')
+  AND j.resolution='FAQ'
 )))`;
+const latestAnswer = `(SELECT m.id FROM support_messages m WHERE m.ticket_id=t.id
+  AND m.visibility='PUBLIC' AND ${canRateReply} ORDER BY m.created_at DESC,m.id DESC LIMIT 1)`;
+const agentMessage = `(m.sender_kind='AGENT' OR (m.sender_kind='USER' AND m.author_id<>t.user_id))`;
 // Ticket writers hold its row lock, so this orders even same-millisecond writes.
 export const supportMessageTime = `GREATEST(clock_timestamp(),
   (SELECT max(created_at) + interval '1 millisecond' FROM support_messages WHERE ticket_id=$2))`;
@@ -15,22 +18,32 @@ const projection = (
 ) => `SELECT t.${ticketColumns.split(', ').join(', t.')},
   COALESCE(
     (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.created_at,m.id)
-      FROM (SELECT ${messageColumns}, ${canRateReply} AS can_rate
-        FROM support_messages m WHERE ticket_id=t.id AND visibility='PUBLIC'
-        ORDER BY created_at DESC,id DESC LIMIT 100) m),
+      FROM (SELECT ${messageColumns
+        .split(', ')
+        .map((col) => 'm.' + col)
+        .join(', ')}, ${canRateReply} AS can_rate,
+        CASE WHEN m.answer_payload->>'required_role' IS NULL OR m.answer_payload->>'required_role'=viewer.role::text
+          THEN m.answer_payload END AS answer_payload,
+        CASE WHEN ${agentMessage} THEN COALESCE(m.agent_name,NULLIF(TRIM(CONCAT_WS(' ',a.first_name,a.last_name)),'')) END AS agent_name,
+        CASE WHEN ${agentMessage} THEN CASE WHEN m.agent_name IS NOT NULL THEN m.agent_avatar_url ELSE a.avatar_url END END AS agent_avatar_url
+        FROM support_messages m LEFT JOIN users a ON a.id=m.author_id AND ${agentMessage}
+        WHERE m.ticket_id=t.id AND m.visibility='PUBLIC'
+        ORDER BY m.created_at DESC,m.id DESC LIMIT 100) m),
     '[]'::jsonb
   ) AS messages
   ${
     detail
       ? `, EXISTS (SELECT 1 FROM support_ai_jobs j WHERE j.ticket_id=t.id
-    AND j.state IN ('PENDING','RUNNING')) AND t.routing='ASSISTANT' AS assistant_pending`
+    AND j.state IN ('PENDING','RUNNING')) AND t.routing='ASSISTANT' AS assistant_pending,
+      ${latestAnswer} AS latest_answer_id`
       : ''
   }
-  FROM support_tickets t`;
+  FROM support_tickets t JOIN users viewer ON viewer.id=t.user_id AND viewer.status='ACTIVE' AND viewer.deleted_at IS NULL`;
 
 export const supportSql = {
   list: `${projection()} WHERE t.user_id = $1 ORDER BY t.updated_at DESC,t.id DESC LIMIT 50`,
   detail: `${projection(true)} WHERE t.user_id = $1 AND t.id = $2`,
+  latestAnswer: `SELECT ${latestAnswer} AS id FROM support_tickets t WHERE t.id=$1`,
   feedback: `UPDATE support_messages m SET helpful=$4 FROM support_tickets t
     WHERE t.user_id=$1 AND t.id=$2 AND m.ticket_id=t.id AND m.id=$3
       AND m.visibility='PUBLIC' AND ${canRateReply} RETURNING m.id`,

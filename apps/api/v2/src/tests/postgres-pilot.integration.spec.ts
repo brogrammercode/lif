@@ -80,7 +80,7 @@ it(
         [driver],
       );
       await db.query(
-        "INSERT INTO users (id, role, updated_at) VALUES ($1, 'ADMIN', NOW())",
+        "INSERT INTO users (id, role, first_name, last_name, avatar_url, updated_at) VALUES ($1, 'ADMIN', 'Fixture', 'Agent', 'https://example.invalid/support-agent.webp', NOW())",
         [admin],
       );
       await db.query(
@@ -89,7 +89,7 @@ it(
       );
       async function request(
         path: string,
-        actor = owner,
+        actor: string = owner,
         method = 'GET',
         data?: object,
         key?: string,
@@ -922,7 +922,23 @@ it(
             body: 'See the Profile guide.',
           });
           assert.equal(resolved.status, 200, JSON.stringify(resolved.body));
-          assert.equal((await request(userCase)).body.data.status, 'RESOLVED');
+          const resolvedDetail = (await request(userCase)).body.data;
+          assert.equal(resolvedDetail.status, 'RESOLVED');
+          assert.equal(
+            resolvedDetail.messages.at(-1).agent_name,
+            'Fixture Agent',
+          );
+          assert.equal(
+            resolvedDetail.messages.at(-1).agent_avatar_url,
+            'https://example.invalid/support-agent.webp',
+          );
+          await db.query("UPDATE users SET first_name='Renamed' WHERE id=$1", [
+            admin,
+          ]);
+          assert.equal(
+            (await request(userCase)).body.data.messages.at(-1).agent_name,
+            'Fixture Agent',
+          );
 
           const savedConfig = { ...config };
           const originalFetch = globalThis.fetch;
@@ -1097,10 +1113,7 @@ it(
                 controls.enabled === false ? 'ASSISTANT' : 'AGENT_QUEUE',
               );
               assert.equal(queued.body.data.messages[1]?.sender_kind, 'SYSTEM');
-              assert.equal(
-                queued.body.data.messages[1]?.can_rate,
-                controls.enabled === false,
-              );
+              assert.equal(queued.body.data.messages[1]?.can_rate, false);
               assert.equal(providerCalls, 1);
             }
             const reuse = {
@@ -1151,6 +1164,73 @@ it(
         },
       );
 
+      await t.test(
+        'an agent can join mid-chat and resume two-way replies',
+        async () => {
+          const id = randomUUID();
+          const messageId = randomUUID();
+          const adminCase = '/admin/support/tickets/' + id;
+          const customerCase = '/support/tickets/' + id;
+          await db.query(
+            `INSERT INTO support_tickets(id,user_id,subject,routing,version,updated_at)
+          VALUES($1,$2,'Intervention fixture','ASSISTANT',2,clock_timestamp())`,
+            [id, owner],
+          );
+          await db.query(
+            `INSERT INTO support_messages(id,ticket_id,author_id,body,updated_at)
+          VALUES($1,$2,$3,'Customer message',clock_timestamp())`,
+            [messageId, id, owner],
+          );
+          await db.query(
+            `INSERT INTO support_ai_jobs(id,ticket_id,trigger_message_id,state,lease_until)
+          VALUES($1,$2,$3,'RUNNING',clock_timestamp()+interval '1 minute')`,
+            [randomUUID(), id, messageId],
+          );
+          const join = {
+            action: 'JOIN_REPLY',
+            version: 1,
+            body: 'I can help from here.',
+            client_message_key: randomUUID(),
+          };
+          assert.equal(
+            (await request(adminCase, owner, 'PATCH', join)).status,
+            403,
+          );
+          const joined = await request(adminCase, admin, 'PATCH', join);
+          assert.equal(joined.status, 200, JSON.stringify(joined.body));
+          assert.equal(joined.body.data.routing, 'AGENT_ASSIGNED');
+          const replay = await request(adminCase, admin, 'PATCH', join);
+          assert.equal(replay.body.data.messages.length, 2);
+          const jobs = await db.query(
+            'SELECT state FROM support_ai_jobs WHERE ticket_id=$1',
+            [id],
+          );
+          assert.deepEqual(jobs.rows, [{ state: 'SUPERSEDED' }]);
+          const incoming = await request(
+            customerCase + '/messages',
+            owner,
+            'POST',
+            { body: 'Thanks, here is an update.' },
+          );
+          assert.equal(incoming.status, 201);
+          const reply = await request(adminCase, admin, 'PATCH', {
+            action: 'REPLY',
+            version: joined.body.data.version,
+            body: 'Got the update.',
+            client_message_key: randomUUID(),
+          });
+          assert.equal(reply.status, 200, JSON.stringify(reply.body));
+          const view = await request(customerCase, owner);
+          assert.deepEqual(
+            view.body.data.messages
+              .slice(-2)
+              .map((message: { body: string }) => message.body),
+            ['Thanks, here is an update.', 'Got the update.'],
+          );
+          assert.equal(view.body.data.assistant_pending, false);
+        },
+      );
+
       const ride = randomUUID();
       await db.query(
         `INSERT INTO rides
@@ -1168,6 +1248,162 @@ it(
         VALUES ($1, $2, $3, 'IN_PROGRESS', 'Library', 25.26, 87.02, 'Park', 25.28, 87.05,
         '2026-10-16T01:00:00Z', NOW())`,
         [liveRide, owner, driverProfile],
+      );
+      await t.test(
+        'grounds support replies in the signed-in account',
+        async () => {
+          const wallet = randomUUID();
+          await db.query(
+            "INSERT INTO wallets (id,user_id,kind,available_paise) VALUES ($1,$2,'RIDER',12345)",
+            [wallet, stranger],
+          );
+          const ask = async (text: string, actor: string) => {
+            const opened = await request(
+              '/support/tickets',
+              actor,
+              'POST',
+              {
+                subject: 'Account question',
+                body: text,
+                mode: 'INFORMATION',
+              },
+              randomUUID(),
+            );
+            assert.equal(opened.status, 201, JSON.stringify(opened.body));
+            assert.equal(opened.body.data.response_state, 'THINKING');
+            const path = '/support/tickets/' + opened.body.data.id;
+            return { path, chat: await awaitReply(path, actor, 2) };
+          };
+          async function awaitReply(
+            path: string,
+            actor: string,
+            count: number,
+          ) {
+            let chat = (await request(path, actor)).body.data;
+            for (
+              let tries = 0;
+              chat.messages.length < count && tries < 40;
+              tries++
+            ) {
+              await new Promise((resolve) => setTimeout(resolve, 25));
+              chat = (await request(path, actor)).body.data;
+            }
+            assert.equal(chat.assistant_pending, false);
+            return chat;
+          }
+          const last = await ask('Meri previous ride kaunsi thi?', owner);
+          const answer = last.chat.messages.at(-1);
+          assert.equal(last.chat.latest_answer_id, answer.id);
+          const previous = answer.answer_payload.cards[0];
+          assert.equal(previous.record_id, ride);
+          assert.equal(
+            previous.fields.find(
+              ({ label }: { label: string }) => label === 'Fare',
+            ).value,
+            '12.50',
+          );
+          assert.equal((await request(last.path, stranger)).status, 404);
+          const submitted = await request(
+            last.path + '/messages',
+            owner,
+            'POST',
+            { body: 'Uska fare?', client_message_key: randomUUID() },
+          );
+          assert.equal(submitted.status, 201);
+          const followed = await awaitReply(last.path, owner, 4);
+          assert.equal(
+            followed.messages.at(-1).answer_payload.cards[0].record_id,
+            ride,
+          );
+          assert.equal(
+            (
+              await request(last.path + '/handoff', owner, 'POST', {
+                message_id: answer.id,
+              })
+            ).status,
+            409,
+          );
+          assert.equal(
+            (
+              await request(last.path + '/handoff', owner, 'POST', {
+                message_id: followed.latest_answer_id,
+              })
+            ).status,
+            200,
+          );
+          assert.equal(
+            (await request(last.path, owner)).body.data.response_state,
+            'AGENT_QUEUE',
+          );
+          const active = await ask('What is my active ride?', owner);
+          assert.equal(
+            active.chat.messages.at(-1).answer_payload.cards[0].record_id,
+            liveRide,
+          );
+          const forbidden = await ask('My ride id ' + ride, stranger);
+          assert.equal(
+            forbidden.chat.messages.at(-1).answer_payload.cards[0].record_id,
+            undefined,
+          );
+          const balance = await ask(
+            'Mere wallet mein kitna balance hai?',
+            stranger,
+          );
+          const lookup = balance.chat.messages.at(-1);
+          assert.deepEqual(lookup.answer_payload.cards[0].fields[0], {
+            label: 'Available',
+            value: '123.45',
+            currency: 'INR',
+            format: 'money',
+          });
+          assert.equal(
+            (
+              await request('/admin/support/faqs', admin, 'POST', {
+                locale: 'en',
+                category: 'Wallet',
+                question: 'What is the current wallet balance?',
+                answer: 'Open My Wallet to see your balance.',
+                source_message_id: lookup.id,
+              })
+            ).status,
+            404,
+          );
+          for (const [question, kind] of [
+            ['My last failed top-up', 'topup'],
+            ['My wallet ledger', 'ledger'],
+            ['My profile status', 'profile'],
+            ['My partner application status', 'partner'],
+            ['My saved places', 'places'],
+            ['My notifications', 'notifications'],
+            ['My support case status', 'support'],
+            ['My emergency contacts', 'emergency'],
+          ]) {
+            const result = await ask(question!, stranger);
+            assert.ok(
+              result.chat.messages
+                .at(-1)
+                .answer_payload.cards.some(
+                  (card: { kind: string }) => card.kind === kind,
+                ),
+              question,
+            );
+          }
+          for (const [question, kind] of [
+            ['My payout schedule', 'payout'],
+            ['My vehicle verification status', 'vehicles'],
+            ['My driver wallet balance', 'wallet'],
+          ]) {
+            const result = await ask(question!, driver);
+            assert.ok(
+              result.chat.messages
+                .at(-1)
+                .answer_payload.cards.some(
+                  (card: { kind: string }) => card.kind === kind,
+                ),
+              question,
+            );
+          }
+        },
       );
       const fix = {
         captured_at: new Date().toISOString(),

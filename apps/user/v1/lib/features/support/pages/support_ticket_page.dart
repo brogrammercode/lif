@@ -10,6 +10,7 @@ import 'package:user/core/network/api_result.dart';
 import 'package:user/core/state/data_source_scope.dart';
 import 'package:user/features/settings/widgets/settings_secondary.dart';
 import 'package:user/features/support/controllers/support_ticket_controller.dart';
+import 'package:user/features/support/widgets/support_answer_cards.dart';
 import 'package:user/features/user_app/user_app.repo.dart';
 
 class SupportTicketPage extends StatefulWidget {
@@ -27,13 +28,96 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
         UserAppRepository(client: DataSourceScope.read(context)?.client),
   )..addListener(_controllerChanged);
   void _controllerChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final last = _controller.messages.lastOrNull;
+    final latest = last?['id'];
+    setState(() {
+      if (latest != _latestMessage) {
+        if (_nearLatest || _latestMessage == null) {
+          _followLatest();
+        } else if (last?['sender_kind'] != 'USER') {
+          _preserveHistoryPosition();
+          _newReply = true;
+        }
+        _latestMessage = latest;
+      }
+    });
   }
 
   UserAppRepository get _repository => _controller.repository;
   final TextEditingController _message = TextEditingController();
   final FocusNode _messageFocus = FocusNode();
   final ScrollController _conversationScroll = ScrollController();
+  Object? _latestMessage;
+  bool _newReply = false;
+  bool _scrollScheduled = false;
+  bool get _nearLatest =>
+      !_conversationScroll.hasClients || _conversationScroll.offset <= 56;
+
+  void _followLatest() {
+    if (_newReply) setState(() => _newReply = false);
+    if (_scrollScheduled) return;
+    _scrollScheduled = true;
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
+      if (!mounted || !_conversationScroll.hasClients) {
+        _scrollScheduled = false;
+        return;
+      }
+      final position = _conversationScroll.position;
+      if (position.pixels == position.minScrollExtent) {
+        _scrollScheduled = false;
+        return;
+      }
+      position.jumpTo(position.minScrollExtent);
+      // A reversed lazy list can correct its extent after laying out newly visible rows.
+      binding.addPostFrameCallback((_) {
+        _scrollScheduled = false;
+        if (mounted &&
+            _conversationScroll.hasClients &&
+            position == _conversationScroll.position &&
+            !position.isScrollingNotifier.value &&
+            position.pixels != position.minScrollExtent) {
+          position.jumpTo(position.minScrollExtent);
+        }
+      });
+      binding.ensureVisualUpdate();
+    });
+  }
+
+  void _onScroll() {
+    if (_newReply && _nearLatest && mounted) setState(() => _newReply = false);
+  }
+
+  void _preserveHistoryPosition() {
+    if (!_conversationScroll.hasClients) return;
+    final position = _conversationScroll.position;
+    final extent = position.maxScrollExtent;
+    final offset = position.pixels;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_conversationScroll.hasClients ||
+          _scrollScheduled ||
+          position != _conversationScroll.position ||
+          position.isScrollingNotifier.value) {
+        return;
+      }
+      final delta = position.maxScrollExtent - extent;
+      if (delta.abs() > 0.5 && position.pixels == offset) {
+        position.jumpTo(
+          (offset + delta).clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          ),
+        );
+      }
+    });
+  }
+
+  void _onComposerFocus() {
+    if (_messageFocus.hasFocus && _nearLatest) _followLatest();
+  }
+
   Map<String, dynamic>? get _ticket => _controller.ticket;
   Object? get _error => _controller.error;
   String get _ticketId => _controller.ticketId;
@@ -45,9 +129,9 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
   Timer? _poll;
   String? _draftKey;
   String? _draftBody;
+  final _failedMessages = <({String body, String key})>[];
   bool get _loading => _controller.loading;
   bool get _sending => _controller.sending;
-  set _sending(bool value) => _controller.sending = value;
 
   @override
   void didChangeDependencies() {
@@ -56,8 +140,11 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
     final argument = ModalRoute.of(context)?.settings.arguments;
     _ticketId = widget.ticketId ?? (argument is String ? argument : '');
     _initialized = true;
+    _conversationScroll.addListener(_onScroll);
+    _messageFocus.addListener(_onComposerFocus);
     unawaited(_load());
-    _poll = Timer.periodic(const Duration(seconds: 5), (_) {
+    var elapsed = 0;
+    _poll = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted ||
           _reading > 0 ||
           _rating.isNotEmpty ||
@@ -67,8 +154,17 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
           {'RESOLVED', 'CLOSED'}.contains(_ticket?['status']) ||
           WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
           ModalRoute.of(context)?.isCurrent != true) {
+        elapsed = 0;
         return;
       }
+      final interval = _controller.assistantThinking
+          ? 2
+          : _ticket?['routing'] == 'AGENT_ASSIGNED' ||
+                _ticket?['routing'] == 'AGENT_QUEUE'
+          ? 3
+          : 5;
+      if (++elapsed < interval) return;
+      elapsed = 0;
       unawaited(_load(preserve: true, quiet: true));
     });
   }
@@ -88,14 +184,17 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
     }
   }
 
-  Future<void> _requestAgent() async {
+  Future<void> _requestAgent(String id) async {
     if (_handingOff || _sending) return;
     setState(() => _handingOff = true);
     try {
-      await _repository.requestSupportAgent(_ticketId);
+      await _repository.requestSupportAgent(_ticketId, messageId: id);
       if (mounted) await _load(preserve: true);
     } catch (error) {
-      if (mounted) showAppError(context, ApiResult.errorMessage(error));
+      if (mounted) {
+        showAppError(context, ApiResult.errorMessage(error));
+        await _load(preserve: true, quiet: true);
+      }
     } finally {
       if (mounted) setState(() => _handingOff = false);
     }
@@ -124,37 +223,39 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
     super.dispose();
   }
 
-  Future<void> _send() async {
-    final body = _message.text.trim();
+  Future<void> _send({bool retry = false}) async {
+    final failed = retry ? _failedMessages.firstOrNull : null;
+    final body = failed?.body ?? _message.text.trim();
     if (_sending || _handingOff || body.isEmpty || body.length > 5000) return;
-    setState(() => _sending = true);
-    if (_conversationScroll.hasClients) _conversationScroll.jumpTo(0);
-    try {
-      if (_draftBody != body) {
-        _draftBody = body;
-        final nonce = Random.secure().nextInt(1 << 32);
-        _draftKey = '${DateTime.now().microsecondsSinceEpoch}-$nonce';
-      }
-      await _repository.sendSupportMessage(
-        _ticketId,
-        body,
-        requestKey: _draftKey,
-      );
-      _draftKey = null;
+    _followLatest();
+    final key =
+        failed?.key ??
+        (_draftBody == body ? _draftKey : null) ??
+        '${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32)}';
+    setState(() {
+      if (!retry) _message.clear();
+      if (retry && failed != null) _failedMessages.removeAt(0);
       _draftBody = null;
-      if (!mounted) return;
-      setState(() {
-        _controller.awaitingSentMessageSnapshot = _controller.assistantActive;
-        _message.clear();
-      });
-      _messageFocus.unfocus();
-      await _load(preserve: true);
+      _draftKey = null;
+    });
+    try {
+      await _controller.sendMessage(body, key);
     } catch (error) {
       if (mounted) {
+        setState(() {
+          if (_message.text.trim().isEmpty && _failedMessages.isEmpty) {
+            _message.value = TextEditingValue(
+              text: body,
+              selection: TextSelection.collapsed(offset: body.length),
+            );
+            _draftBody = body;
+            _draftKey = key;
+          } else {
+            _failedMessages.insert(0, (body: body, key: key));
+          }
+        });
         showAppError(context, ApiResult.errorMessage(error));
       }
-    } finally {
-      if (mounted) setState(() => _sending = false);
     }
   }
 
@@ -173,12 +274,25 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
       );
     }
     final ticket = _ticket!;
-    final messages = (ticket['messages'] as List? ?? const [])
-        .whereType<Map>()
-        .map((value) => Map<String, dynamic>.from(value))
-        .toList();
+    final messages = _controller.messages;
     final status = '${ticket['status'] ?? 'OPEN'}';
     final thinking = _controller.assistantThinking;
+    final latestAnswer =
+        ticket['latest_answer_id'] ??
+        messages.reversed
+            .where(
+              (message) =>
+                  message['can_rate'] == true ||
+                  message['sender_kind'] == 'ASSISTANT',
+            )
+            .firstOrNull?['id'];
+    final agent = messages.reversed
+        .where((message) => message['sender_kind'] == 'AGENT')
+        .firstOrNull;
+    final agentName = agent?['agent_name'] as String?;
+    final waiting =
+        ticket['routing'] == 'AGENT_QUEUE' ||
+        (ticket['routing'] == 'AGENT_ASSIGNED' && agent == null);
     final fallbackOwnId =
         ticket['user_id'] ??
         (messages.isEmpty ? null : messages.first['author_id']);
@@ -188,17 +302,26 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 7),
           child: Row(
             children: [
-              const Icon(
-                Icons.support_agent_rounded,
-                size: 17,
-                color: RideTokens.muted,
-              ),
+              if (agentName != null)
+                _SupportAvatar(
+                  name: agentName,
+                  photo: agent?['agent_avatar_url'] as String?,
+                )
+              else
+                const Icon(
+                  Icons.support_agent_rounded,
+                  size: 17,
+                  color: RideTokens.muted,
+                ),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  status != 'OPEN'
-                      ? '1More Support · ${readableEnum(status)}'
-                      : '1More Support',
+                  waiting
+                      ? 'Waiting for a support agent'
+                      : agentName ??
+                            (status != 'OPEN'
+                                ? '1More Support · ${readableEnum(status)}'
+                                : '1More Support'),
                   style: const TextStyle(fontSize: 12, color: RideTokens.muted),
                 ),
               ),
@@ -210,81 +333,102 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
           ),
         ),
         Expanded(
-          child: RefreshIndicator(
-            onRefresh: () => _load(preserve: true),
-            color: RideTokens.accent,
-            child: messages.isEmpty && !thinking
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    children: const [
-                      SizedBox(height: 30),
-                      Text(
-                        'Your support conversation will appear here.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: RideTokens.muted),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              RefreshIndicator(
+                onRefresh: () => _load(preserve: true),
+                color: RideTokens.accent,
+                child: messages.isEmpty && !thinking
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        children: const [
+                          SizedBox(height: 30),
+                          Text(
+                            'Your support conversation will appear here.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: RideTokens.muted),
+                          ),
+                        ],
+                      )
+                    : ListView.builder(
+                        controller: _conversationScroll,
+                        reverse: true,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                        itemCount: messages.length + (thinking ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (thinking && index == 0) {
+                            return const _SupportMessageBubble(
+                              key: ValueKey('assistant-thinking'),
+                              message: {'sender_kind': 'ASSISTANT'},
+                              own: false,
+                              thinking: true,
+                            );
+                          }
+                          final message =
+                              messages[messages.length -
+                                  1 -
+                                  index +
+                                  (thinking ? 1 : 0)];
+                          final kind = message['sender_kind'];
+                          final own = kind == null
+                              ? fallbackOwnId != null &&
+                                    message['author_id'] == fallbackOwnId
+                              : kind == 'USER';
+                          final id = message['id'] as String?;
+                          final hasActions =
+                              id != null &&
+                              id == latestAnswer &&
+                              _controller.assistantActive;
+                          return _SupportMessageBubble(
+                            key: ValueKey(id),
+                            message: message,
+                            own: own,
+                            feedback: !hasActions
+                                ? null
+                                : _AnswerFeedback(
+                                    helpful: message['helpful'] as bool?,
+                                    onRate:
+                                        _rating.contains(id) ||
+                                            _handingOff ||
+                                            message['helpful'] == true
+                                        ? null
+                                        : () => _rateAnswer(id, true),
+                                    onHandoff: _handingOff || _sending
+                                        ? null
+                                        : () => _requestAgent(id),
+                                  ),
+                          );
+                        },
                       ),
-                    ],
-                  )
-                : ListView.builder(
-                    controller: _conversationScroll,
-                    reverse: true,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    itemCount: messages.length + (thinking ? 1 : 0),
-                    itemBuilder: (context, index) {
-                      if (thinking && index == 0) {
-                        return const _SupportMessageBubble(
-                          key: ValueKey('assistant-thinking'),
-                          message: {'sender_kind': 'ASSISTANT'},
-                          own: false,
-                          thinking: true,
-                        );
-                      }
-                      final message =
-                          messages[messages.length -
-                              1 -
-                              index +
-                              (thinking ? 1 : 0)];
-                      final kind = message['sender_kind'];
-                      final own = kind == null
-                          ? fallbackOwnId != null &&
-                                message['author_id'] == fallbackOwnId
-                          : kind == 'USER';
-                      final id = message['id'] as String?;
-                      final canRate =
-                          id != null &&
-                          (message['can_rate'] == true || kind == 'ASSISTANT');
-                      return _SupportMessageBubble(
-                        key: ValueKey(id),
-                        message: message,
-                        own: own,
-                        feedback: !canRate
-                            ? null
-                            : _AnswerFeedback(
-                                helpful: message['helpful'] as bool?,
-                                onRate: _rating.contains(id) || _handingOff
-                                    ? null
-                                    : (helpful) => _rateAnswer(id, helpful),
-                                onHandoff:
-                                    ticket['routing'] == 'ASSISTANT' &&
-                                        !{
-                                          'RESOLVED',
-                                          'CLOSED',
-                                        }.contains(status) &&
-                                        !_handingOff &&
-                                        !_sending
-                                    ? _requestAgent
-                                    : null,
-                                showHandoff:
-                                    ticket['routing'] == 'ASSISTANT' &&
-                                    !{'RESOLVED', 'CLOSED'}.contains(status),
-                              ),
-                      );
-                    },
+              ),
+              if (_newReply)
+                Positioned(
+                  bottom: 8,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: ActionChip(
+                        label: const Text('New reply'),
+                        onPressed: _followLatest,
+                      ),
+                    ),
                   ),
+                ),
+            ],
           ),
         ),
+        if (status != 'CLOSED' && _failedMessages.isNotEmpty)
+          ActionChip(
+            label: const Text('Retry message'),
+            onPressed: _sending || _handingOff
+                ? null
+                : () => _send(retry: true),
+          ),
         if (status != 'CLOSED')
           SafeArea(
             top: false,
@@ -297,7 +441,6 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
                     child: TextField(
                       controller: _message,
                       focusNode: _messageFocus,
-                      enabled: !_sending && !_handingOff,
                       minLines: 1,
                       maxLines: 4,
                       maxLength: 5000,
@@ -321,7 +464,7 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  if (_message.text.trim().isNotEmpty)
+                  if (_sending || _message.text.trim().isNotEmpty)
                     Tooltip(
                       message: 'Send reply',
                       child: SizedBox(
@@ -373,7 +516,9 @@ class _SupportMessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final assistant =
         message['sender_kind'] == 'ASSISTANT' ||
-        (message['sender_kind'] == 'SYSTEM' && feedback != null);
+        (message['sender_kind'] == 'SYSTEM' && message['can_rate'] == true);
+    final agent = message['sender_kind'] == 'AGENT';
+    final agentName = message['agent_name'] as String?;
     return Align(
       alignment: own ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
@@ -389,17 +534,23 @@ class _SupportMessageBubble extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               if (!own) ...[
-                CircleAvatar(
-                  radius: 11,
-                  backgroundColor: assistant
-                      ? const Color(0xFFECEFFF)
-                      : const Color(0xFFF0F1F3),
-                  child: Icon(
-                    Icons.support_agent_rounded,
-                    size: 14,
-                    color: assistant ? RideTokens.accent : RideTokens.ink,
+                if (agent)
+                  _SupportAvatar(
+                    name: agentName,
+                    photo: message['agent_avatar_url'] as String?,
+                  )
+                else
+                  CircleAvatar(
+                    radius: 11,
+                    backgroundColor: assistant
+                        ? const Color(0xFFECEFFF)
+                        : const Color(0xFFF0F1F3),
+                    child: Icon(
+                      Icons.support_agent_rounded,
+                      size: 14,
+                      color: assistant ? RideTokens.accent : RideTokens.ink,
+                    ),
                   ),
-                ),
                 const SizedBox(width: 7),
               ],
               Flexible(
@@ -419,7 +570,7 @@ class _SupportMessageBubble extends StatelessWidget {
                             ? 'You'
                             : assistant
                             ? '1More Assistant'
-                            : '1More Support',
+                            : agentName ?? '1More Support',
                         style: TextStyle(
                           color: own ? Colors.white70 : RideTokens.muted,
                           fontSize: 10,
@@ -438,6 +589,8 @@ class _SupportMessageBubble extends StatelessWidget {
                             height: 1.4,
                           ),
                         ),
+                      if (message['answer_payload'] case final Map payload)
+                        SupportAnswerCards(payload: payload),
                       if (feedback != null) ...[
                         const SizedBox(height: 4),
                         feedback!,
@@ -541,44 +694,71 @@ class _AssistantThinkingState extends State<_AssistantThinking>
 
 class _AnswerFeedback extends StatelessWidget {
   final bool? helpful;
-  final ValueChanged<bool>? onRate;
+  final VoidCallback? onRate;
   final VoidCallback? onHandoff;
-  final bool showHandoff;
 
   const _AnswerFeedback({
     required this.helpful,
     required this.onRate,
     required this.onHandoff,
-    required this.showHandoff,
   });
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Wrap(
+    spacing: 6,
     children: [
-      Wrap(
-        spacing: 6,
-        children: [
-          for (final answer in [true, false])
-            ChoiceChip(
-              label: Text(answer ? 'Useful' : 'Not useful'),
-              labelStyle: const TextStyle(fontSize: 12),
-              visualDensity: VisualDensity.compact,
-              selected: helpful == answer,
-              onSelected: onRate == null ? null : (_) => onRate!(answer),
-            ),
-        ],
+      ChoiceChip(
+        label: const Text('This helped'),
+        labelStyle: const TextStyle(fontSize: 12),
+        visualDensity: VisualDensity.compact,
+        selected: helpful == true,
+        onSelected: onRate == null ? null : (_) => onRate!(),
       ),
-      if (helpful == false && showHandoff)
-        ActionChip(
-          avatar: const Icon(Icons.support_agent_rounded, size: 15),
-          label: const Text('Talk to an agent'),
-          labelStyle: const TextStyle(fontSize: 12),
-          visualDensity: VisualDensity.compact,
-          onPressed: onHandoff,
-        ),
+      ActionChip(
+        label: const Text('Talk to an agent'),
+        labelStyle: const TextStyle(fontSize: 12),
+        visualDensity: VisualDensity.compact,
+        onPressed: onHandoff,
+      ),
     ],
   );
+}
+
+class _SupportAvatar extends StatelessWidget {
+  const _SupportAvatar({required this.name, required this.photo});
+
+  final String? name;
+  final String? photo;
+
+  @override
+  Widget build(BuildContext context) {
+    final uri = Uri.tryParse(photo ?? '');
+    final initials = (name ?? '')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part.characters.first)
+        .join()
+        .toUpperCase();
+    return CircleAvatar(
+      radius: 12,
+      backgroundColor: const Color(0xFFF0F1F3),
+      foregroundImage: uri?.scheme == 'https' && uri?.hasAuthority == true
+          ? NetworkImage(uri.toString())
+          : null,
+      child: initials.isEmpty
+          ? const Icon(Icons.support_agent_rounded, size: 14)
+          : Text(
+              initials,
+              style: const TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w500,
+                color: RideTokens.ink,
+              ),
+            ),
+    );
+  }
 }
 
 class _ConversationSkeleton extends StatelessWidget {

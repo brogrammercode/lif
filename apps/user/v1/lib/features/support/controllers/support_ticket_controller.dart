@@ -13,8 +13,21 @@ class SupportTicketController extends FeatureController {
   late String ticketId;
   bool loading = true;
   bool sending = false;
-  bool awaitingSentMessageSnapshot = false;
+  Map<String, dynamic>? _optimisticMessage;
+  bool _awaitingSentMessageSnapshot = false;
   int generation = 0;
+
+  List<Map<String, dynamic>> get messages {
+    final rows = (ticket?['messages'] as List? ?? const [])
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+    final pending = _optimisticMessage;
+    if (pending != null && !rows.any((row) => row['id'] == pending['id'])) {
+      rows.add(pending);
+    }
+    return rows;
+  }
 
   bool get assistantActive =>
       ticket?['routing'] == 'ASSISTANT' &&
@@ -23,8 +36,38 @@ class SupportTicketController extends FeatureController {
   bool get assistantThinking =>
       assistantActive &&
       (sending ||
-          awaitingSentMessageSnapshot ||
+          _awaitingSentMessageSnapshot ||
           ticket?['assistant_pending'] == true);
+
+  Future<void> sendMessage(String body, String? requestKey) async {
+    update(() {
+      sending = true;
+      _optimisticMessage = {
+        'id': 'pending-$requestKey',
+        'sender_kind': 'USER',
+        'body': body,
+        'created_at': DateTime.now().toIso8601String(),
+      };
+    });
+    try {
+      final sent = await repository.sendSupportMessage(
+        ticketId,
+        body,
+        requestKey: requestKey,
+      );
+      if (isDisposed) return;
+      update(() {
+        _awaitingSentMessageSnapshot = assistantActive;
+        _optimisticMessage = {...sent, 'sender_kind': 'USER'};
+      });
+      await load(preserve: true);
+    } catch (_) {
+      if (!isDisposed) update(() => _optimisticMessage = null);
+      rethrow;
+    } finally {
+      if (!isDisposed) update(() => sending = false);
+    }
+  }
 
   Future<void> rateAnswer(String messageId, bool helpful) async {
     await repository.rateSupportAnswer(ticketId, messageId, helpful);
@@ -62,7 +105,13 @@ class SupportTicketController extends FeatureController {
       if (isDisposed || generation != this.generation) return;
       update(() {
         ticket = value;
-        awaitingSentMessageSnapshot = false;
+        if (_optimisticMessage != null &&
+            (value['messages'] as List? ?? const []).any(
+              (row) => row is Map && row['id'] == _optimisticMessage?['id'],
+            )) {
+          _optimisticMessage = null;
+          _awaitingSentMessageSnapshot = false;
+        }
         error = null;
         loading = false;
       });

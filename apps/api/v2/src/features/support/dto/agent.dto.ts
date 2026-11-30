@@ -12,9 +12,10 @@ export const agentAction = z.discriminatedUnion('action', [
     .strict(),
   z
     .object({
-      action: z.enum(['REPLY', 'NOTE', 'WAIT', 'RESOLVE']),
+      action: z.enum(['JOIN_REPLY', 'REPLY', 'NOTE', 'WAIT', 'RESOLVE']),
       version: z.number().int().positive(),
       body: z.string().trim().min(1).max(5000),
+      client_message_key: z.uuid().optional(),
     })
     .strict(),
 ]);

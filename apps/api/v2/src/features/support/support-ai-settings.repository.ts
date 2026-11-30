@@ -43,6 +43,7 @@ export class SupportAiSettingsRepository {
         input.model_id,
         input.daily_limit,
         input.minute_limit,
+        input.account_context_enabled ?? null,
       ]);
       if (!updated.rowCount) {
         throw new AppError(

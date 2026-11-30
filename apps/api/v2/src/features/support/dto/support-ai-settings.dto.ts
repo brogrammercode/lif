@@ -4,6 +4,7 @@ import { supportAiModels, type SupportAiModel } from '../support-ai.models.js';
 export const supportAiSettingsInput = z
   .object({
     enabled: z.boolean(),
+    account_context_enabled: z.boolean().optional(),
     model_id: z.enum(
       Object.keys(supportAiModels) as [SupportAiModel, ...SupportAiModel[]],
     ),

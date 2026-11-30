@@ -13,6 +13,7 @@ import { SupportController } from './support.controller.js';
 import { SupportRepository } from './support.repository.js';
 import { DatabaseModule } from '../../database/database.module.js';
 import { SupportService } from './support.service.js';
+import { SupportAccountRepository } from './support-account.repository.js';
 @Module({
   imports: [DatabaseModule],
   controllers: [
@@ -27,6 +28,7 @@ import { SupportService } from './support.service.js';
     SupportService,
     FaqRepository,
     SupportAssistantService,
+    SupportAccountRepository,
     SupportInboxRepository,
     SupportAiSettingsRepository,
   ],

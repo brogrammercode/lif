@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { PageHeading } from "../../components/layout/PageHeading";
 import {
@@ -25,6 +25,7 @@ import {
 } from "../../lib/useAdminResource";
 import { useAuth } from "../auth/AuthProvider";
 import { SUPPORT_FAQS_PATH } from "./support.routes";
+import { SupportTranscript, type SupportMessage } from "./SupportTranscript";
 
 const pageSize = 25;
 const faqEndpoint = "/admin/support/faqs";
@@ -386,7 +387,11 @@ function FaqWorkspace({ source }: { source: FaqSource | null }) {
                     ))}
                   </select>
                 </Field>
-                <Field id="faq-category" label="Category">
+                <Field
+                  id="faq-category"
+                  label="Category"
+                  hint="Use Rider: or Driver: before the category to limit the article to that audience."
+                >
                   <input
                     className="field"
                     id="faq-category"
@@ -472,16 +477,14 @@ type Case = {
   assigned_agent_id: string | null;
   assignee_active?: boolean;
   customer_name: string | null;
+  customer_avatar_url?: string | null;
   assigned_agent_name: string | null;
   ride_id?: string | null;
-  messages?: {
-    id: string;
-    sender_kind: string;
-    visibility: string;
-    body: string;
-    created_at?: string;
-  }[];
+  messages?: SupportMessage[];
 };
+
+type CaseAction =
+  "CLAIM" | "JOIN_REPLY" | "REPLY" | "NOTE" | "WAIT" | "RESOLVE";
 
 function CaseStatus({ status }: { status: string }) {
   return (
@@ -506,6 +509,15 @@ export function SupportInboxPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Case | null>(null);
   const [body, setBody] = useState("");
+  const [sentCase, setSentCase] = useState<Case | null>(null);
+  const [followReply, setFollowReply] = useState(0);
+  const drafts = useRef(new Map<string, string>());
+  const pendingReply = useRef<{
+    id: string;
+    body: string;
+    action: CaseAction;
+    key: string;
+  } | null>(null);
   const save = useAdminSave();
   const listPath = ticketEndpoint + "?view=" + view + "&page=" + page;
   const detailPath =
@@ -514,41 +526,98 @@ export function SupportInboxPage() {
   const detail = useAdminResource<Case>(detailPath);
   const data = list.dataPath === listPath ? list.data : null;
   const rows = data ?? [];
-  const ticket = detail.dataPath === detailPath ? detail.data : null;
+  const loaded = detail.dataPath === detailPath ? detail.data : null;
+  const ticket =
+    sentCase?.id === selected?.id &&
+    sentCase &&
+    (!loaded || sentCase.version >= loaded.version)
+      ? sentCase
+      : loaded;
   const active = ticket && !["RESOLVED", "CLOSED"].includes(ticket.status);
   const ownsCase = ticket?.assigned_agent_id === user?.id;
   const canClaim =
     ticket &&
     ticket.routing !== "ASSISTANT" &&
     (!ticket.assigned_agent_id || ticket.assignee_active === false);
+  const canJoin =
+    active &&
+    !ownsCase &&
+    (ticket.routing === "ASSISTANT" || ticket.routing === "AGENT_QUEUE") &&
+    (!ticket.assigned_agent_id || ticket.assignee_active === false);
+  const sendAction = ownsCase ? "REPLY" : "JOIN_REPLY";
+  const refreshDetail = detail.refresh;
+  useEffect(() => {
+    if (!detailPath || detail.loading || save.busy) return;
+    const refreshVisible = () => {
+      if (document.visibilityState === "visible") refreshDetail();
+    };
+    const timer = window.setTimeout(refreshVisible, active ? 3_000 : 8_000);
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refreshVisible);
+    };
+  }, [active, detailPath, detail.loading, refreshDetail, save.busy]);
 
   function close() {
+    if (selected) drafts.current.set(selected.id, body);
     setSelected(null);
     setBody("");
+    setSentCase(null);
     save.clearError();
   }
 
-  function action(name: "CLAIM" | "REPLY" | "NOTE" | "WAIT" | "RESOLVE") {
+  function action(name: CaseAction) {
+    const text = body.trim();
     if (
       !detailPath ||
       !ticket ||
-      detail.loading ||
-      (name !== "CLAIM" && !body.trim())
+      !active ||
+      save.busy ||
+      (name !== "CLAIM" && !text)
     )
       return;
+    let attempt = pendingReply.current;
+    const publicReply = name === "JOIN_REPLY" || name === "REPLY";
+    if (
+      name !== "CLAIM" &&
+      (attempt?.id !== ticket.id ||
+        attempt.body !== text ||
+        (attempt.action !== name &&
+          !(publicReply && attempt.action === "JOIN_REPLY")))
+    ) {
+      attempt = {
+        id: ticket.id,
+        body: text,
+        action: name,
+        key: crypto.randomUUID(),
+      };
+      pendingReply.current = attempt;
+    }
+    if (attempt?.action === "JOIN_REPLY" && publicReply) name = "JOIN_REPLY";
+    let updated: Case | undefined;
     void save.run(
-      (signal) =>
-        apiRequest(detailPath, {
+      async (signal) => {
+        updated = await apiRequest<Case>(detailPath, {
           method: "PATCH",
           signal,
           data: {
             action: name,
             version: ticket.version,
-            ...(name === "CLAIM" ? {} : { body }),
+            ...(name === "CLAIM"
+              ? {}
+              : { body: text, client_message_key: attempt?.key }),
           },
-        }),
+        });
+      },
       () => {
-        setBody("");
+        if (name !== "CLAIM") {
+          pendingReply.current = null;
+          drafts.current.delete(ticket.id);
+          setBody((current) => (current === body ? "" : current));
+          setFollowReply((value) => value + 1);
+        }
+        if (updated) setSentCase(updated);
         list.refresh();
         detail.refresh();
       },
@@ -678,7 +747,10 @@ export function SupportInboxPage() {
                           {
                             label: "Open conversation",
                             icon: "message",
-                            onSelect: () => setSelected(row),
+                            onSelect: () => {
+                              setBody(drafts.current.get(row.id) ?? "");
+                              setSelected(row);
+                            },
                           },
                         ]}
                       />
@@ -700,7 +772,7 @@ export function SupportInboxPage() {
           busy={save.busy}
           onClose={close}
         >
-          <div className="trip-dialog-body">
+          <div className="trip-dialog-body support-conversation">
             {!ticket && detail.error && (
               <StateCard
                 error
@@ -727,8 +799,7 @@ export function SupportInboxPage() {
                   </div>
                   <Button
                     variant="ghost"
-                    busy={detail.loading}
-                    disabled={save.busy}
+                    disabled={detail.loading || save.busy}
                     onClick={detail.refresh}
                   >
                     <Icon name="refresh" size={15} /> Reload case
@@ -736,64 +807,59 @@ export function SupportInboxPage() {
                 </div>
                 {detail.error && <InlineError message={detail.error} />}
                 {ticket.messages?.length ? (
-                  <ol className="divide-y rounded-lg border border-line">
-                    {ticket.messages.map((message) => (
-                      <li className="space-y-1 px-3 py-2.5" key={message.id}>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          {message.visibility === "INTERNAL" ? (
-                            <Badge tone="warning">Private note</Badge>
-                          ) : (
-                            <strong>{label(message.sender_kind)}</strong>
-                          )}
-                          {message.created_at && (
-                            <time
-                              dateTime={message.created_at}
-                              className="field-hint"
-                            >
-                              {formatTime(message.created_at)}
-                            </time>
-                          )}
-                        </div>
-                        <p className="whitespace-pre-wrap break-words">
-                          {message.body}
-                        </p>
-                        {ticket.category === "INFORMATION" &&
-                          message.sender_kind === "ASSISTANT" &&
-                          message.visibility === "PUBLIC" && (
-                            <Button
-                              variant="ghost"
-                              disabled={save.busy}
-                              onClick={() =>
-                                navigate(SUPPORT_FAQS_PATH, {
-                                  state: {
-                                    source: message.id,
-                                    answer: message.body,
-                                  },
-                                })
-                              }
-                            >
-                              Save as FAQ draft
-                            </Button>
-                          )}
-                      </li>
-                    ))}
-                  </ol>
+                  <SupportTranscript
+                    key={ticket.id}
+                    messages={ticket.messages}
+                    customer={ticket.customer_name}
+                    customerAvatar={ticket.customer_avatar_url}
+                    actor={user?.id}
+                    followReply={followReply}
+                    busy={save.busy}
+                    saveFaq={
+                      ticket.category === "INFORMATION"
+                        ? (message) =>
+                            navigate(SUPPORT_FAQS_PATH, {
+                              state: {
+                                source: message.id,
+                                answer: message.body,
+                              },
+                            })
+                        : undefined
+                    }
+                  />
                 ) : (
                   <StateCard
                     title="No messages"
                     message="Messages for this case will appear here."
                   />
                 )}
-                {active && ownsCase && (
-                  <Field id="support-reply" label="Reply or note">
+                {active && (ownsCase || canJoin) && (
+                  <Field
+                    id="support-reply"
+                    label="Message"
+                    hint={
+                      canJoin
+                        ? "Sending a reply joins this conversation as the support agent."
+                        : undefined
+                    }
+                  >
                     <textarea
                       id="support-reply"
                       className="field"
                       rows={3}
                       maxLength={5000}
-                      disabled={save.busy}
                       value={body}
                       onChange={(event) => setBody(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (
+                          event.key === "Enter" &&
+                          !event.shiftKey &&
+                          !event.nativeEvent.isComposing
+                        ) {
+                          event.preventDefault();
+                          action(sendAction);
+                        }
+                      }}
                     />
                   </Field>
                 )}
@@ -815,26 +881,32 @@ export function SupportInboxPage() {
               </Button>
             )}
             {active &&
-              !canClaim &&
               ownsCase &&
               (
                 [
                   ["NOTE", "Add private note"],
                   ["WAIT", "Wait for user"],
                   ["RESOLVE", "Resolve"],
-                  ["REPLY", "Send reply"],
                 ] as const
               ).map(([name, text]) => (
                 <Button
                   key={name}
-                  variant={name === "REPLY" ? "primary" : "secondary"}
-                  busy={name === "REPLY" && save.busy}
+                  variant="secondary"
                   disabled={!body.trim() || save.busy || detail.loading}
                   onClick={() => action(name)}
                 >
                   {text}
                 </Button>
               ))}
+            {active && (ownsCase || canJoin) && (
+              <Button
+                busy={save.busy}
+                disabled={!body.trim()}
+                onClick={() => action(sendAction)}
+              >
+                {canJoin ? "Join and send" : "Send reply"}
+              </Button>
+            )}
           </div>
         </Dialog>
       )}

@@ -1,0 +1,81 @@
+.trip-dialog-body.support-conversation {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.support-chat-transcript {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.support-conversation > :not(.support-chat-transcript) {
+  flex: 0 0 auto;
+}
+
+.support-chat-scroll {
+  height: clamp(8rem, 42dvh, 27rem);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-canvas);
+}
+
+.support-chat-messages {
+  display: grid;
+  gap: 10px;
+}
+
+.support-chat-message {
+  width: fit-content;
+  max-width: min(90%, 32rem);
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: white;
+}
+
+.support-chat-message .button {
+  justify-self: start;
+}
+
+.support-chat-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.support-chat-author .avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+
+.support-chat-agent .support-chat-message {
+  margin-inline-start: auto;
+  background: var(--color-brand-soft);
+}
+
+.support-chat-note .support-chat-message {
+  border-style: dashed;
+}
+
+.support-chat-new {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 8px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.support-chat-new .button {
+  pointer-events: auto;
+}

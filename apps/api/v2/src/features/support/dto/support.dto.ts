@@ -17,3 +17,7 @@ export const message_schema = z.object({
 export type TicketInput = z.infer<typeof ticket_schema>;
 export type MessageInput = z.infer<typeof message_schema>;
 export const supportFeedback = z.object({ helpful: z.boolean() }).strict();
+export const supportHandoff = z
+  .object({ message_id: opaqueIdSchema.optional() })
+  .strict()
+  .optional();

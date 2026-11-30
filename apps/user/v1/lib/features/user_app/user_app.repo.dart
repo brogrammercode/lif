@@ -275,9 +275,10 @@ class UserAppRepository {
     return rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
   }
 
-  Future<void> requestSupportAgent(String id) async {
+  Future<void> requestSupportAgent(String id, {String? messageId}) async {
     await _client.postData(
       '${ApiConstants.SUPPORT_TICKETS}/${Uri.encodeComponent(id)}/handoff',
+      data: {'message_id': ?messageId},
     );
   }
 
@@ -320,13 +321,18 @@ class UserAppRepository {
         _data(await _client.getData('${ApiConstants.SUPPORT_TICKETS}/$id'))
             as Map,
       );
-  Future<void> sendSupportMessage(
+  Future<Map<String, dynamic>> sendSupportMessage(
     String id,
     String body, {
     String? requestKey,
-  }) async => _client.postData(
-    '${ApiConstants.SUPPORT_TICKETS}/${Uri.encodeComponent(id)}/messages',
-    data: {'body': body, 'client_message_key': ?requestKey},
+  }) async => Map<String, dynamic>.from(
+    _data(
+          await _client.postData(
+            '${ApiConstants.SUPPORT_TICKETS}/${Uri.encodeComponent(id)}/messages',
+            data: {'body': body, 'client_message_key': ?requestKey},
+          ),
+        )
+        as Map,
   );
   Future<LocationSearchResult?> resolveLocation(
     String text, {

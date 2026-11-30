@@ -1129,6 +1129,9 @@ model SupportMessage {
   visibility String @default("PUBLIC")
   client_message_key String?
   helpful     Boolean?
+  answer_payload Json?
+  agent_name String?
+  agent_avatar_url String?
   body        String
   attachments Json?
   created_at  DateTime @default(now()) @db.Timestamptz(3)
@@ -1632,6 +1635,7 @@ model SupportAiUsage {
 model SupportAiSettings {
   id           String   @id @default("default")
   enabled      Boolean  @default(true)
+  account_context_enabled Boolean @default(true)
   model_id     String   @default("@cf/google/gemma-4-26b-a4b-it")
   daily_limit  Int      @default(20)
   minute_limit Int      @default(5)

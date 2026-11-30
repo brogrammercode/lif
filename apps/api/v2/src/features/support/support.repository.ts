@@ -32,11 +32,21 @@ interface Ticket {
   resolved_at: Date | null;
   routing: string;
   assistant_pending?: boolean;
+  latest_answer_id?: string | null;
 }
 
 function mapTicket(row: Ticket & { messages: Message[] }) {
   return {
     ...row,
+    response_state: ['RESOLVED', 'CLOSED'].includes(row.status)
+      ? 'CLOSED'
+      : row.routing === 'AGENT_QUEUE'
+        ? 'AGENT_QUEUE'
+        : row.routing === 'AGENT_ASSIGNED'
+          ? 'AGENT_ASSIGNED'
+          : row.assistant_pending
+            ? 'THINKING'
+            : 'READY',
     messages: row.messages.map((message) => ({
       ...message,
       sender_kind:
@@ -113,7 +123,7 @@ export class SupportRepository {
         action: 'CREATE_SUPPORT_TICKET',
         after_data: { ticket_id: ticket.id, message_id: messages[0]!.id },
       });
-      return mapTicket({ ...ticket, messages });
+      return mapTicket({ ...ticket, messages, assistant_pending: true });
     });
   }
 

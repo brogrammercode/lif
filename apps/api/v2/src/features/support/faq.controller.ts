@@ -29,8 +29,14 @@ import {
 export class SupportFaqController {
   constructor(private readonly repository: FaqRepository) {}
   @Get()
-  async list(@Query(new ZodValidationPipe(faqQuery)) query: FaqQuery) {
-    return success(await this.repository.list(query), 'FAQs loaded');
+  async list(
+    @Query(new ZodValidationPipe(faqQuery)) query: FaqQuery,
+    @CurrentUserId() actor: string,
+  ) {
+    return success(
+      await this.repository.list(query, false, actor),
+      'FAQs loaded',
+    );
   }
 }
 
