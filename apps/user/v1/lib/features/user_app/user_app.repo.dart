@@ -281,6 +281,17 @@ class UserAppRepository {
     );
   }
 
+  Future<void> rateSupportAnswer(
+    String ticketId,
+    String messageId,
+    bool helpful,
+  ) async {
+    await _client.patchData(
+      '${ApiConstants.SUPPORT_TICKETS}/${Uri.encodeComponent(ticketId)}/messages/${Uri.encodeComponent(messageId)}/feedback',
+      data: {'helpful': helpful},
+    );
+  }
+
   Future<void> acknowledgeSupportAnswer(String id) async {
     await _client.postData(
       '${ApiConstants.SUPPORT_TICKETS}/${Uri.encodeComponent(id)}/answer-helped',

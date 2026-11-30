@@ -57,11 +57,16 @@ const faqStopWords = new Set([
   'batao',
 ]);
 
-// Shared publication guard for identifiers that do not belong in general guidance.
+// Shared publication and provider guard for common private identifiers.
+const privateFaqPattern =
+  /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|(?:\+\d{1,3}[ -]?)?(?:\d[ -]?){9,}\d|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b(?:ride|trip|payment|ticket|order)\s*(?:id|reference|#)\s*[:#]?\s*[a-z]*\d{3,}/i;
 export function containsPrivateFaqText(text: string): boolean {
-  return /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|(?:\+\d{1,3}[ -]?)?(?:\d[ -]?){9,}\d|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b(?:ride|trip|payment|ticket|order)\s*(?:id|reference|#)\s*[:#]?\s*[a-z]*\d{3,}/i.test(
-    text,
-  );
+  return privateFaqPattern.test(text);
+}
+export function redactSupportText(text: string): string {
+  return text
+    .replace(new RegExp(privateFaqPattern.source, 'gi'), '[redacted]')
+    .replace(/\b\d{4,}\b/g, '[redacted]');
 }
 
 function normalizedDraft(input: FaqDraft) {

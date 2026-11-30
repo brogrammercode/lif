@@ -165,6 +165,11 @@ export const OPERATIONAL_ACTIONS = [
   ['POST', 'me/notifications/:id/read', 'Notification marked as read'],
   ['GET', 'support/configuration', 'View support contacts'],
   ['GET', 'support/faqs', 'View published support FAQs'],
+  [
+    'PATCH',
+    'support/tickets/:id/messages/:messageId/feedback',
+    'Rate a support reply',
+  ],
   ['POST', 'support/tickets/:id/answer-helped', 'Accept a support answer'],
   ['POST', 'support/tickets/:id/handoff', 'Request a support agent'],
   ['GET', 'support/tickets', 'View support requests'],

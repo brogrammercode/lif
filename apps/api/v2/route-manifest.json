@@ -1910,5 +1910,13 @@
     "path": "admin/support/configuration/ai",
     "guards": ["AuthGuard", "AdminGuard"],
     "idempotent": false
+  },
+  {
+    "feature": "support",
+    "handler": "feedback",
+    "method": "patch",
+    "path": "support/tickets/:id/messages/:messageId/feedback",
+    "guards": ["AuthGuard"],
+    "idempotent": false
   }
 ]

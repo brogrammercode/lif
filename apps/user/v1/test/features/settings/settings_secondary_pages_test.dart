@@ -176,6 +176,27 @@ class FakeSecondarySettingsRepository extends UserAppRepository {
     },
   ];
 
+  int handoffs = 0;
+
+  @override
+  Future<void> rateSupportAnswer(
+    String ticketId,
+    String messageId,
+    bool helpful,
+  ) async {
+    final ticket = ticketRows.firstWhere((row) => row['id'] == ticketId);
+    final messages = ticket['messages'] as List<Map<String, dynamic>>;
+    final index = messages.indexWhere((message) => message['id'] == messageId);
+    messages[index] = {...messages[index], 'helpful': helpful};
+  }
+
+  @override
+  Future<void> requestSupportAgent(String id) async {
+    handoffs++;
+    ticketRows.firstWhere((ticket) => ticket['id'] == id)['routing'] =
+        'AGENT_QUEUE';
+  }
+
   @override
   Future<void> sendSupportMessage(
     String id,
@@ -197,6 +218,7 @@ class FakeSecondarySettingsRepository extends UserAppRepository {
     });
     ticket['messages'] = messages;
     ticket['status'] = 'OPEN';
+    ticket['assistant_pending'] = ticket['routing'] == 'ASSISTANT';
   }
 }
 
@@ -325,6 +347,94 @@ void main() {
 
       expect(repository.sentMessages, 1);
       expect(find.text('Ride ABC123'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'support thinking appears after sending and clears when the reply arrives',
+    (tester) async {
+      final repository = FakeSecondarySettingsRepository();
+      final ticket = repository.ticketRows.first;
+      ticket['routing'] = 'ASSISTANT';
+      ticket['status'] = 'OPEN';
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(
+        screen(
+          SupportTicketPage(
+            repository: repository,
+            ticketId: ticket['id'] as String,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Thinking'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'Where is my pickup?');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Send reply'));
+      await tester.pumpAndSettle();
+      expect(find.text('Where is my pickup?'), findsOneWidget);
+      expect(find.text('Thinking'), findsOneWidget);
+      expect(find.text('Useful'), findsNothing);
+
+      ticket['assistant_pending'] = false;
+      (ticket['messages'] as List<Map<String, dynamic>>).add({
+        'id': 'assistant-reply',
+        'sender_kind': 'ASSISTANT',
+        'body': 'Open your ride details to see the pickup pin.',
+      });
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Thinking'), findsNothing);
+      expect(
+        find.text('Open your ride details to see the pickup pin.'),
+        findsOneWidget,
+      );
+      expect(find.text('Useful'), findsOneWidget);
+      expect(find.text('Not useful'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'support feedback reveals handoff only below a not useful reply',
+    (tester) async {
+      final repository = FakeSecondarySettingsRepository();
+      final ticket = repository.ticketRows.first;
+      ticket['routing'] = 'ASSISTANT';
+      ticket['status'] = 'OPEN';
+      final messages = List<Map<String, dynamic>>.from(
+        ticket['messages'] as List,
+      );
+      ticket['messages'] = messages;
+      messages[1] = {
+        ...messages[1],
+        'sender_kind': 'ASSISTANT',
+        'can_rate': true,
+      };
+      await tester.pumpWidget(
+        screen(
+          SupportTicketPage(
+            repository: repository,
+            ticketId: ticket['id'] as String,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Talk to an agent'), findsNothing);
+      await tester.tap(find.text('Useful'));
+      await tester.pumpAndSettle();
+      expect(find.text('Talk to an agent'), findsNothing);
+      expect(ticket['routing'], 'ASSISTANT');
+
+      await tester.tap(find.text('Not useful'));
+      await tester.pumpAndSettle();
+      expect(find.text('Talk to an agent'), findsOneWidget);
+      expect(repository.handoffs, 0);
+      await tester.tap(find.text('Talk to an agent'));
+      await tester.pumpAndSettle();
+      expect(repository.handoffs, 1);
+      expect(find.text('Talk to an agent'), findsNothing);
     },
   );
 

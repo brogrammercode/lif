@@ -8,7 +8,7 @@ import { nextEntityId } from '../../database/entity-id.js';
 import { PostgresService } from '../../database/postgres.service.js';
 import { insertUserLog } from '../../database/user-log.js';
 import { supportAiSql } from './sql/support-ai.sql.js';
-import { supportMessageTime } from './sql/support.sql.js';
+import { supportMessageTime, supportSql } from './sql/support.sql.js';
 import type { AgentAction, InboxQuery } from './dto/agent.dto.js';
 
 type Case = {
@@ -92,6 +92,29 @@ export class SupportInboxRepository {
     });
   }
 
+  async rateAnswer(
+    actor: string,
+    id: string,
+    messageId: string,
+    helpful: boolean,
+  ) {
+    await this.db.transaction(async (tx) => {
+      await requireActiveAccount(tx, actor);
+      const result = await tx.query(supportSql.feedback, [
+        actor,
+        id,
+        messageId,
+        helpful,
+      ]);
+      if (!result.rowCount)
+        throw new AppError(
+          404,
+          'SUPPORT_REPLY_NOT_FOUND',
+          'This reply is unavailable for feedback.',
+        );
+    });
+  }
+
   async acknowledgeAnswer(actor: string, id: string) {
     await this.db.transaction(async (tx) => {
       await requireActiveAccount(tx, actor);
@@ -145,7 +168,10 @@ export class SupportInboxRepository {
       )
         throw conflict();
       if (input.action === 'CLAIM') {
-        if (ticket.assignee_active && ticket.assigned_agent_id !== actor)
+        if (
+          ticket.routing === 'ASSISTANT' ||
+          (ticket.assignee_active && ticket.assigned_agent_id !== actor)
+        )
           throw conflict();
         await tx.query(
           "UPDATE support_tickets SET assigned_agent_id=$2,routing='AGENT_ASSIGNED',status='IN_PROGRESS',version=version+1,updated_at=clock_timestamp() WHERE id=$1",

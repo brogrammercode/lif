@@ -31,6 +31,7 @@ interface Ticket {
   updated_at: Date;
   resolved_at: Date | null;
   routing: string;
+  assistant_pending?: boolean;
 }
 
 function mapTicket(row: Ticket & { messages: Message[] }) {
@@ -83,11 +84,6 @@ export class SupportRepository {
             SUPPORT_RIDE_NOT_FOUND_MESSAGE,
           );
       }
-      const info =
-        input.mode === 'INFORMATION' &&
-        !input.ride_id &&
-        input.priority !== 'URGENT' &&
-        input.priority !== 'HIGH';
       const { rows: tickets } = await tx.query<Ticket>(
         supportSql.createTicket,
         [
@@ -96,8 +92,8 @@ export class SupportRepository {
           input.ride_id,
           input.subject,
           input.priority,
-          info ? 'ASSISTANT' : 'AGENT_QUEUE',
-          info ? 'INFORMATION' : 'GENERAL',
+          'ASSISTANT',
+          input.mode === 'INFORMATION' ? 'INFORMATION' : 'GENERAL',
         ],
       );
       const ticket = tickets[0]!;
@@ -105,12 +101,11 @@ export class SupportRepository {
         supportSql.createMessage,
         [nextEntityId(), ticket.id, user_id, input.body, null],
       );
-      if (info)
-        await tx.query(supportAiSql.enqueue, [
-          nextEntityId(),
-          ticket.id,
-          messages[0]!.id,
-        ]);
+      await tx.query(supportAiSql.enqueue, [
+        nextEntityId(),
+        ticket.id,
+        messages[0]!.id,
+      ]);
       await insertUserLog(tx, {
         actor_id: user_id,
         entity_type: 'SupportTicket',
@@ -167,7 +162,6 @@ export class SupportRepository {
       ]);
       const message = rows[0]!;
       if (updated.rows[0].routing === 'ASSISTANT') {
-        await tx.query(supportAiSql.supersede, [ticket_id]);
         await tx.query(supportAiSql.enqueue, [
           nextEntityId(),
           ticket_id,

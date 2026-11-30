@@ -63,7 +63,7 @@ export class SupportAiSettingsRepository {
   }
 
   async reserve(jobId: string, lease: string) {
-    if (!providerConfigured()) return;
+    if (!providerConfigured()) return { status: 'UNAVAILABLE' } as const;
     return this.db.transaction(async (tx) => {
       const {
         rows: [settings],
@@ -72,24 +72,25 @@ export class SupportAiSettingsRepository {
         !settings?.enabled ||
         !Object.hasOwn(supportAiModels, settings.model_id)
       )
-        return;
+        return { status: 'UNAVAILABLE' } as const;
       if (!(await tx.query(supportAiSql.current, [jobId, lease])).rowCount)
-        return;
+        return { status: 'SUPERSEDED' } as const;
       const count = await tx.query<{ calls: number }>(sql.minute);
-      if (count.rows[0]!.calls >= settings.minute_limit) return;
+      if (count.rows[0]!.calls >= settings.minute_limit)
+        return { status: 'QUOTA' } as const;
       const {
         rows: [reservation],
       } = await tx.query<{ reserved_at: Date }>(supportAiSql.reserve, [
         settings.daily_limit,
       ]);
-      if (!reservation) return;
+      if (!reservation) return { status: 'QUOTA' } as const;
       const id = nextEntityId();
       await tx.query(sql.reserveCall, [
         id,
         settings.model_id,
         reservation.reserved_at,
       ]);
-      return { id, model_id: settings.model_id };
+      return { status: 'READY', id, model_id: settings.model_id } as const;
     });
   }
 

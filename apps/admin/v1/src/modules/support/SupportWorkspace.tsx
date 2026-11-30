@@ -518,7 +518,9 @@ export function SupportInboxPage() {
   const active = ticket && !["RESOLVED", "CLOSED"].includes(ticket.status);
   const ownsCase = ticket?.assigned_agent_id === user?.id;
   const canClaim =
-    ticket && (!ticket.assigned_agent_id || ticket.assignee_active === false);
+    ticket &&
+    ticket.routing !== "ASSISTANT" &&
+    (!ticket.assigned_agent_id || ticket.assignee_active === false);
 
   function close() {
     setSelected(null);

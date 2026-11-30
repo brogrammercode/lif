@@ -1,21 +1,39 @@
 const ticketColumns =
   'id, user_id, ride_id, status, priority, subject, created_at, updated_at, resolved_at, routing, category';
 const messageColumns =
-  'id, ticket_id, author_id, body, attachments, created_at, updated_at, sender_kind';
+  'id, ticket_id, author_id, body, attachments, created_at, updated_at, sender_kind, helpful';
+const canRateReply = `(m.sender_kind='ASSISTANT' OR (m.sender_kind='SYSTEM' AND EXISTS (
+  SELECT 1 FROM support_ai_jobs j WHERE j.id=substring(m.client_message_key from 11)
+  AND j.ticket_id=m.ticket_id AND m.client_message_key='assistant:'||j.id
+  AND j.resolution IN ('FAQ','UNAVAILABLE')
+)))`;
 // Ticket writers hold its row lock, so this orders even same-millisecond writes.
 export const supportMessageTime = `GREATEST(clock_timestamp(),
   (SELECT max(created_at) + interval '1 millisecond' FROM support_messages WHERE ticket_id=$2))`;
-const projection = `SELECT t.${ticketColumns.split(', ').join(', t.')},
+const projection = (
+  detail = false,
+) => `SELECT t.${ticketColumns.split(', ').join(', t.')},
   COALESCE(
     (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.created_at,m.id)
-      FROM (SELECT ${messageColumns} FROM support_messages WHERE ticket_id = t.id AND visibility='PUBLIC' ORDER BY created_at DESC,id DESC LIMIT 100) m),
+      FROM (SELECT ${messageColumns}, ${canRateReply} AS can_rate
+        FROM support_messages m WHERE ticket_id=t.id AND visibility='PUBLIC'
+        ORDER BY created_at DESC,id DESC LIMIT 100) m),
     '[]'::jsonb
   ) AS messages
+  ${
+    detail
+      ? `, EXISTS (SELECT 1 FROM support_ai_jobs j WHERE j.ticket_id=t.id
+    AND j.state IN ('PENDING','RUNNING')) AND t.routing='ASSISTANT' AS assistant_pending`
+      : ''
+  }
   FROM support_tickets t`;
 
 export const supportSql = {
-  list: `${projection} WHERE t.user_id = $1 ORDER BY t.updated_at DESC,t.id DESC LIMIT 50`,
-  detail: `${projection} WHERE t.user_id = $1 AND t.id = $2`,
+  list: `${projection()} WHERE t.user_id = $1 ORDER BY t.updated_at DESC,t.id DESC LIMIT 50`,
+  detail: `${projection(true)} WHERE t.user_id = $1 AND t.id = $2`,
+  feedback: `UPDATE support_messages m SET helpful=$4 FROM support_tickets t
+    WHERE t.user_id=$1 AND t.id=$2 AND m.ticket_id=t.id AND m.id=$3
+      AND m.visibility='PUBLIC' AND ${canRateReply} RETURNING m.id`,
   ownedRide: `SELECT r.id FROM rides r LEFT JOIN driver_profiles d ON d.id = r.driver_id
     WHERE r.id = $1 AND (r.rider_id = $2 OR d.user_id = $2)`,
   createTicket: `INSERT INTO support_tickets (id, user_id, ride_id, subject, priority, updated_at, routing, category)

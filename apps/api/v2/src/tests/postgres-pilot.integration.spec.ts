@@ -758,9 +758,12 @@ it(
       );
       const detail = await request(`/support/tickets/${ticketId}`);
       assert.deepEqual(
-        detail.body.data.messages.map(
-          (message: { body: string }) => message.body,
-        ),
+        detail.body.data.messages
+          .filter(
+            (message: { sender_kind: string }) =>
+              message.sender_kind === 'USER',
+          )
+          .map((message: { body: string }) => message.body),
         ['First message', 'Follow-up'],
       );
       assert.match(detail.body.data.messages[0].created_at, /\.\d{3}Z$/);
@@ -964,6 +967,11 @@ it(
                 return originalFetch(url, options);
               providerCalls++;
               assert.ok(url.endsWith('/@cf/openai/gpt-oss-20b'));
+              const payload = JSON.parse(String(options?.body));
+              assert.deepEqual(
+                JSON.parse(payload.messages[1].content).articles,
+                [],
+              );
               return Response.json({
                 success: true,
                 result: {
@@ -971,10 +979,7 @@ it(
                   choices: [
                     {
                       message: {
-                        content: JSON.stringify({
-                          answer: generated,
-                          article_ids: [article.id],
-                        }),
+                        content: generated,
                       },
                     },
                   ],
@@ -987,7 +992,7 @@ it(
               'POST',
               {
                 subject: 'Profile question',
-                body: `Where can I find the ${label} display?`,
+                body: `What about unlisted${label}?`,
                 mode: 'INFORMATION',
               },
               randomUUID(),
@@ -1007,27 +1012,42 @@ it(
             assert.equal(reply?.sender_kind, 'ASSISTANT');
             assert.equal(reply.body, generated);
             assert.equal(providerCalls, 1);
-            const helped = await request(
-              conversation + '/answer-helped',
-              owner,
-              'POST',
-              {},
-            );
-            assert.equal(helped.status, 200, JSON.stringify(helped.body));
+            const feedback =
+              conversation + '/messages/' + reply.id + '/feedback';
+            assert.equal(reply.can_rate, true);
             assert.equal(
-              (await request(conversation)).body.data.status,
-              'RESOLVED',
+              (await request(feedback, stranger, 'PATCH', { helpful: false }))
+                .status,
+              404,
             );
+            for (const helpful of [true, false]) {
+              assert.equal(
+                (await request(feedback, owner, 'PATCH', { helpful })).status,
+                200,
+              );
+              const rated = (await request(conversation)).body.data;
+              assert.equal(rated.messages[1].helpful, helpful);
+              assert.equal(rated.routing, 'ASSISTANT');
+              assert.equal(rated.status, 'OPEN');
+            }
+            const stillAi = await request('/admin' + conversation, admin);
             assert.equal(
               (
-                await request(
-                  conversation + '/answer-helped',
-                  stranger,
-                  'POST',
-                  {},
-                )
+                await request('/admin' + conversation, admin, 'PATCH', {
+                  action: 'CLAIM',
+                  version: stillAi.body.data.version,
+                })
               ).status,
-              404,
+              409,
+            );
+            assert.equal(
+              (await request(conversation + '/handoff', owner, 'POST', {}))
+                .status,
+              200,
+            );
+            assert.equal(
+              (await request(conversation)).body.data.routing,
+              'AGENT_QUEUE',
             );
             const dashboard = (await request(settingsPath, admin)).body.data;
             const metrics = dashboard.usage.models.find(
@@ -1066,14 +1086,21 @@ it(
               let queued = await request(casePath);
               for (
                 let tries = 0;
-                queued.body.data.routing !== 'AGENT_QUEUE' && tries < 25;
+                queued.body.data.messages.length < 2 && tries < 25;
                 tries++
               ) {
                 await new Promise((resolve) => setTimeout(resolve, 25));
                 queued = await request(casePath);
               }
-              assert.equal(queued.body.data.routing, 'AGENT_QUEUE');
+              assert.equal(
+                queued.body.data.routing,
+                controls.enabled === false ? 'ASSISTANT' : 'AGENT_QUEUE',
+              );
               assert.equal(queued.body.data.messages[1]?.sender_kind, 'SYSTEM');
+              assert.equal(
+                queued.body.data.messages[1]?.can_rate,
+                controls.enabled === false,
+              );
               assert.equal(providerCalls, 1);
             }
             const reuse = {

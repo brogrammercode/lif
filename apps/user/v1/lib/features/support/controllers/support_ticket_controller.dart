@@ -13,7 +13,38 @@ class SupportTicketController extends FeatureController {
   late String ticketId;
   bool loading = true;
   bool sending = false;
+  bool awaitingSentMessageSnapshot = false;
   int generation = 0;
+
+  bool get assistantActive =>
+      ticket?['routing'] == 'ASSISTANT' &&
+      !{'RESOLVED', 'CLOSED'}.contains(ticket?['status']);
+
+  bool get assistantThinking =>
+      assistantActive &&
+      (sending ||
+          awaitingSentMessageSnapshot ||
+          ticket?['assistant_pending'] == true);
+
+  Future<void> rateAnswer(String messageId, bool helpful) async {
+    await repository.rateSupportAnswer(ticketId, messageId, helpful);
+    final previous = ticket;
+    if (isDisposed || previous == null) return;
+    final messages = previous['messages'] as List? ?? const [];
+    update(() {
+      ticket = {
+        ...previous,
+        'messages': [
+          for (final message in messages)
+            if (message is Map && message['id'] == messageId)
+              {...message, 'helpful': helpful}
+            else
+              message,
+        ],
+      };
+    });
+  }
+
   Future<void> load({bool preserve = false}) async {
     final generation = ++this.generation;
     if (ticketId.isEmpty) {
@@ -31,6 +62,7 @@ class SupportTicketController extends FeatureController {
       if (isDisposed || generation != this.generation) return;
       update(() {
         ticket = value;
+        awaitingSentMessageSnapshot = false;
         error = null;
         loading = false;
       });

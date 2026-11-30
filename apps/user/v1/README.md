@@ -119,7 +119,7 @@ Shorebird's default updater checks for patches in the background on launch and u
 
 1. Run `flutter pub get` and `flutter analyze`.
 2. Set the local `.env` to the intended environment. For production, use `API_BASE_URL=https://apionemore.vercel.app/api/v2` and the matching public Google web client ID. This file is bundled into the app; it must contain only public client configuration.
-3. Check the version in `pubspec.yaml` (`0.1.16+16` currently). The latest published Android base is `0.1.14+14`; a Dart patch targets an installed base and does not change its Android version metadata.
+3. Check the version in `pubspec.yaml` (`0.1.23+23` currently). The latest published Android base is `0.1.22+22`. An installed APK keeps its original Android version metadata when it receives a Dart patch.
 4. Build and publish the Shorebird base release:
 
 ```powershell
@@ -161,13 +161,15 @@ shorebird patch android --release-version 0.1.19+19 --build-name 0.1.19 --build-
 
 This publishes to installed users of that release. Use the actual released version in all three version arguments. A Dart-only patch keeps the installed base version unchanged and receives its own Shorebird patch number; bumping `pubspec.yaml` does not upgrade installed APK metadata. Changes to native plugins, Gradle, permissions, assets (including `.env`), or Flutter itself need a new base release and APK. Follow [Shorebird patch guidance](https://docs.shorebird.dev/code-push/patch/).
 
-The source version and build are `0.1.21+21`. Both Android patches target the installed base `0.1.19+19`.
+The current support chat patch targets Android base `0.1.22+22` (release `1026799`, Flutter `3.47.7`). Use `--build-name 0.1.22 --build-number 22` when patching that base.
 
 When a patch depends on new API behavior, publish it to `--track staging` first, deploy the matching API V2 changes, and verify those routes before promoting it with `shorebird patches set-track --release-version 0.1.19+19 --patch-number <number> --track stable`.
 
 ### Published updates
 
-**Latest Android base `0.1.19+19`**, published on 27 November 2026 as Shorebird release `1019734` using Flutter `3.47.7`. Patch `1` (ID `850029`) adds pasted map links and coordinates to ride and Saved Places search. Patch `2` (ID `850239`, stable) includes that feature and updates the trip QR screens, route loading, cancelled ride details and ride checkout. Device verification is pending.
+**Latest Android base `0.1.22+22`**, Shorebird release `1026799`, uses Flutter `3.47.7`. Patch `1` is on staging and adds the assistant's Thinking animation, AI-first support chat and per-reply feedback. Device verification is pending.
+
+Android base `0.1.19+19` was published on 27 November 2026 as Shorebird release `1019734` using Flutter `3.47.7`. Patch `1` (ID `850029`) adds pasted map links and coordinates to ride and Saved Places search. Patch `2` (ID `850239`, stable) includes that feature and updates the trip QR screens, route loading, cancelled ride details and ride checkout.
 
 The earlier Android base `0.1.5+5` was published on 30 October 2026. Shorebird release `939190` was built from source commit `f6f41a1` and includes the liquid-glass mobile rework and updated assets. Its APK version, signing identity, production API configuration and three Android architectures were verified.
 

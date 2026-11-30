@@ -7,6 +7,7 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   UseGuards,
   UseInterceptors,
@@ -25,6 +26,7 @@ import {
 } from './support.constant.js';
 import {
   message_schema,
+  supportFeedback,
   ticket_schema,
   type MessageInput,
   type TicketInput,
@@ -57,9 +59,10 @@ export class SupportController {
     // A client reopening the chat can recover a job left by an interrupted invocation.
     if (
       ticket.routing === 'ASSISTANT' &&
-      last?.sender_kind === 'USER' &&
+      (ticket.assistant_pending || last?.sender_kind === 'USER') &&
       !['RESOLVED', 'CLOSED'].includes(ticket.status) &&
-      Date.now() - last.created_at.getTime() >= 10_000
+      ((ticket.assistant_pending && last?.sender_kind !== 'USER') ||
+        (last && Date.now() - last.created_at.getTime() >= 10_000))
     )
       this.assistant.kick(id);
     return success(ticket, TICKET_LOADED_MESSAGE);
@@ -73,8 +76,7 @@ export class SupportController {
     @Body(new ZodValidationPipe(ticket_schema)) input: TicketInput,
   ) {
     const ticket = await this.supportService.open_support_ticket(userId, input);
-    if (input.mode === 'INFORMATION' && ticket.routing === 'ASSISTANT')
-      this.assistant.kick(ticket.id);
+    if (ticket.routing === 'ASSISTANT') this.assistant.kick(ticket.id);
     return success(ticket, TICKET_CREATED_MESSAGE);
   }
 
@@ -102,6 +104,17 @@ export class SupportController {
   ) {
     await this.inbox.handoff(user, id);
     return success(null, 'Support agent requested');
+  }
+  @Patch(':id/messages/:messageId/feedback')
+  async feedback(
+    @CurrentUserId() user: string,
+    @Param('id', new ZodValidationPipe(opaqueIdSchema)) id: string,
+    @Param('messageId', new ZodValidationPipe(opaqueIdSchema))
+    messageId: string,
+    @Body(new ZodValidationPipe(supportFeedback)) input: { helpful: boolean },
+  ) {
+    await this.inbox.rateAnswer(user, id, messageId, input.helpful);
+    return success({ helpful: input.helpful }, 'Reply feedback saved');
   }
   @Post(':id/answer-helped')
   @HttpCode(200)

@@ -16,3 +16,4 @@ export const message_schema = z.object({
 });
 export type TicketInput = z.infer<typeof ticket_schema>;
 export type MessageInput = z.infer<typeof message_schema>;
+export const supportFeedback = z.object({ helpful: z.boolean() }).strict();
