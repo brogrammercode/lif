@@ -1,0 +1,22 @@
+﻿import { z } from 'zod';
+export const inboxQuery = z.object({
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+  view: z.enum(['OPEN', 'RESOLVED', 'ALL']).default('OPEN'),
+});
+export const agentAction = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('CLAIM'),
+      version: z.number().int().positive(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.enum(['REPLY', 'NOTE', 'WAIT', 'RESOLVE']),
+      version: z.number().int().positive(),
+      body: z.string().trim().min(1).max(5000),
+    })
+    .strict(),
+]);
+export type InboxQuery = z.output<typeof inboxQuery>;
+export type AgentAction = z.output<typeof agentAction>;

@@ -16,14 +16,14 @@ const fields = [
   {
     key: "support_phone",
     label: "Support phone",
-    hint: "International format including + and country code.",
+    hint: "Include + and the country code.",
     type: "tel",
     max: 16,
   },
   {
     key: "emergency_phone",
     label: "Emergency / urgent help phone",
-    hint: "A configured short code or international number. Publish only numbers your operation can support.",
+    hint: "Enter a short code or international number.",
     type: "tel",
     max: 16,
   },
@@ -103,7 +103,7 @@ export function SupportContactsPage() {
           <EditorSection
             step="01"
             title="Public contact channels"
-            description="Leave unavailable channels blank. No credentials or provider secrets belong here."
+            description="Leave any unavailable channels blank."
           >
             <div className="form-grid">
               {fields.map((field) => (

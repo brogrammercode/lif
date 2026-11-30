@@ -1,4 +1,6 @@
+import { supportAiSql } from './sql/support-ai.sql.js';
 import { Injectable } from '@nestjs/common';
+import { requireActiveAccount } from '../../database/account-locks.js';
 import { AppError } from '../../core/error.js';
 import { nextEntityId } from '../../database/entity-id.js';
 import { PostgresService } from '../../database/postgres.service.js';
@@ -11,6 +13,7 @@ interface Message {
   id: string;
   ticket_id: string;
   author_id: string | null;
+  sender_kind: string;
   body: string;
   attachments: unknown;
   created_at: Date | string;
@@ -27,6 +30,7 @@ interface Ticket {
   created_at: Date;
   updated_at: Date;
   resolved_at: Date | null;
+  routing: string;
 }
 
 function mapTicket(row: Ticket & { messages: Message[] }) {
@@ -34,6 +38,12 @@ function mapTicket(row: Ticket & { messages: Message[] }) {
     ...row,
     messages: row.messages.map((message) => ({
       ...message,
+      sender_kind:
+        message.sender_kind === 'USER' && message.author_id !== row.user_id
+          ? message.author_id
+            ? 'AGENT'
+            : 'SYSTEM'
+          : message.sender_kind,
       created_at: new Date(message.created_at),
       updated_at: new Date(message.updated_at),
     })),
@@ -60,6 +70,7 @@ export class SupportRepository {
 
   async create_ticket(user_id: string, input: TicketInput) {
     return this.database.transaction(async (tx) => {
+      await requireActiveAccount(tx, user_id);
       if (input.ride_id) {
         const { rows } = await tx.query<{ id: string }>(supportSql.ownedRide, [
           input.ride_id,
@@ -72,21 +83,40 @@ export class SupportRepository {
             SUPPORT_RIDE_NOT_FOUND_MESSAGE,
           );
       }
+      const info =
+        input.mode === 'INFORMATION' &&
+        !input.ride_id &&
+        input.priority !== 'URGENT' &&
+        input.priority !== 'HIGH';
       const { rows: tickets } = await tx.query<Ticket>(
         supportSql.createTicket,
-        [nextEntityId(), user_id, input.ride_id, input.subject, input.priority],
+        [
+          nextEntityId(),
+          user_id,
+          input.ride_id,
+          input.subject,
+          input.priority,
+          info ? 'ASSISTANT' : 'AGENT_QUEUE',
+          info ? 'INFORMATION' : 'GENERAL',
+        ],
       );
       const ticket = tickets[0]!;
       const { rows: messages } = await tx.query<Message>(
         supportSql.createMessage,
-        [nextEntityId(), ticket.id, user_id, input.body],
+        [nextEntityId(), ticket.id, user_id, input.body, null],
       );
+      if (info)
+        await tx.query(supportAiSql.enqueue, [
+          nextEntityId(),
+          ticket.id,
+          messages[0]!.id,
+        ]);
       await insertUserLog(tx, {
         actor_id: user_id,
         entity_type: 'SupportTicket',
         entity_id: ticket.id,
         action: 'CREATE_SUPPORT_TICKET',
-        after_data: { ticket, message: messages[0]! },
+        after_data: { ticket_id: ticket.id, message_id: messages[0]!.id },
       });
       return mapTicket({ ...ticket, messages });
     });
@@ -98,24 +128,58 @@ export class SupportRepository {
     input: MessageInput,
   ) {
     return this.database.transaction(async (tx) => {
-      const updated = await tx.query<{ id: string }>(supportSql.reopenTicket, [
-        ticket_id,
-        user_id,
-      ]);
+      await requireActiveAccount(tx, user_id);
+      if (input.client_message_key) {
+        const locked = await tx.query(supportSql.lockTicket, [
+          ticket_id,
+          user_id,
+        ]);
+        if (!locked.rowCount) return null;
+        const {
+          rows: [existing],
+        } = await tx.query<Message>(supportSql.existingMessage, [
+          ticket_id,
+          user_id,
+          input.client_message_key,
+        ]);
+        if (existing) {
+          if (existing.body !== input.body) {
+            throw new AppError(
+              409,
+              'SUPPORT_MESSAGE_KEY_CONFLICT',
+              'The message has already been sent.',
+            );
+          }
+          return existing;
+        }
+      }
+      const updated = await tx.query<{ id: string; routing: string }>(
+        supportSql.reopenTicket,
+        [ticket_id, user_id],
+      );
       if (!updated.rows[0]) return null;
       const { rows } = await tx.query<Message>(supportSql.createMessage, [
         nextEntityId(),
         ticket_id,
         user_id,
         input.body,
+        input.client_message_key ?? null,
       ]);
       const message = rows[0]!;
+      if (updated.rows[0].routing === 'ASSISTANT') {
+        await tx.query(supportAiSql.supersede, [ticket_id]);
+        await tx.query(supportAiSql.enqueue, [
+          nextEntityId(),
+          ticket_id,
+          message.id,
+        ]);
+      }
       await insertUserLog(tx, {
         actor_id: user_id,
         entity_type: 'SupportMessage',
         entity_id: message.id,
         action: 'CREATE_SUPPORT_MESSAGE',
-        after_data: message,
+        after_data: { ticket_id, message_id: message.id },
       });
       return message;
     });

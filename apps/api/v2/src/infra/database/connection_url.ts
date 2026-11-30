@@ -1,7 +1,7 @@
 export const DATABASE_POOL_WAIT_SECONDS = 30;
 export const database_connection_url = (
   value: string,
-  options: { serverless?: boolean } = {},
+  options: { serverless?: boolean; nodePostgres?: boolean } = {},
 ): string => {
   let url: URL;
   try {
@@ -10,6 +10,15 @@ export const database_connection_url = (
     throw new Error('DB_STRING must be a valid database connection URL.');
   }
   if (!['postgres:', 'postgresql:'].includes(url.protocol)) return value;
+  // Pin node-postgres' current TLS verification when using its legacy aliases.
+  const sslmode = url.searchParams.get('sslmode');
+  if (
+    options.nodePostgres &&
+    url.searchParams.get('uselibpqcompat') !== 'true' &&
+    (sslmode === 'prefer' || sslmode === 'require' || sslmode === 'verify-ca')
+  ) {
+    url.searchParams.set('sslmode', 'verify-full');
+  }
   if (!url.searchParams.has('connect_timeout'))
     url.searchParams.set('connect_timeout', '15');
   // Acquisition must allow the connection's cold-start budget as well. Prisma's

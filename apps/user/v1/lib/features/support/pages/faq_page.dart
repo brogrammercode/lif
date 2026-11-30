@@ -1,21 +1,100 @@
 import 'package:flutter/material.dart';
 import 'package:user/components/ui/solid_ui.dart';
+import 'package:user/core/state/data_source_scope.dart';
 import 'package:user/features/settings/controllers/settings_controller.dart';
+import 'package:user/features/user_app/user_app.repo.dart';
+import 'package:user/features/support/controllers/support_faq_controller.dart';
 
-class FaqPage extends StatelessWidget {
+class FaqPage extends StatefulWidget {
   final List<FaqEntry> entries;
-  const FaqPage({super.key, required this.entries});
+  final UserAppRepository? repository;
+  const FaqPage({super.key, required this.entries, this.repository});
+
+  @override
+  State<FaqPage> createState() => _FaqPageState();
+}
+
+class _FaqPageState extends State<FaqPage> {
+  late final _controller = SupportFaqController(
+    widget.repository ??
+        UserAppRepository(client: DataSourceScope.read(context)?.client),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_controller.locale != null) return;
+    _controller.load(
+      Localizations.localeOf(context).languageCode == 'hi' ? 'hi' : 'en',
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => SolidPage(
     title: 'FAQ',
-    child: _FaqAccordion(entries: entries),
+    child: ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final locale = _controller.locale ?? 'en';
+        final published = _controller.published;
+        final titles = published
+            .map((entry) => entry.question.trim().toLowerCase())
+            .toSet();
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+              child: SolidDropdownFormField<String>(
+                initialValue: locale,
+                label: 'Language',
+                items: const [
+                  DropdownMenuItem(value: 'en', child: Text('English')),
+                  DropdownMenuItem(value: 'hi', child: Text('Hindi')),
+                  DropdownMenuItem(value: 'hinglish', child: Text('Hinglish')),
+                ],
+                onChanged: (value) {
+                  if (value != null && value != locale) _controller.load(value);
+                },
+              ),
+            ),
+            Expanded(
+              child: _FaqAccordion(
+                key: ValueKey(locale),
+                entries: [
+                  ...published,
+                  for (final entry in widget.entries)
+                    if (!titles.contains(entry.question.trim().toLowerCase()))
+                      entry,
+                ],
+                loadMore: _controller.hasMore
+                    ? () => _controller.load(locale, append: true)
+                    : null,
+                loading: _controller.loading,
+              ),
+            ),
+          ],
+        );
+      },
+    ),
   );
 }
 
 class _FaqAccordion extends StatefulWidget {
   final List<FaqEntry> entries;
-  const _FaqAccordion({required this.entries});
+  final VoidCallback? loadMore;
+  final bool loading;
+  const _FaqAccordion({
+    super.key,
+    required this.entries,
+    this.loadMore,
+    required this.loading,
+  });
 
   @override
   State<_FaqAccordion> createState() => _FaqAccordionState();
@@ -27,9 +106,16 @@ class _FaqAccordionState extends State<_FaqAccordion> {
   @override
   Widget build(BuildContext context) => ListView.separated(
     padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-    itemCount: widget.entries.length,
+    itemCount: widget.entries.length + (widget.loadMore == null ? 0 : 1),
     separatorBuilder: (_, _) => const SizedBox(height: 10),
     itemBuilder: (context, index) {
+      if (index == widget.entries.length) {
+        return SolidButton(
+          text: 'Load more FAQs',
+          busy: widget.loading,
+          onPressed: widget.loadMore,
+        );
+      }
       final entry = widget.entries[index];
       return _FaqAccordionRow(
         key: ValueKey(entry.question),

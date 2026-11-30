@@ -300,8 +300,11 @@ class _TripActionsPanelState extends State<TripActionsPanel> {
                   dark: true,
                   icon: Icons.help_outline_rounded,
                   tooltip: 'Ride support',
-                  onPressed: () =>
-                      Navigator.pushNamed(context, AppRoutes.support),
+                  onPressed: () => Navigator.pushNamed(
+                    context,
+                    AppRoutes.support,
+                    arguments: widget.rideId,
+                  ),
                 ),
               ],
             ],
@@ -419,8 +422,11 @@ class _TripActionsPanelState extends State<TripActionsPanel> {
                   label: const Text('Chat'),
                 ),
                 TextButton(
-                  onPressed: () =>
-                      Navigator.pushNamed(context, AppRoutes.support),
+                  onPressed: () => Navigator.pushNamed(
+                    context,
+                    AppRoutes.support,
+                    arguments: widget.rideId,
+                  ),
                   child: const Text('Help'),
                 ),
               ],

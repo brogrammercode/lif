@@ -5,7 +5,8 @@ import 'package:user/components/ui/app_page.dart';
 import 'package:user/components/ui/app_skeleton.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/core/network/api_result.dart';
-import 'package:user/core/routes.dart';
+import 'package:user/core/state/data_source_scope.dart';
+import 'package:user/features/support/pages/support_ticket_page.dart';
 import 'package:user/features/settings/widgets/settings_secondary.dart';
 import 'package:user/features/support/widgets/support_contact_card.dart';
 import 'package:user/features/support/widgets/support_request_sheet.dart';
@@ -14,8 +15,14 @@ import 'package:user/features/user_app/user_app.repo.dart';
 
 class SupportPage extends StatefulWidget {
   final bool openRequest;
+  final String? rideId;
   final UserAppRepository? repository;
-  const SupportPage({super.key, this.repository, this.openRequest = false});
+  const SupportPage({
+    super.key,
+    this.repository,
+    this.openRequest = false,
+    this.rideId,
+  });
 
   @override
   State<SupportPage> createState() => _SupportPageState();
@@ -23,7 +30,8 @@ class SupportPage extends StatefulWidget {
 
 class _SupportPageState extends State<SupportPage> {
   late final _controller = SupportController(
-    widget.repository ?? UserAppRepository(),
+    widget.repository ??
+        UserAppRepository(client: DataSourceScope.read(context)?.client),
   )..addListener(_controllerChanged);
   void _controllerChanged() {
     if (mounted) setState(() {});
@@ -54,16 +62,18 @@ class _SupportPageState extends State<SupportPage> {
     }
   }
 
-  Future<void> _newRequest() async {
+  Future<void> _newRequest({bool information = false}) async {
     final ticket = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => SupportRequestSheet(repository: _repository),
+      builder: (_) => SupportRequestSheet(
+        repository: _repository,
+        information: information,
+        rideId: widget.rideId,
+      ),
     );
     if (!mounted || ticket == null) return;
-    await _load(preserve: true);
-    if (!mounted) return;
     final ticketId = '${ticket['id'] ?? ''}';
     if (ticketId.isEmpty) {
       showAppError(
@@ -72,10 +82,16 @@ class _SupportPageState extends State<SupportPage> {
       );
       return;
     }
-    await Navigator.pushNamed(
-      context,
-      AppRoutes.supportTicket,
-      arguments: ticketId,
+    await _openTicket(ticketId);
+  }
+
+  Future<void> _openTicket(String ticketId) async {
+    if (ticketId.isEmpty) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            SupportTicketPage(repository: _repository, ticketId: ticketId),
+      ),
     );
     if (mounted) await _load(preserve: true);
   }
@@ -107,6 +123,13 @@ class _SupportPageState extends State<SupportPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
         children: [
+          if (widget.rideId == null) ...[
+            SolidButton(
+              text: 'Ask a question',
+              onPressed: () => _newRequest(information: true),
+            ),
+            const SizedBox(height: 16),
+          ],
           if (_error != null && _tickets.isEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
@@ -150,14 +173,20 @@ class _SupportPageState extends State<SupportPage> {
 
   Widget _ticket(Map<String, dynamic> ticket) {
     final status = '${ticket['status'] ?? 'OPEN'}';
+    final priority = '${ticket['priority'] ?? 'NORMAL'}';
     final messages = (ticket['messages'] as List? ?? const [])
         .whereType<Map>()
         .map((item) => Map<String, dynamic>.from(item))
         .toList();
     final lastMessage = messages.isEmpty ? null : messages.last;
+    final ownMessage =
+        lastMessage?['sender_kind'] == 'USER' ||
+        (lastMessage?['sender_kind'] == null &&
+            ticket['user_id'] != null &&
+            lastMessage?['author_id'] == ticket['user_id']);
     final snippet = lastMessage == null
         ? 'No messages yet'
-        : '${lastMessage['author_id'] == ticket['user_id'] ? 'You: ' : ''}${lastMessage['body'] ?? ''}';
+        : '${ownMessage ? 'You: ' : ''}${lastMessage['body'] ?? ''}';
     final timestamp = _compactTime(
       ticket['updated_at'] ??
           lastMessage?['created_at'] ??
@@ -166,11 +195,7 @@ class _SupportPageState extends State<SupportPage> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => Navigator.pushNamed(
-          context,
-          AppRoutes.supportTicket,
-          arguments: ticket['id'],
-        ).then((_) => _load(preserve: true)),
+        onTap: () => _openTicket('${ticket['id'] ?? ''}'),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 2),
@@ -196,7 +221,8 @@ class _SupportPageState extends State<SupportPage> {
                     right: -1,
                     bottom: -1,
                     child: Tooltip(
-                      message: readableEnum(status),
+                      message:
+                          '${readableEnum(status)} · ${readableEnum(priority)} priority',
                       child: Container(
                         width: 12,
                         height: 12,

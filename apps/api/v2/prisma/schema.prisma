@@ -164,6 +164,8 @@ model User {
   reviews_received         Review[]             @relation("reviews_received")
   payment_methods          PaymentMethod[]
   notifications            Notification[]
+  assigned_support_cases SupportTicket[] @relation("SupportAssignee")
+  edited_support_articles SupportArticle[]
   support_tickets          SupportTicket[]
   support_messages         SupportMessage[]     @relation("support_message_authors")
   ride_events_as_actor     RideEvent[]          @relation("ride_event_actors")
@@ -1097,6 +1099,10 @@ model SupportTicket {
   ride_id     String?
   status      TicketStatus   @default(OPEN)
   priority    TicketPriority @default(NORMAL)
+  routing String @default("AGENT_QUEUE")
+  category String @default("GENERAL")
+  assigned_agent_id String?
+  version Int @default(1)
   subject     String
   created_at  DateTime       @default(now()) @db.Timestamptz(3)
   updated_at  DateTime       @updatedAt @db.Timestamptz(3)
@@ -1105,6 +1111,10 @@ model SupportTicket {
   user     User             @relation(fields: [user_id], references: [id], onDelete: Restrict)
   ride     Ride?            @relation(fields: [ride_id], references: [id], onDelete: SetNull)
   messages SupportMessage[]
+  assigned_agent User? @relation("SupportAssignee", fields:[assigned_agent_id], references:[id], onDelete:SetNull)
+  ai_jobs SupportAiJob[]
+
+  @@index([routing, updated_at, id])
 
   @@index([user_id, status, created_at])
   @@index([ride_id])
@@ -1115,6 +1125,9 @@ model SupportMessage {
   id          String   @id @default(uuid())
   ticket_id   String
   author_id   String?
+  sender_kind String @default("USER")
+  visibility String @default("PUBLIC")
+  client_message_key String?
   body        String
   attachments Json?
   created_at  DateTime @default(now()) @db.Timestamptz(3)
@@ -1123,6 +1136,10 @@ model SupportMessage {
   ticket SupportTicket @relation(fields: [ticket_id], references: [id], onDelete: Cascade)
   author User?         @relation("support_message_authors", fields: [author_id], references: [id], onDelete: SetNull)
 
+  faq_article SupportArticle?
+  assistant_job SupportAiJob?
+
+  @@unique([ticket_id, client_message_key])
   @@index([ticket_id, created_at])
   @@map("support_messages")
 }
@@ -1566,4 +1583,73 @@ model AdminPendingSnapshot {
   payload Json
   expires_at DateTime @db.Timestamptz(3)
   @@map("admin_pending_snapshots")
+}
+
+model SupportArticle {
+  id                  String @id
+  locale              String
+  category            String
+  question            String
+  normalized_question String
+  answer              String
+  state               String @default("DRAFT")
+  revision            Int @default(1)
+  source_message_id   String? @unique
+  editor_id           String
+  created_at          DateTime @default(now()) @db.Timestamptz(3)
+  updated_at          DateTime @updatedAt @db.Timestamptz(3)
+  source SupportMessage? @relation(fields: [source_message_id], references: [id], onDelete: SetNull)
+  editor User @relation(fields: [editor_id], references: [id], onDelete: Restrict)
+
+  @@unique([locale, normalized_question])
+  @@index([state, locale])
+  @@map("support_articles")
+}
+model SupportAiJob {
+  id String @id
+  ticket_id String
+  trigger_message_id String @unique
+  state String @default("PENDING")
+  attempts Int @default(0)
+  lease_token String?
+  resolution String?
+  lease_until DateTime? @db.Timestamptz(3)
+  created_at DateTime @default(now()) @db.Timestamptz(3)
+  ticket SupportTicket @relation(fields: [ticket_id], references: [id], onDelete: Cascade)
+  trigger SupportMessage @relation(fields: [trigger_message_id], references: [id], onDelete: Cascade)
+
+  @@index([state, lease_until])
+  @@index([created_at])
+  @@map("support_ai_jobs")
+}
+model SupportAiUsage {
+  day DateTime @id @db.Date
+  calls Int @default(0)
+  @@map("support_ai_usage")
+}
+
+model SupportAiSettings {
+  id           String   @id @default("default")
+  enabled      Boolean  @default(true)
+  model_id     String   @default("@cf/google/gemma-4-26b-a4b-it")
+  daily_limit  Int      @default(20)
+  minute_limit Int      @default(5)
+  version      Int      @default(1)
+  updated_at   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@map("support_ai_settings")
+}
+
+model SupportAiCall {
+  id                String   @id
+  model_id          String
+  outcome           String   @default("PENDING")
+  input_tokens      Int?
+  output_tokens     Int?
+  estimated_neurons Float?
+  duration_ms       Int?
+  created_at        DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([created_at])
+  @@map("support_ai_calls")
 }

@@ -1,3 +1,5 @@
+import { SupportAssistantService } from './support-assistant.service.js';
+import { SupportInboxRepository } from './support-inbox.repository.js';
 import { opaqueIdSchema } from '../../common/dto/opaque-id.dto.js';
 import {
   Body,
@@ -31,7 +33,11 @@ import {
 @Controller('support/tickets')
 @UseGuards(AuthGuard)
 export class SupportController {
-  constructor(private readonly supportService: SupportService) {}
+  constructor(
+    private readonly supportService: SupportService,
+    private readonly assistant: SupportAssistantService,
+    private readonly inbox: SupportInboxRepository,
+  ) {}
 
   @Get()
   async list(@CurrentUserId() userId: string) {
@@ -46,10 +52,17 @@ export class SupportController {
     @CurrentUserId() userId: string,
     @Param('id', new ZodValidationPipe(opaqueIdSchema)) id: string,
   ) {
-    return success(
-      await this.supportService.get_support_ticket(userId, id),
-      TICKET_LOADED_MESSAGE,
-    );
+    const ticket = await this.supportService.get_support_ticket(userId, id);
+    const last = ticket.messages.at(-1);
+    // A client reopening the chat can recover a job left by an interrupted invocation.
+    if (
+      ticket.routing === 'ASSISTANT' &&
+      last?.sender_kind === 'USER' &&
+      !['RESOLVED', 'CLOSED'].includes(ticket.status) &&
+      Date.now() - last.created_at.getTime() >= 10_000
+    )
+      this.assistant.kick(id);
+    return success(ticket, TICKET_LOADED_MESSAGE);
   }
 
   @Post()
@@ -59,10 +72,10 @@ export class SupportController {
     @CurrentUserId() userId: string,
     @Body(new ZodValidationPipe(ticket_schema)) input: TicketInput,
   ) {
-    return success(
-      await this.supportService.open_support_ticket(userId, input),
-      TICKET_CREATED_MESSAGE,
-    );
+    const ticket = await this.supportService.open_support_ticket(userId, input);
+    if (input.mode === 'INFORMATION' && ticket.routing === 'ASSISTANT')
+      this.assistant.kick(ticket.id);
+    return success(ticket, TICKET_CREATED_MESSAGE);
   }
 
   @Post(':id/messages')
@@ -72,9 +85,31 @@ export class SupportController {
     @Param('id', new ZodValidationPipe(opaqueIdSchema)) id: string,
     @Body(new ZodValidationPipe(message_schema)) input: MessageInput,
   ) {
-    return success(
-      await this.supportService.add_support_message(userId, id, input),
-      MESSAGE_CREATED_MESSAGE,
+    const message = await this.supportService.add_support_message(
+      userId,
+      id,
+      input,
     );
+    this.assistant.kick(id);
+    return success(message, MESSAGE_CREATED_MESSAGE);
+  }
+
+  @Post(':id/handoff')
+  @HttpCode(200)
+  async handoff(
+    @CurrentUserId() user: string,
+    @Param('id', new ZodValidationPipe(opaqueIdSchema)) id: string,
+  ) {
+    await this.inbox.handoff(user, id);
+    return success(null, 'Support agent requested');
+  }
+  @Post(':id/answer-helped')
+  @HttpCode(200)
+  async acknowledge(
+    @CurrentUserId() user: string,
+    @Param('id', new ZodValidationPipe(opaqueIdSchema)) id: string,
+  ) {
+    await this.inbox.acknowledgeAnswer(user, id);
+    return success(null, 'Support conversation resolved');
   }
 }

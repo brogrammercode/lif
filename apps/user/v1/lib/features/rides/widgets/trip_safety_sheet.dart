@@ -193,7 +193,11 @@ class _TripSafetySheetState extends State<TripSafetySheet> {
             ),
             const SizedBox(height: 10),
             TextButton(
-              onPressed: () => Navigator.pushNamed(context, AppRoutes.support),
+              onPressed: () => Navigator.pushNamed(
+                context,
+                AppRoutes.support,
+                arguments: widget.trip['id']?.toString(),
+              ),
               child: const Text('View support requests'),
             ),
           ],

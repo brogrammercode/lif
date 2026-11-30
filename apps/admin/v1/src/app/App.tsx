@@ -1,3 +1,16 @@
+import {
+  SUPPORT_AI_PATH,
+  SUPPORT_CONFIGURE_PATH,
+  SUPPORT_CONTACT_PATH,
+  SUPPORT_FAQS_PATH,
+  SUPPORT_HELP_DESK_PATH,
+  SUPPORT_INBOX_PATH,
+} from "../modules/support/support.routes";
+import { SupportAiPage } from "../modules/support/SupportAiPage";
+import {
+  SupportFaqPage,
+  SupportInboxPage,
+} from "../modules/support/SupportWorkspace";
 import { RegistrationEmailsPage } from "../modules/admin-access/RegistrationEmailsPage";
 import { TripReviewsPage } from "../modules/app-configuration/TripReviewsPage";
 import { lazy, Suspense } from "react";
@@ -100,17 +113,33 @@ export function App() {
         <Route path={WORKSPACE_PATH} element={<VehicleCategoriesPage />} />
         <Route path="/app/user/ride-reviews" element={<TripReviewsPage />} />
         <Route path="/app/user/fare-policy" element={<FarePolicyPage />} />
-        <Route
-          path="/support/configure/contact"
-          element={<SupportContactsPage />}
-        />
+        <Route path={SUPPORT_HELP_DESK_PATH}>
+          <Route index element={<Navigate to={SUPPORT_INBOX_PATH} replace />} />
+          <Route path={SUPPORT_INBOX_PATH} element={<SupportInboxPage />} />
+          <Route path={SUPPORT_FAQS_PATH} element={<SupportFaqPage />} />
+        </Route>
+        <Route path={SUPPORT_CONFIGURE_PATH}>
+          <Route
+            index
+            element={<Navigate to={SUPPORT_CONTACT_PATH} replace />}
+          />
+          <Route
+            path={SUPPORT_CONTACT_PATH}
+            element={<SupportContactsPage />}
+          />
+          <Route path={SUPPORT_AI_PATH} element={<SupportAiPage />} />
+        </Route>
         <Route
           path="/support"
-          element={<Navigate to="/support/configure/contact" replace />}
+          element={<Navigate to={SUPPORT_INBOX_PATH} replace />}
         />
         <Route
-          path="/support/configure"
-          element={<Navigate to="/support/configure/contact" replace />}
+          path="/support/inbox"
+          element={<Navigate to={SUPPORT_INBOX_PATH} replace />}
+        />
+        <Route
+          path="/support/faqs"
+          element={<Navigate to={SUPPORT_FAQS_PATH} replace />}
         />
         <Route
           path="/app/user/vehicle-models"

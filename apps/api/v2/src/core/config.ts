@@ -111,6 +111,8 @@ const CONFIG_SCHEMA = z.object({
   PAYOUT_DETAILS_SECRET: z
     .union([z.literal(''), z.string().min(32)])
     .default(''),
+  CLOUDFLARE_ACCOUNT_ID: z.string().trim().default(''),
+  CLOUDFLARE_API_TOKEN: z.string().trim().default(''),
   CRON_SECRET: z.string().min(16).optional(),
 });
 const parsed_config = CONFIG_SCHEMA.safeParse(process.env);

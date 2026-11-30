@@ -1,5 +1,4 @@
 import 'package:user/core/state/feature_controller.dart';
-import 'dart:async';
 
 import 'package:user/core/network/api_result.dart';
 import 'package:user/features/user_app/user_app.repo.dart';
@@ -10,21 +9,11 @@ class SupportTicketController extends FeatureController {
   String? notice;
   final UserAppRepository repository;
   Map<String, dynamic>? ticket;
-  String? myUserId;
   Object? error;
   late String ticketId;
   bool loading = true;
   bool sending = false;
   int generation = 0;
-  Future<void> loadProfile() async {
-    try {
-      final profile = await repository.profile();
-      if (!isDisposed) update(() => myUserId = '${profile['id'] ?? ''}');
-    } catch (_) {
-      // Message ownership falls back to the first participant below.
-    }
-  }
-
   Future<void> load({bool preserve = false}) async {
     final generation = ++this.generation;
     if (ticketId.isEmpty) {

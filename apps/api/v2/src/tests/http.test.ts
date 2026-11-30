@@ -1,3 +1,4 @@
+import { SupportAssistantService } from '../features/support/support-assistant.service.js';
 import { PendingService } from '../features/admin_pending/pending.service.js';
 import { AuditRetentionService } from '../core/audit_retention.service.js';
 import { PayoutTransfer } from '../features/wallet/payout-transfer.js';
@@ -264,6 +265,7 @@ it('dispatches all daily cron jobs through one protected route and isolates fail
     'reconcile_pending',
     async () => {},
   );
+  mock.method(app.get(SupportAssistantService), 'drain', async () => {});
   const path = '/api/v2/internal/cron?days=0&cutoff=2100-01-01';
   assert.equal((await request(path)).response.status, 401);
   assert.equal(cleanup.mock.callCount(), 0);
@@ -278,6 +280,7 @@ it('dispatches all daily cron jobs through one protected route and isolates fail
       { job: 'wallet_topup_reconciliation', status: 'completed' },
       { job: 'payout_cycle_preparation', status: 'completed' },
       { job: 'payout_transfers', status: 'completed' },
+      { job: 'support_ai_recovery', status: 'completed' },
     ],
   });
   assert.equal(cleanup.mock.callCount(), 1);

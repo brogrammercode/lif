@@ -12,7 +12,9 @@ import { POSTGRES_POOL, PostgresService } from './postgres.service.js';
     {
       provide: POSTGRES_POOL,
       useFactory: () => {
-        const url = new URL(database_connection_url(config.DB_STRING));
+        const url = new URL(
+          database_connection_url(config.DB_STRING, { nodePostgres: true }),
+        );
         const seconds = Number(url.searchParams.get('pool_timeout'));
         const limit = Number(url.searchParams.get('connection_limit')) || 5;
         for (const option of [

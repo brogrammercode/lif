@@ -8,7 +8,7 @@ export function EditorSection({
   children,
   card = false,
 }: {
-  step: string;
+  step?: string;
   title: ReactNode;
   description?: string;
   children: ReactNode;
@@ -22,7 +22,7 @@ export function EditorSection({
     >
       <header className="editor-section-header">
         <div className="editor-section-heading">
-          <span className="section-step">{step}</span>
+          {step && <span className="section-step">{step}</span>}
           <h3 id={id}>{title}</h3>
         </div>
         {description && <p className="field-hint">{description}</p>}

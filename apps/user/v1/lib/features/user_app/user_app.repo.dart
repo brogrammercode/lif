@@ -260,6 +260,33 @@ class UserAppRepository {
         (_data(await _client.getData(ApiConstants.SUPPORT_TICKETS)) as List)
             .map((value) => Map<String, dynamic>.from(value as Map)),
       );
+  Future<List<Map<String, dynamic>>> publishedSupportFaqs(
+    String locale, {
+    int page = 1,
+  }) async {
+    final rows =
+        _data(
+              await _client.getData(
+                '/support/faqs',
+                queryParameters: {'locale': locale, 'page': page},
+              ),
+            )
+            as List;
+    return rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+  }
+
+  Future<void> requestSupportAgent(String id) async {
+    await _client.postData(
+      '${ApiConstants.SUPPORT_TICKETS}/${Uri.encodeComponent(id)}/handoff',
+    );
+  }
+
+  Future<void> acknowledgeSupportAnswer(String id) async {
+    await _client.postData(
+      '${ApiConstants.SUPPORT_TICKETS}/${Uri.encodeComponent(id)}/answer-helped',
+    );
+  }
+
   Future<Map<String, dynamic>> createSupportTicket(
     Map<String, dynamic> input, {
     String? requestKey,
@@ -282,11 +309,14 @@ class UserAppRepository {
         _data(await _client.getData('${ApiConstants.SUPPORT_TICKETS}/$id'))
             as Map,
       );
-  Future<void> sendSupportMessage(String id, String body) async =>
-      _client.postData(
-        '${ApiConstants.SUPPORT_TICKETS}/$id/messages',
-        data: {'body': body},
-      );
+  Future<void> sendSupportMessage(
+    String id,
+    String body, {
+    String? requestKey,
+  }) async => _client.postData(
+    '${ApiConstants.SUPPORT_TICKETS}/${Uri.encodeComponent(id)}/messages',
+    data: {'body': body, 'client_message_key': ?requestKey},
+  );
   Future<LocationSearchResult?> resolveLocation(
     String text, {
     bool pickup = false,

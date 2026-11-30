@@ -1,3 +1,4 @@
+import { SupportAssistantService } from '../support/support-assistant.service.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { AuditRetentionService } from '../../core/audit_retention.service.js';
 import { AppError } from '../../core/error.js';
@@ -14,6 +15,7 @@ export class CronJobs {
     private readonly wallets: WalletRepository,
     private readonly transfers: PayoutTransfer,
     private readonly topups: WalletTopUps,
+    private readonly assistant: SupportAssistantService,
   ) {}
 
   async run() {
@@ -29,7 +31,16 @@ export class CronJobs {
     const transfers = cycles.then(() =>
       this.run_job('payout_transfers', () => this.transfers.tick(10, deadline)),
     );
-    const results = await Promise.all([audit, topups, cycles, transfers]);
+    const support = this.run_job('support_ai_recovery', () =>
+      this.assistant.drain(deadline),
+    );
+    const results = await Promise.all([
+      audit,
+      topups,
+      cycles,
+      transfers,
+      support,
+    ]);
     const failures = results.filter((result) => result.status === 'failed');
     if (failures.length)
       throw new AppError(

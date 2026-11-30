@@ -765,6 +765,365 @@ it(
       );
       assert.match(detail.body.data.messages[0].created_at, /\.\d{3}Z$/);
 
+      await t.test(
+        'publishes reusable support FAQs and hands off the same conversation',
+        async () => {
+          const path = '/admin/support/faqs';
+          const label = 'profile' + randomUUID().slice(0, 8);
+          const question = `How can I update my ${label} display name?`;
+          const faq = {
+            locale: 'en',
+            category: 'Profile',
+            question,
+            answer:
+              'Open Profile and select Edit Profile to update your display name.',
+          };
+          assert.equal((await request(path, owner)).status, 403);
+          assert.equal(
+            (
+              await request(path, admin, 'POST', {
+                ...faq,
+                answer: 'Contact someone@example.test for support.',
+              })
+            ).status,
+            422,
+          );
+          const created = await request(path, admin, 'POST', faq);
+          assert.equal(created.status, 201, JSON.stringify(created.body));
+          const article = created.body.data;
+          const exactPath = '/support/faqs?q=' + encodeURIComponent(question);
+          assert.deepEqual((await request(exactPath)).body.data, []);
+          const publish = {
+            ...faq,
+            action: 'PUBLISH',
+            revision: article.revision,
+          };
+          const articlePath = path + '/' + article.id;
+          const published = await request(articlePath, admin, 'PATCH', publish);
+          assert.equal(published.status, 200, JSON.stringify(published.body));
+          assert.equal(
+            (await request(articlePath, admin, 'PATCH', publish)).status,
+            409,
+          );
+          assert.equal(
+            (
+              await request(path, admin, 'POST', {
+                ...faq,
+                question: question.toUpperCase() + '!',
+              })
+            ).status,
+            409,
+          );
+          assert.equal(
+            (await request(exactPath)).body.data[0].answer,
+            faq.answer,
+          );
+
+          const recoveryId = randomUUID();
+          const recoveryMessage = randomUUID();
+          await db.query(
+            `INSERT INTO support_tickets(id,user_id,subject,routing,category,updated_at)
+              VALUES($1,$2,'Resume interrupted support','ASSISTANT','INFORMATION',clock_timestamp())`,
+            [recoveryId, owner],
+          );
+          await db.query(
+            `INSERT INTO support_messages(id,ticket_id,author_id,body,created_at,updated_at)
+              VALUES($1,$2,$3,$4,clock_timestamp()-interval '1 minute',clock_timestamp())`,
+            [recoveryMessage, recoveryId, owner, question],
+          );
+          await db.query(
+            `INSERT INTO support_ai_jobs(id,ticket_id,trigger_message_id,state,attempts,lease_token,lease_until)
+              VALUES($1,$2,$3,'RUNNING',1,'expired',clock_timestamp()-interval '10 seconds')`,
+            [randomUUID(), recoveryId, recoveryMessage],
+          );
+          const recoveryPath = '/support/tickets/' + recoveryId;
+          assert.equal((await request(recoveryPath, stranger)).status, 404);
+          let recovered = await request(recoveryPath);
+          for (
+            let tries = 0;
+            recovered.body.data.messages.length < 2 && tries < 25;
+            tries++
+          ) {
+            await new Promise((resolve) => setTimeout(resolve, 25));
+            recovered = await request(recoveryPath);
+          }
+          assert.equal(recovered.body.data.messages[1]?.body, faq.answer);
+
+          const info = await request(
+            '/support/tickets',
+            owner,
+            'POST',
+            {
+              subject: 'General guide',
+              body: question,
+              mode: 'INFORMATION',
+            },
+            randomUUID(),
+          );
+          assert.equal(info.status, 201, JSON.stringify(info.body));
+          const id = info.body.data.id;
+          const userCase = '/support/tickets/' + id;
+          const adminCase = '/admin/support/tickets/' + id;
+          let chat = await request(userCase);
+          for (
+            let tries = 0;
+            chat.body.data.messages.length < 2 && tries < 25;
+            tries++
+          ) {
+            await new Promise((resolve) => setTimeout(resolve, 25));
+            chat = await request(userCase);
+          }
+          assert.equal(chat.body.data.messages[1]?.body, faq.answer);
+          assert.equal(
+            (await request(userCase + '/handoff', stranger, 'POST')).status,
+            404,
+          );
+          const handoff = await request(
+            userCase + '/handoff',
+            owner,
+            'POST',
+            {},
+          );
+          assert.ok(handoff.status < 300, JSON.stringify(handoff.body));
+          assert.equal(
+            (await request(userCase)).body.data.routing,
+            'AGENT_QUEUE',
+          );
+          // A former agent whose role changed must not strand the conversation.
+          await db.query(
+            'UPDATE support_tickets SET assigned_agent_id=$2 WHERE id=$1',
+            [id, driver],
+          );
+          const detail = await request(adminCase, admin);
+          assert.equal(detail.body.data.assignee_active, false);
+          const claimed = await request(adminCase, admin, 'PATCH', {
+            action: 'CLAIM',
+            version: detail.body.data.version,
+          });
+          assert.equal(claimed.status, 200, JSON.stringify(claimed.body));
+          assert.equal(claimed.body.data.assigned_agent_id, admin);
+          const beforeNote = (await request(userCase)).body.data;
+          const note = await request(adminCase, admin, 'PATCH', {
+            action: 'NOTE',
+            version: claimed.body.data.version,
+            body: 'Private note fixture',
+          });
+          assert.equal(note.status, 200, JSON.stringify(note.body));
+          const afterNote = (await request(userCase)).body.data;
+          assert.equal(afterNote.messages.length, 2);
+          assert.equal(afterNote.updated_at, beforeNote.updated_at);
+          assert.equal(afterNote.version, undefined);
+          const resolved = await request(adminCase, admin, 'PATCH', {
+            action: 'RESOLVE',
+            version: note.body.data.version,
+            body: 'See the Profile guide.',
+          });
+          assert.equal(resolved.status, 200, JSON.stringify(resolved.body));
+          assert.equal((await request(userCase)).body.data.status, 'RESOLVED');
+
+          const savedConfig = { ...config };
+          const originalFetch = globalThis.fetch;
+          try {
+            config.CLOUDFLARE_ACCOUNT_ID = 'a'.repeat(32);
+            config.CLOUDFLARE_API_TOKEN = 'synthetic-fixture-token';
+            const settingsPath = '/admin/support/configuration/ai';
+            assert.equal((await request(settingsPath, owner)).status, 403);
+            const initial = (await request(settingsPath, admin)).body.data
+              .settings;
+            const settings = {
+              enabled: true,
+              model_id: '@cf/openai/gpt-oss-20b',
+              daily_limit: 250,
+              minute_limit: 20,
+              version: initial.version,
+            };
+            assert.equal(
+              (
+                await request(settingsPath, admin, 'PATCH', {
+                  ...settings,
+                  model_id: 'unrecognized',
+                })
+              ).status,
+              422,
+            );
+            const saved = await request(settingsPath, admin, 'PATCH', settings);
+            assert.equal(saved.status, 200, JSON.stringify(saved.body));
+            assert.equal(saved.body.data.settings.daily_limit, 250);
+            assert.equal(
+              (await request(settingsPath, admin, 'PATCH', settings)).status,
+              409,
+            );
+            const generated =
+              'To rename your account, open Profile and select Edit Profile.';
+            let providerCalls = 0;
+            globalThis.fetch = async (url, options) => {
+              if (
+                typeof url !== 'string' ||
+                !url.startsWith('https://api.cloudflare.com/')
+              )
+                return originalFetch(url, options);
+              providerCalls++;
+              assert.ok(url.endsWith('/@cf/openai/gpt-oss-20b'));
+              return Response.json({
+                success: true,
+                result: {
+                  usage: { prompt_tokens: 500, completion_tokens: 80 },
+                  choices: [
+                    {
+                      message: {
+                        content: JSON.stringify({
+                          answer: generated,
+                          article_ids: [article.id],
+                        }),
+                      },
+                    },
+                  ],
+                },
+              });
+            };
+            const raised = await request(
+              '/support/tickets',
+              owner,
+              'POST',
+              {
+                subject: 'Profile question',
+                body: `Where can I find the ${label} display?`,
+                mode: 'INFORMATION',
+              },
+              randomUUID(),
+            );
+            assert.equal(raised.status, 201, JSON.stringify(raised.body));
+            const conversation = '/support/tickets/' + raised.body.data.id;
+            let generatedChat = await request(conversation);
+            for (
+              let tries = 0;
+              generatedChat.body.data.messages.length < 2 && tries < 25;
+              tries++
+            ) {
+              await new Promise((resolve) => setTimeout(resolve, 25));
+              generatedChat = await request(conversation);
+            }
+            const reply = generatedChat.body.data.messages[1];
+            assert.equal(reply?.sender_kind, 'ASSISTANT');
+            assert.equal(reply.body, generated);
+            assert.equal(providerCalls, 1);
+            const helped = await request(
+              conversation + '/answer-helped',
+              owner,
+              'POST',
+              {},
+            );
+            assert.equal(helped.status, 200, JSON.stringify(helped.body));
+            assert.equal(
+              (await request(conversation)).body.data.status,
+              'RESOLVED',
+            );
+            assert.equal(
+              (
+                await request(
+                  conversation + '/answer-helped',
+                  stranger,
+                  'POST',
+                  {},
+                )
+              ).status,
+              404,
+            );
+            const dashboard = (await request(settingsPath, admin)).body.data;
+            const metrics = dashboard.usage.models.find(
+              (row: { model_id: string }) => row.model_id === settings.model_id,
+            );
+            assert.ok(metrics.input_tokens >= 500);
+            assert.ok(metrics.output_tokens >= 80);
+            assert.ok(metrics.estimated_neurons >= 11);
+            assert.ok(dashboard.usage.model_replies >= 1);
+            for (const controls of [
+              { minute_limit: 1 },
+              { daily_limit: dashboard.usage.provider_calls, minute_limit: 20 },
+              { enabled: false },
+            ]) {
+              const before = (await request(settingsPath, admin)).body.data
+                .settings;
+              const changed = await request(settingsPath, admin, 'PATCH', {
+                ...settings,
+                ...controls,
+                version: before.version,
+              });
+              assert.equal(changed.status, 200, JSON.stringify(changed.body));
+              const fallback = await request(
+                '/support/tickets',
+                owner,
+                'POST',
+                {
+                  subject: 'Profile help',
+                  body: `Where can I rename my ${label} display?`,
+                  mode: 'INFORMATION',
+                },
+                randomUUID(),
+              );
+              assert.equal(fallback.status, 201, JSON.stringify(fallback.body));
+              const casePath = '/support/tickets/' + fallback.body.data.id;
+              let queued = await request(casePath);
+              for (
+                let tries = 0;
+                queued.body.data.routing !== 'AGENT_QUEUE' && tries < 25;
+                tries++
+              ) {
+                await new Promise((resolve) => setTimeout(resolve, 25));
+                queued = await request(casePath);
+              }
+              assert.equal(queued.body.data.routing, 'AGENT_QUEUE');
+              assert.equal(queued.body.data.messages[1]?.sender_kind, 'SYSTEM');
+              assert.equal(providerCalls, 1);
+            }
+            const reuse = {
+              ...faq,
+              question:
+                'Where do I change my account name? ' +
+                randomUUID().slice(0, 8),
+              answer: generated,
+            };
+            const draft = await request(path, admin, 'POST', {
+              ...reuse,
+              source_message_id: reply.id,
+            });
+            assert.equal(draft.status, 201, JSON.stringify(draft.body));
+            const reviewed = await request(
+              path + '/' + draft.body.data.id,
+              admin,
+              'PATCH',
+              {
+                ...reuse,
+                revision: draft.body.data.revision,
+                action: 'PUBLISH',
+              },
+            );
+            assert.equal(reviewed.status, 200, JSON.stringify(reviewed.body));
+            const fetched = await request(
+              '/support/faqs?q=' + encodeURIComponent(reuse.question),
+            );
+            assert.equal(fetched.body.data[0].answer, generated);
+            assert.equal(fetched.body.data[0].source_message_id, undefined);
+          } finally {
+            globalThis.fetch = originalFetch;
+            Object.assign(config, savedConfig);
+            await db.query(
+              "UPDATE support_ai_settings SET enabled=true,model_id='@cf/google/gemma-4-26b-a4b-it',daily_limit=20,minute_limit=5 WHERE id='default'",
+            );
+          }
+
+          const archived = await request(articlePath, admin, 'PATCH', {
+            ...faq,
+            answer: 'This unsaved answer must be discarded.',
+            action: 'ARCHIVE',
+            revision: published.body.data.revision,
+          });
+          assert.equal(archived.status, 200, JSON.stringify(archived.body));
+          assert.equal(archived.body.data.answer, faq.answer);
+          assert.deepEqual((await request(exactPath)).body.data, []);
+        },
+      );
+
       const ride = randomUUID();
       await db.query(
         `INSERT INTO rides

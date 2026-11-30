@@ -1,3 +1,11 @@
+import {
+  SUPPORT_AI_PATH,
+  SUPPORT_CONFIGURE_PATH,
+  SUPPORT_CONTACT_PATH,
+  SUPPORT_FAQS_PATH,
+  SUPPORT_HELP_DESK_PATH,
+  SUPPORT_INBOX_PATH,
+} from "../../modules/support/support.routes";
 import { PendingNavLink } from "../../modules/pending/PendingNavLink";
 import {
   PendingProvider,
@@ -5,7 +13,7 @@ import {
   usePending,
   usePendingEntities,
 } from "../../modules/pending/PendingProvider";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Link,
   NavLink,
@@ -44,6 +52,8 @@ function WorkspaceShell() {
   const usersSection = Boolean(useMatch("/users/*"));
   const adminSection = Boolean(useMatch("/admin/*"));
   const supportSection = Boolean(useMatch("/support/*"));
+  const supportConfigure = Boolean(useMatch(SUPPORT_CONFIGURE_PATH + "/*"));
+  const supportSectionName = supportConfigure ? "Configure" : "Help Desk";
   const partnerSection = Boolean(useMatch("/partner-program/*"));
   const partnerApplications = Boolean(
     useMatch("/partner-program/applications/*"),
@@ -66,6 +76,21 @@ function WorkspaceShell() {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const supportNav = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    const link = supportNav.current;
+    const rail = link?.parentElement;
+    if (!supportSection || !link || !rail) return;
+    const reveal = () => {
+      const overflow =
+        link.getBoundingClientRect().right - rail.getBoundingClientRect().right;
+      if (overflow > 0) rail.scrollLeft += overflow;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, [supportSection]);
   if (!user) return null;
   const name =
     [user.first_name, user.last_name].filter(Boolean).join(" ") ||
@@ -130,8 +155,8 @@ function WorkspaceShell() {
             <Icon name="layers" size={24} />
             <span>Partner program</span>
           </PendingNavLink>
-          <NavLink to="/support" className="primary-nav-item">
-            <Icon name="settings" size={24} />
+          <NavLink ref={supportNav} to="/support" className="primary-nav-item">
+            <Icon name="message" size={24} />
             <span>Support</span>
           </NavLink>
         </nav>
@@ -178,7 +203,7 @@ function WorkspaceShell() {
           {usersSection
             ? "Find an account to manage."
             : supportSection
-              ? "Configure help for riders and drivers."
+              ? "Manage rider and driver support."
               : partnerSection
                 ? "Configure partner onboarding."
                 : adminSection
@@ -189,7 +214,12 @@ function WorkspaceShell() {
           <UsersNavigation />
         ) : supportSection ? (
           <nav aria-label="Support navigation">
-            <NavLink to="/support/configure" className="secondary-nav-item">
+            <NavLink to={SUPPORT_HELP_DESK_PATH} className="secondary-nav-item">
+              <Icon name="message" size={19} />
+              <span>Help Desk</span>
+              <Icon name="chevronRight" size={14} />
+            </NavLink>
+            <NavLink to={SUPPORT_CONFIGURE_PATH} className="secondary-nav-item">
               <Icon name="settings" size={19} />
               <span>Configure</span>
               <Icon name="chevronRight" size={14} />
@@ -256,7 +286,7 @@ function WorkspaceShell() {
       </aside>
       <div className="workspace-body">
         <header className="workspace-header">
-          <div className="breadcrumbs">
+          <nav className="breadcrumbs" aria-label="Breadcrumb">
             <span>
               {usersSection
                 ? "Users"
@@ -278,7 +308,7 @@ function WorkspaceShell() {
                   ? userName(selected)
                   : selectedId || "Select a user"
                 : supportSection
-                  ? "Configure"
+                  ? supportSectionName
                   : partnerSection
                     ? partnerApplications
                       ? "Applications"
@@ -287,7 +317,7 @@ function WorkspaceShell() {
                       ? "Access"
                       : "User"}
             </span>
-          </div>
+          </nav>
           <div className="header-account">
             <div>
               <p>{name}</p>
@@ -309,7 +339,9 @@ function WorkspaceShell() {
             usersSection
               ? "User details"
               : supportSection
-                ? "Support configuration"
+                ? supportConfigure
+                  ? "Support configuration"
+                  : "Help desk tabs"
                 : partnerSection
                   ? partnerApplications
                     ? "Application settings"
@@ -358,7 +390,17 @@ function WorkspaceShell() {
               )}
             </>
           ) : supportSection ? (
-            <NavLink to="/support/configure/contact">Contact</NavLink>
+            supportConfigure ? (
+              <>
+                <NavLink to={SUPPORT_CONTACT_PATH}>Contact</NavLink>
+                <NavLink to={SUPPORT_AI_PATH}>AI</NavLink>
+              </>
+            ) : (
+              <>
+                <NavLink to={SUPPORT_INBOX_PATH}>Inbox</NavLink>
+                <NavLink to={SUPPORT_FAQS_PATH}>FAQs</NavLink>
+              </>
+            )
           ) : partnerSection ? (
             partnerApplications ? (
               <>

@@ -7,6 +7,9 @@ import 'package:user/core/color.dart';
 import 'package:user/features/emergency/pages/emergency_contacts_page.dart';
 import 'package:user/features/notifications/pages/notifications_page.dart';
 import 'package:user/features/payments/pages/payment_methods_page.dart';
+import 'package:user/features/settings/controllers/settings_controller.dart';
+import 'package:user/features/support/controllers/support_request_controller.dart';
+import 'package:user/features/support/pages/faq_page.dart';
 import 'package:user/features/support/pages/support_page.dart';
 import 'package:user/features/support/pages/support_ticket_page.dart';
 import 'package:user/features/user_app/user_app.repo.dart';
@@ -163,7 +166,22 @@ class FakeSecondarySettingsRepository extends UserAppRepository {
   }
 
   @override
-  Future<void> sendSupportMessage(String id, String body) async {
+  Future<List<Map<String, dynamic>>> publishedSupportFaqs(
+    String locale, {
+    int page = 1,
+  }) async => [
+    {
+      'question': 'How do I update my display name?',
+      'answer': 'Open Edit Profile.',
+    },
+  ];
+
+  @override
+  Future<void> sendSupportMessage(
+    String id,
+    String body, {
+    String? requestKey,
+  }) async {
     sentMessages++;
     final ticket = ticketRows.firstWhere((ticket) => ticket['id'] == id);
     final messages = List<Map<String, dynamic>>.from(
@@ -202,6 +220,16 @@ Widget screen(Widget child, {double textScale = 1}) => ScreenUtilInit(
 );
 
 void main() {
+  test('support retries keep the key until the submitted payload changes', () {
+    final controller = SupportRequestController();
+    addTearDown(controller.dispose);
+    final first = controller.requestKeyFor({'body': 'Original question'});
+    expect(controller.requestKeyFor({'body': 'Original question'}), first);
+    final edited = controller.requestKeyFor({'body': 'Edited question'});
+    expect(edited, isNot(first));
+    expect(controller.requestKeyFor({'body': 'Edited question'}), edited);
+  });
+
   setUpAll(() {
     dotenv.loadFromString(
       envString: 'API_BASE_URL=https://fixture.test/api/v2',
@@ -270,8 +298,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Pickup concern'), findsOneWidget);
-    expect(find.text('Waiting For User'), findsOneWidget);
-    expect(find.text('High priority'), findsOneWidget);
+    expect(find.byTooltip('Waiting For User · High priority'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
@@ -292,11 +319,36 @@ void main() {
       expect(find.text('You'), findsOneWidget);
       expect(find.text('1More Support'), findsOneWidget);
       await tester.enterText(find.byType(TextField).last, 'Ride ABC123');
+      await tester.pump();
       await tester.tap(find.byTooltip('Send reply'));
       await tester.pumpAndSettle();
 
       expect(repository.sentMessages, 1);
       expect(find.text('Ride ABC123'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'support FAQ shows published answers and keeps built-in guidance',
+    (tester) async {
+      await tester.pumpWidget(
+        screen(
+          FaqPage(
+            repository: FakeSecondarySettingsRepository(),
+            entries: const [
+              FaqEntry(
+                question: 'Where can I ask for help?',
+                answer: 'Open Help Me.',
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('How do I update my display name?'), findsOneWidget);
+      expect(find.text('Open Edit Profile.'), findsOneWidget);
+      expect(find.text('Where can I ask for help?'), findsOneWidget);
     },
   );
 

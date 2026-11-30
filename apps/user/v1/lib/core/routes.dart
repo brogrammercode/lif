@@ -66,7 +66,13 @@ class AppRoutes {
     savedPlaces: (context) => const SavedPlacesPage(),
     notifications: (context) => const NotificationsPage(),
     emergencyContacts: (context) => const EmergencyContactsPage(),
-    support: (context) => const SupportPage(),
+    support: (context) {
+      final arguments = ModalRoute.of(context)?.settings.arguments;
+      return SupportPage(
+        rideId: arguments is String && arguments.isNotEmpty ? arguments : null,
+        openRequest: arguments is String && arguments.isNotEmpty,
+      );
+    },
     supportTicket: (context) => const SupportTicketPage(),
     paymentMethods: (context) => const PaymentMethodsPage(),
     settings: (context) => const SettingsPage(),

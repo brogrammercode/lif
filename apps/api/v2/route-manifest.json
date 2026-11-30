@@ -1822,5 +1822,93 @@
     "path": "admin/users/:id/wallet-ledger/rides/:ride_id/refund",
     "guards": ["AuthGuard", "AdminGuard"],
     "idempotent": false
+  },
+  {
+    "feature": "support_faq",
+    "handler": "list",
+    "method": "get",
+    "path": "support/faqs",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_support_faq",
+    "handler": "list",
+    "method": "get",
+    "path": "admin/support/faqs",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_support_faq",
+    "handler": "draft",
+    "method": "post",
+    "path": "admin/support/faqs",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_support_faq",
+    "handler": "review",
+    "method": "patch",
+    "path": "admin/support/faqs/:id",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_support_inbox",
+    "handler": "list",
+    "method": "get",
+    "path": "admin/support/tickets",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_support_inbox",
+    "handler": "detail",
+    "method": "get",
+    "path": "admin/support/tickets/:id",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_support_inbox",
+    "handler": "act",
+    "method": "patch",
+    "path": "admin/support/tickets/:id",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "support",
+    "handler": "handoff",
+    "method": "post",
+    "path": "support/tickets/:id/handoff",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "support",
+    "handler": "acknowledge",
+    "method": "post",
+    "path": "support/tickets/:id/answer-helped",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_support_ai_settings",
+    "handler": "get",
+    "method": "get",
+    "path": "admin/support/configuration/ai",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_support_ai_settings",
+    "handler": "update",
+    "method": "patch",
+    "path": "admin/support/configuration/ai",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
   }
 ]

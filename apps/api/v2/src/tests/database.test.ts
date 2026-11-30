@@ -42,6 +42,23 @@ it('bounds each serverless pool while keeping explicit operator settings and loc
   assert.equal(custom.searchParams.get('connect_timeout'), '25');
 });
 
+it('pins legacy pg TLS aliases while preserving explicit libpq and local modes', () => {
+  const input = 'postgresql://localhost/api_unit_test?';
+  const pgUrl = (query: string) =>
+    new URL(database_connection_url(input + query, { nodePostgres: true }));
+  for (const mode of ['prefer', 'require', 'verify-ca']) {
+    const url = pgUrl('sslmode=' + mode + '&channel_binding=require');
+    assert.equal(url.searchParams.get('sslmode'), 'verify-full');
+    assert.equal(url.searchParams.get('channel_binding'), 'require');
+  }
+  assert.equal(
+    pgUrl('uselibpqcompat=true&sslmode=require').searchParams.get('sslmode'),
+    'require',
+  );
+  assert.equal(pgUrl('sslmode=disable').searchParams.get('sslmode'), 'disable');
+  assert.equal(pgUrl('').searchParams.get('sslmode'), null);
+});
+
 it('recovers one failed transaction acquisition, including Prisma initialization errors, before running writes once', async () => {
   for (const failure of [
     { code: 'P2024' },
