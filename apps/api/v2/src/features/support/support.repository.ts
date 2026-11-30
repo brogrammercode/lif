@@ -8,6 +8,7 @@ import { insertUserLog } from '../../database/user-log.js';
 import type { MessageInput, TicketInput } from './dto/support.dto.js';
 import { SUPPORT_RIDE_NOT_FOUND_MESSAGE } from './support.constant.js';
 import { supportSql } from './sql/support.sql.js';
+import { supportNotice } from './sql/support-workflow.sql.js';
 
 interface Message {
   id: string;
@@ -162,7 +163,18 @@ export class SupportRepository {
         supportSql.reopenTicket,
         [ticket_id, user_id],
       );
-      if (!updated.rows[0]) return null;
+      if (!updated.rows[0]) {
+        if (
+          (await tx.query(supportSql.lockTicket, [ticket_id, user_id])).rowCount
+        ) {
+          throw new AppError(
+            409,
+            'SUPPORT_CONVERSATION_READ_ONLY',
+            'This conversation is closed or awaiting closure.',
+          );
+        }
+        return null;
+      }
       const { rows } = await tx.query<Message>(supportSql.createMessage, [
         nextEntityId(),
         ticket_id,
@@ -176,6 +188,15 @@ export class SupportRepository {
           nextEntityId(),
           ticket_id,
           message.id,
+        ]);
+      }
+      if (updated.rows[0].routing === 'AGENT_ASSIGNED') {
+        await tx.query(supportNotice, [
+          nextEntityId(),
+          ticket_id,
+          'New support message',
+          'A customer replied in your assigned support conversation.',
+          true,
         ]);
       }
       await insertUserLog(tx, {

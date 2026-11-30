@@ -172,6 +172,7 @@ export const OPERATIONAL_ACTIONS = [
   ],
   ['POST', 'support/tickets/:id/answer-helped', 'Accept a support answer'],
   ['POST', 'support/tickets/:id/handoff', 'Request a support agent'],
+  ['PATCH', 'support/tickets/:id/state', 'Update support conversation state'],
   ['GET', 'support/tickets', 'View support requests'],
   ['GET', 'support/tickets/:id', 'View support conversation'],
   ['POST', 'support/tickets', 'Support request opened'],

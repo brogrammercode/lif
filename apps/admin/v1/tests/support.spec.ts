@@ -217,6 +217,90 @@ test("joins an assistant case and receives new customer messages without clearin
   await expect(input).toHaveValue("My next reply");
 });
 
+test("shows both sides of a support conversation and sends a final closure message", async ({
+  page,
+}) => {
+  const ticket = {
+    id: "close-case",
+    subject: "Ride issue",
+    customer_name: "Riya",
+    category: "GENERAL",
+    priority: "NORMAL",
+    status: "IN_PROGRESS",
+    routing: "AGENT_ASSIGNED",
+    assigned_agent_id: user.id,
+    version: 1,
+    unread_count: 0,
+    close_requested_by: null as string | null,
+    customer_read_at: "2026-11-30T10:00:00Z",
+    agent_read_at: "2026-11-30T10:00:00Z",
+    messages: [
+      {
+        id: "incoming",
+        sender_kind: "USER",
+        visibility: "PUBLIC",
+        body: "My ride is sorted.",
+        created_at: "2026-11-30T09:59:00Z",
+      },
+      {
+        id: "outgoing",
+        sender_kind: "AGENT",
+        visibility: "PUBLIC",
+        body: "I can close it for you.",
+        created_at: "2026-11-30T10:00:00Z",
+      },
+    ],
+  };
+  await page.route("**/api/v2/**", (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const respond = (data: unknown) =>
+      route.fulfill({ json: { status: "success", data } });
+    if (path.endsWith("/auth/refresh"))
+      return respond({ user, access_token: token });
+    if (path.endsWith("/auth/me")) return respond(user);
+    if (path.endsWith("/support/tickets")) return respond([ticket]);
+    if (path.endsWith("/support/tickets/close-case")) {
+      if (req.method() === "PATCH") {
+        expect(req.postDataJSON()).toEqual({
+          action: "REQUEST_CLOSE",
+          body: "Glad we could fix it.",
+        });
+        ticket.version++;
+        ticket.close_requested_by = "AGENT";
+        ticket.messages.push({
+          id: "final",
+          sender_kind: "AGENT",
+          visibility: "PUBLIC",
+          body: "Glad we could fix it.",
+          created_at: "2026-11-30T10:01:00Z",
+        });
+      }
+      return respond(ticket);
+    }
+    return respond({});
+  });
+  await page.goto("/support/help-desk/inbox");
+  await (await entityAction(page, "Open conversation")).click();
+  const log = page.getByRole("log", { name: "Conversation messages" });
+  const left = await log.getByText("My ride is sorted.").boundingBox();
+  const right = await log.getByText("I can close it for you.").boundingBox();
+  expect(right!.x).toBeGreaterThan(left!.x);
+  await expect(log.getByText("Read", { exact: true })).toHaveCount(2);
+  await page
+    .getByLabel("Message", { exact: true })
+    .fill("Glad we could fix it.");
+  await page
+    .getByRole("button", { name: "Request closure", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Send closure request" }).click();
+  await expect(log.getByText("Glad we could fix it.")).toBeVisible();
+  await expect(
+    page.getByRole("dialog").getByText("Closure requested", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Message", { exact: true })).toHaveCount(0);
+});
+
 test("configures the support model and shows persisted provider measurements", async ({
   page,
 }) => {

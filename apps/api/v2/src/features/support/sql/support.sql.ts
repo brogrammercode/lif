@@ -1,5 +1,7 @@
+import { supportCustomerUnread } from './support-workflow.sql.js';
+
 const ticketColumns =
-  'id, user_id, ride_id, status, priority, subject, created_at, updated_at, resolved_at, routing, category';
+  'id, user_id, ride_id, status, priority, subject, created_at, updated_at, resolved_at, routing, category, close_requested_by';
 const messageColumns =
   'id, ticket_id, author_id, body, attachments, created_at, updated_at, sender_kind, helpful';
 const canRateReply = `(m.sender_kind='ASSISTANT' OR (m.sender_kind='SYSTEM' AND EXISTS (
@@ -31,6 +33,9 @@ const projection = (
         ORDER BY m.created_at DESC,m.id DESC LIMIT 100) m),
     '[]'::jsonb
   ) AS messages
+  , CASE WHEN t.routing='AGENT_ASSIGNED' THEN ${supportCustomerUnread} ELSE 0 END AS unread_count,
+    CASE WHEN t.routing='AGENT_ASSIGNED' THEN t.agent_read_at END AS agent_read_at,
+    CASE WHEN t.routing='AGENT_ASSIGNED' THEN t.customer_read_at END AS customer_read_at
   ${
     detail
       ? `, EXISTS (SELECT 1 FROM support_ai_jobs j WHERE j.ticket_id=t.id
@@ -57,5 +62,5 @@ export const supportSql = {
   createMessage: `INSERT INTO support_messages (id, ticket_id, author_id, body, client_message_key, created_at, updated_at)
     VALUES ($1, $2, $3, $4, $5, ${supportMessageTime}, clock_timestamp()) RETURNING ${messageColumns}`,
   reopenTicket: `UPDATE support_tickets SET status=CASE WHEN status='WAITING_FOR_USER' AND assigned_agent_id IS NOT NULL THEN 'IN_PROGRESS'::"TicketStatus" WHEN status IN ('RESOLVED','WAITING_FOR_USER') THEN 'OPEN'::"TicketStatus" ELSE status END, version=version+1, resolved_at=NULL, updated_at=clock_timestamp()
-    WHERE id = $1 AND user_id = $2 AND status <> 'CLOSED' RETURNING id,routing`,
+    WHERE id = $1 AND user_id = $2 AND status <> 'CLOSED' AND close_requested_by IS NULL RETURNING id,routing`,
 };

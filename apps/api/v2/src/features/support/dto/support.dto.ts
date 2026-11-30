@@ -17,6 +17,17 @@ export const message_schema = z.object({
 export type TicketInput = z.infer<typeof ticket_schema>;
 export type MessageInput = z.infer<typeof message_schema>;
 export const supportFeedback = z.object({ helpful: z.boolean() }).strict();
+export const supportWorkflow = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('READ'), message_id: opaqueIdSchema }).strict(),
+  z
+    .object({
+      action: z.literal('REQUEST_CLOSE'),
+      body: z.string().trim().max(5000).optional(),
+    })
+    .strict(),
+  z.object({ action: z.literal('CONFIRM_CLOSE') }).strict(),
+]);
+export type SupportWorkflow = z.output<typeof supportWorkflow>;
 export const supportHandoff = z
   .object({ message_id: opaqueIdSchema.optional() })
   .strict()

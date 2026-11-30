@@ -28,6 +28,8 @@ import {
   message_schema,
   supportFeedback,
   supportHandoff,
+  supportWorkflow,
+  type SupportWorkflow,
   ticket_schema,
   type MessageInput,
   type TicketInput,
@@ -118,6 +120,18 @@ export class SupportController {
   ) {
     await this.inbox.rateAnswer(user, id, messageId, input.helpful);
     return success({ helpful: input.helpful }, 'Reply feedback saved');
+  }
+  @Patch(':id/state')
+  async updateState(
+    @CurrentUserId() user: string,
+    @Param('id', new ZodValidationPipe(opaqueIdSchema)) id: string,
+    @Body(new ZodValidationPipe(supportWorkflow)) input: SupportWorkflow,
+  ) {
+    await this.inbox.updateState(user, id, input, 'USER');
+    return success(
+      await this.supportService.get_support_ticket(user, id),
+      TICKET_LOADED_MESSAGE,
+    );
   }
   @Post(':id/answer-helped')
   @HttpCode(200)

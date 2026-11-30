@@ -182,6 +182,37 @@ class FakeSecondarySettingsRepository extends UserAppRepository {
   int handoffs = 0;
 
   @override
+  Future<void> updateSupportState(
+    String id,
+    String action, {
+    String? body,
+    String? messageId,
+  }) async {
+    final ticket = ticketRows.firstWhere((row) => row['id'] == id);
+    if (action == 'READ') return;
+    final messages = List<Map<String, dynamic>>.from(
+      ticket['messages'] as List,
+    );
+    if (body != null) {
+      messages.add({
+        'id': 'final-message',
+        'sender_kind': 'USER',
+        'body': body,
+      });
+    }
+    ticket['close_requested_by'] = action == 'REQUEST_CLOSE' ? 'USER' : null;
+    if (action == 'CONFIRM_CLOSE') ticket['status'] = 'CLOSED';
+    messages.add({
+      'id': 'closing-event',
+      'sender_kind': 'SYSTEM',
+      'body': action == 'REQUEST_CLOSE'
+          ? 'Closure requested.'
+          : 'This ticket was closed.',
+    });
+    ticket['messages'] = messages;
+  }
+
+  @override
   Future<void> rateSupportAnswer(
     String ticketId,
     String messageId,
@@ -527,6 +558,35 @@ void main() {
     expect(repository.sentMessages, 2);
     expect(find.text('A second draft'), findsOneWidget);
   });
+
+  testWidgets(
+    'support closure keeps the final message and removes the composer',
+    (tester) async {
+      final repository = FakeSecondarySettingsRepository();
+      final ticket = repository.ticketRows.first;
+      ticket['routing'] = 'AGENT_ASSIGNED';
+      await tester.pumpWidget(
+        screen(
+          SupportTicketPage(
+            repository: repository,
+            ticketId: ticket['id'] as String,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField),
+        'Everything is fixed. Thanks.',
+      );
+      await tester.tap(find.text('Request closure'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send request'));
+      await tester.pumpAndSettle();
+      expect(find.text('Everything is fixed. Thanks.'), findsOneWidget);
+      expect(find.text('Closure requested.'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+    },
+  );
 
   testWidgets('support renders account cards and keeps each agent identity', (
     tester,

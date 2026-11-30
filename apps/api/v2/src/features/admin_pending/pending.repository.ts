@@ -1,6 +1,7 @@
 ﻿import { Injectable } from '@nestjs/common';
 import { PostgresService } from '../../database/postgres.service.js';
 import { PENDING_SNAPSHOT_KEY } from './pending.rules.js';
+import { supportActionable } from '../support/sql/support-workflow.sql.js';
 import {
   active_owner,
   driver_owner,
@@ -27,6 +28,16 @@ type Counts = {
 @Injectable()
 export class PendingRepository {
   constructor(private readonly db: PostgresService) {}
+
+  async support(actor: string) {
+    const { rows } = await this.db.query<{ count: number }>(
+      `SELECT count(*)::int AS count
+      FROM support_tickets t JOIN users u ON u.id=t.user_id
+      WHERE u.status='ACTIVE' AND u.deleted_at IS NULL AND t.status NOT IN ('RESOLVED','CLOSED') AND ${supportActionable}`,
+      [actor],
+    );
+    return rows[0]?.count ?? 0;
+  }
 
   snapshot() {
     return this.db.transaction(async (tx) => {

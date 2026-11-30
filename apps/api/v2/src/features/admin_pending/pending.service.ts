@@ -6,8 +6,11 @@ import { PendingRepository } from './pending.repository.js';
 @Injectable()
 export class PendingService {
   constructor(private readonly repository: PendingRepository) {}
-  async counts(input: z.infer<typeof pending_query>) {
-    const snapshot = await this.repository.snapshot();
+  async counts(input: z.infer<typeof pending_query>, actor?: string) {
+    const [snapshot, support] = await Promise.all([
+      this.repository.snapshot(),
+      actor ? this.repository.support(actor) : 0,
+    ]);
     const users: Record<string, { vehicle_verification: number }> = {};
     const applications: Record<
       string,
@@ -35,6 +38,7 @@ export class PendingService {
       exit_requests: snapshot.exits,
       ride_reviews: snapshot.reviews,
       registration_emails: snapshot.signup_emails,
+      support_inbox: support,
     };
     const sections = {
       app: tabs.vehicle_models + tabs.ride_reviews,
@@ -42,7 +46,7 @@ export class PendingService {
       partner_program:
         tabs.applications + tabs.confirmations + tabs.exit_requests,
       admin: snapshot.signup_emails,
-      support: 0,
+      support,
     };
     return {
       total: Object.values(sections).reduce((a, b) => a + b, 0),

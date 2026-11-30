@@ -60,6 +60,12 @@ Rider aur driver ek hi Support chat mein 1More kaise use karein aur apne account
 
 ## Phase 5 · Scorecard aur release gate
 
+- [x] Agent-needed queue, assigned agent ke unread messages aur customer closure request existing admin pending counts mein count hote hain. Inbox badge se filtered queue khulti hai. Account notifications assigned agent ko existing in-app path se milti hain.
+- [x] Agent assignment ke baad dono sides ke read receipts displayed hain. Read marker visible conversation tak advance hota hai. New assignee ka marker reset hota hai.
+- [x] Final draft aur closure request ek transaction mein chat history mein save hote hain. Pending request ke baad composer hide hota hai. Assigned agent ticket close kar sakta hai aur customer agent ke closure request ko chat se confirm kar sakta hai.
+- [x] Closure aur read receipts migration `202611300006_support_read_and_close` configured `lif_test.public` par applied hai. Prisma `db push` aur generate pass hue. API unit, PostgreSQL integration, 10 Flutter support tests aur 4 admin browser tests pass hue.
+- [x] Android source `0.1.25+25` hai. Installed base `0.1.24+24` par Shorebird Patch 1 staging mein publish hua. Stable device verification pending hai.
+
 Yeh proposed acceptance targets hain. Actual score Preview aur device checks ke baad record hoga.
 
 | Area             | Release gate                                                                                                                                                                                                                                                                                                  |

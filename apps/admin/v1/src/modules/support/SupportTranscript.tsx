@@ -27,6 +27,8 @@ export function SupportTranscript({
   customerAvatar,
   actor,
   followReply,
+  receipts,
+  onSeen,
   saveFaq,
   busy,
 }: {
@@ -35,6 +37,8 @@ export function SupportTranscript({
   customerAvatar?: string | null;
   actor?: string;
   followReply: number;
+  receipts?: { agent?: string | null; customer?: string | null };
+  onSeen?: (message: SupportMessage) => void;
   saveFaq?: (message: SupportMessage) => void;
   busy: boolean;
 }) {
@@ -43,6 +47,12 @@ export function SupportTranscript({
   const previousSend = useRef(followReply);
   const [hasUnread, setHasUnread] = useState(false);
   const latest = messages.at(-1)?.id;
+  const latestCustomer = [...messages]
+    .reverse()
+    .find(
+      (message) =>
+        message.visibility === "PUBLIC" && message.sender_kind === "USER",
+    );
 
   useLayoutEffect(() => {
     const panel = viewport.current;
@@ -57,6 +67,10 @@ export function SupportTranscript({
     previousSend.current = followReply;
   }, [latest, followReply]);
 
+  useLayoutEffect(() => {
+    if (atLatest.current && latestCustomer) onSeen?.(latestCustomer);
+  }, [latestCustomer, onSeen]);
+
   return (
     <div className="support-chat-transcript">
       <div
@@ -69,7 +83,10 @@ export function SupportTranscript({
           const panel = event.currentTarget;
           atLatest.current =
             panel.scrollHeight - panel.clientHeight - panel.scrollTop < 48;
-          if (atLatest.current) setHasUnread(false);
+          if (atLatest.current) {
+            setHasUnread(false);
+            if (latestCustomer) onSeen?.(latestCustomer);
+          }
         }}
       >
         <ol className="support-chat-messages">
@@ -137,6 +154,16 @@ export function SupportTranscript({
                   <p className="whitespace-pre-wrap break-words">
                     {message.body}
                   </p>
+                  {receipts && !note && human && date && (
+                    <span className="field-hint">
+                      {date.getTime() <=
+                      Date.parse(
+                        (agent ? receipts.customer : receipts.agent) ?? "",
+                      )
+                        ? "Read"
+                        : "Unread"}
+                    </span>
+                  )}
                   {saveFaq &&
                     !note &&
                     message.sender_kind === "ASSISTANT" &&

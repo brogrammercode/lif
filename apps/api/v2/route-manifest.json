@@ -1918,5 +1918,13 @@
     "path": "support/tickets/:id/messages/:messageId/feedback",
     "guards": ["AuthGuard"],
     "idempotent": false
+  },
+  {
+    "feature": "support",
+    "handler": "updateState",
+    "method": "patch",
+    "path": "support/tickets/:id/state",
+    "guards": ["AuthGuard"],
+    "idempotent": false
   }
 ]

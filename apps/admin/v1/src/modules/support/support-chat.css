@@ -31,6 +31,20 @@
   gap: 10px;
 }
 
+.support-chat-messages > li {
+  display: flex;
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.support-chat-messages > .support-chat-agent {
+  justify-content: flex-end;
+}
+
+.support-chat-messages > .support-chat-note {
+  justify-content: center;
+}
+
 .support-chat-message {
   width: fit-content;
   max-width: min(90%, 32rem);
@@ -59,7 +73,6 @@
 }
 
 .support-chat-agent .support-chat-message {
-  margin-inline-start: auto;
   background: var(--color-brand-soft);
 }
 

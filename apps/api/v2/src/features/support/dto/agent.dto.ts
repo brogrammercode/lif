@@ -1,7 +1,8 @@
 ﻿import { z } from 'zod';
+import { supportWorkflow } from './support.dto.js';
 export const inboxQuery = z.object({
   page: z.coerce.number().int().min(1).max(1000).default(1),
-  view: z.enum(['OPEN', 'RESOLVED', 'ALL']).default('OPEN'),
+  view: z.enum(['OPEN', 'NEEDS_ATTENTION', 'RESOLVED', 'ALL']).default('OPEN'),
 });
 export const agentAction = z.discriminatedUnion('action', [
   z
@@ -21,3 +22,4 @@ export const agentAction = z.discriminatedUnion('action', [
 ]);
 export type InboxQuery = z.output<typeof inboxQuery>;
 export type AgentAction = z.output<typeof agentAction>;
+export const adminSupportAction = z.union([agentAction, supportWorkflow]);

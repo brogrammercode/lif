@@ -1,5 +1,5 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { PageHeading } from "../../components/layout/PageHeading";
 import {
   InlineError,
@@ -24,6 +24,7 @@ import {
   useDebouncedText,
 } from "../../lib/useAdminResource";
 import { useAuth } from "../auth/AuthProvider";
+import { PendingBadge } from "../pending/PendingProvider";
 import { SUPPORT_FAQS_PATH } from "./support.routes";
 import { SupportTranscript, type SupportMessage } from "./SupportTranscript";
 
@@ -481,6 +482,11 @@ type Case = {
   assigned_agent_name: string | null;
   ride_id?: string | null;
   messages?: SupportMessage[];
+  needs_agent?: boolean;
+  unread_count?: number;
+  close_requested_by?: "USER" | "AGENT" | null;
+  agent_read_at?: string | null;
+  customer_read_at?: string | null;
 };
 
 type CaseAction =
@@ -505,10 +511,15 @@ function CaseStatus({ status }: { status: string }) {
 export function SupportInboxPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [view, setView] = useState("OPEN");
+  const [params, setParams] = useSearchParams();
+  const [filter, setView] = useState("OPEN");
+  const attention = params.get("pending_only") === "true";
+  const view = attention ? "NEEDS_ATTENTION" : filter;
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Case | null>(null);
   const [body, setBody] = useState("");
+  const [confirmClosure, setConfirmClosure] = useState(false);
+  const seen = useRef("");
   const [sentCase, setSentCase] = useState<Case | null>(null);
   const [followReply, setFollowReply] = useState(0);
   const drafts = useRef(new Map<string, string>());
@@ -530,11 +541,12 @@ export function SupportInboxPage() {
   const ticket =
     sentCase?.id === selected?.id &&
     sentCase &&
-    (!loaded || sentCase.version >= loaded.version)
+    (!loaded || sentCase.version > loaded.version)
       ? sentCase
       : loaded;
   const active = ticket && !["RESOLVED", "CLOSED"].includes(ticket.status);
-  const ownsCase = ticket?.assigned_agent_id === user?.id;
+  const ownsCase = !!ticket && !!user && ticket.assigned_agent_id === user.id;
+  const openComposer = active && !ticket.close_requested_by;
   const canClaim =
     ticket &&
     ticket.routing !== "ASSISTANT" &&
@@ -546,6 +558,21 @@ export function SupportInboxPage() {
     (!ticket.assigned_agent_id || ticket.assignee_active === false);
   const sendAction = ownsCase ? "REPLY" : "JOIN_REPLY";
   const refreshDetail = detail.refresh;
+  const refreshCases = list.refresh;
+  useEffect(() => {
+    if (detailPath || list.loading) return;
+    const timer = window.setTimeout(() => {
+      if (!document.hidden) refreshCases();
+    }, 15_000);
+    const onVisible = () => {
+      if (!document.hidden) refreshCases();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [detailPath, list.loading, refreshCases]);
   useEffect(() => {
     if (!detailPath || detail.loading || save.busy) return;
     const refreshVisible = () => {
@@ -564,7 +591,60 @@ export function SupportInboxPage() {
     setSelected(null);
     setBody("");
     setSentCase(null);
+    setConfirmClosure(false);
+    seen.current = "";
     save.clearError();
+  }
+
+  function supportRead(message: SupportMessage) {
+    if (
+      !detailPath ||
+      !ownsCase ||
+      ticket?.routing !== "AGENT_ASSIGNED" ||
+      !ticket.unread_count ||
+      document.hidden ||
+      seen.current === message.id
+    )
+      return;
+    seen.current = message.id;
+    void apiRequest(detailPath, {
+      method: "PATCH",
+      data: { action: "READ", message_id: message.id },
+    })
+      .then(() => {
+        detail.refresh();
+        list.refresh();
+      })
+      .catch(() => {
+        if (seen.current === message.id) seen.current = "";
+      });
+  }
+
+  function closure(name: "REQUEST_CLOSE" | "CONFIRM_CLOSE") {
+    if (!detailPath || !ownsCase || save.busy) return;
+    let updated: Case | undefined;
+    void save.run(
+      async (signal) => {
+        updated = await apiRequest<Case>(detailPath, {
+          method: "PATCH",
+          signal,
+          data: {
+            action: name,
+            ...(name === "REQUEST_CLOSE" && body.trim()
+              ? { body: body.trim() }
+              : {}),
+          },
+        });
+      },
+      () => {
+        if (updated) setSentCase(updated);
+        setBody("");
+        setConfirmClosure(false);
+        setFollowReply((value) => value + 1);
+        detail.refresh();
+        list.refresh();
+      },
+    );
   }
 
   function action(name: CaseAction) {
@@ -643,11 +723,23 @@ export function SupportInboxPage() {
                 className="field"
                 value={view}
                 onChange={(event) => {
-                  setView(event.target.value);
+                  setView(
+                    event.target.value === "NEEDS_ATTENTION"
+                      ? "OPEN"
+                      : event.target.value,
+                  );
+                  if (attention || event.target.value === "NEEDS_ATTENTION") {
+                    const next = new URLSearchParams(params);
+                    if (event.target.value === "NEEDS_ATTENTION")
+                      next.set("pending_only", "true");
+                    else next.delete("pending_only");
+                    setParams(next, { replace: true });
+                  }
                   setPage(1);
                 }}
               >
                 <option value="OPEN">Open</option>
+                <option value="NEEDS_ATTENTION">Needs attention</option>
                 <option value="RESOLVED">Resolved</option>
                 <option value="ALL">All cases</option>
               </select>
@@ -738,6 +830,16 @@ export function SupportInboxPage() {
                     </td>
                     <td>
                       <CaseStatus status={row.status} />
+                      {row.needs_agent && row.status !== "CLOSED" && (
+                        <Badge tone="warning">Agent needed</Badge>
+                      )}
+                      {row.close_requested_by && (
+                        <Badge tone="warning">Closure requested</Badge>
+                      )}
+                      <PendingBadge
+                        count={row.unread_count}
+                        label="unread messages"
+                      />
                     </td>
                     <td>{formatTime(row.updated_at)}</td>
                     <td>
@@ -790,6 +892,9 @@ export function SupportInboxPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <CaseStatus status={ticket.status} />
+                    {ticket.close_requested_by && (
+                      <Badge tone="warning">Closure requested</Badge>
+                    )}
                     <span className="field-hint">
                       {ticket.assigned_agent_name || label(ticket.routing)}
                     </span>
@@ -814,6 +919,15 @@ export function SupportInboxPage() {
                     customerAvatar={ticket.customer_avatar_url}
                     actor={user?.id}
                     followReply={followReply}
+                    receipts={
+                      ticket.routing === "AGENT_ASSIGNED"
+                        ? {
+                            agent: ticket.agent_read_at,
+                            customer: ticket.customer_read_at,
+                          }
+                        : undefined
+                    }
+                    onSeen={supportRead}
                     busy={save.busy}
                     saveFaq={
                       ticket.category === "INFORMATION"
@@ -833,7 +947,7 @@ export function SupportInboxPage() {
                     message="Messages for this case will appear here."
                   />
                 )}
-                {active && (ownsCase || canJoin) && (
+                {openComposer && (ownsCase || canJoin) && (
                   <Field
                     id="support-reply"
                     label="Message"
@@ -854,6 +968,7 @@ export function SupportInboxPage() {
                         if (
                           event.key === "Enter" &&
                           !event.shiftKey &&
+                          !confirmClosure &&
                           !event.nativeEvent.isComposing
                         ) {
                           event.preventDefault();
@@ -862,6 +977,14 @@ export function SupportInboxPage() {
                       }}
                     />
                   </Field>
+                )}
+                {confirmClosure && !ticket.close_requested_by && (
+                  <PanelNote>
+                    {body.trim()
+                      ? "Send this as the final message and request closure?"
+                      : "Request closure for this conversation?"}{" "}
+                    The customer can confirm in the chat.
+                  </PanelNote>
                 )}
                 {save.error && <InlineError message={save.error} />}
               </>
@@ -880,7 +1003,8 @@ export function SupportInboxPage() {
                 Claim case
               </Button>
             )}
-            {active &&
+            {openComposer &&
+              !confirmClosure &&
               ownsCase &&
               (
                 [
@@ -898,13 +1022,47 @@ export function SupportInboxPage() {
                   {text}
                 </Button>
               ))}
-            {active && (ownsCase || canJoin) && (
+            {openComposer && !confirmClosure && (ownsCase || canJoin) && (
               <Button
                 busy={save.busy}
                 disabled={!body.trim()}
                 onClick={() => action(sendAction)}
               >
                 {canJoin ? "Join and send" : "Send reply"}
+              </Button>
+            )}
+            {ticket &&
+              ticket.status !== "CLOSED" &&
+              ownsCase &&
+              !ticket.close_requested_by &&
+              (confirmClosure ? (
+                <>
+                  <Button
+                    variant="secondary"
+                    disabled={save.busy}
+                    onClick={() => setConfirmClosure(false)}
+                  >
+                    Keep open
+                  </Button>
+                  <Button
+                    busy={save.busy}
+                    onClick={() => closure("REQUEST_CLOSE")}
+                  >
+                    Send closure request
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="secondary"
+                  disabled={save.busy}
+                  onClick={() => setConfirmClosure(true)}
+                >
+                  Request closure
+                </Button>
+              ))}
+            {ticket?.close_requested_by && ownsCase && (
+              <Button busy={save.busy} onClick={() => closure("CONFIRM_CLOSE")}>
+                Close ticket
               </Button>
             )}
           </div>

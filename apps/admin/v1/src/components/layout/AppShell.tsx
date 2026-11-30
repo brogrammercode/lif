@@ -158,6 +158,10 @@ function WorkspaceShell() {
           <NavLink ref={supportNav} to="/support" className="primary-nav-item">
             <Icon name="message" size={24} />
             <span>Support</span>
+            <PendingBadge
+              count={pending?.data?.sections.support}
+              label="support cases need attention"
+            />
           </NavLink>
         </nav>
         <div className="rail-account">
@@ -214,11 +218,17 @@ function WorkspaceShell() {
           <UsersNavigation />
         ) : supportSection ? (
           <nav aria-label="Support navigation">
-            <NavLink to={SUPPORT_HELP_DESK_PATH} className="secondary-nav-item">
+            <PendingNavLink
+              to={SUPPORT_HELP_DESK_PATH}
+              pendingTo={`${SUPPORT_INBOX_PATH}?pending_only=true`}
+              count={pending?.data?.sections.support}
+              label="support cases"
+              className="secondary-nav-item"
+            >
               <Icon name="message" size={19} />
               <span>Help Desk</span>
               <Icon name="chevronRight" size={14} />
-            </NavLink>
+            </PendingNavLink>
             <NavLink to={SUPPORT_CONFIGURE_PATH} className="secondary-nav-item">
               <Icon name="settings" size={19} />
               <span>Configure</span>
@@ -397,7 +407,14 @@ function WorkspaceShell() {
               </>
             ) : (
               <>
-                <NavLink to={SUPPORT_INBOX_PATH}>Inbox</NavLink>
+                <PendingNavLink
+                  to={SUPPORT_INBOX_PATH}
+                  pendingTo={`${SUPPORT_INBOX_PATH}?pending_only=true`}
+                  count={pending?.data?.tabs.support_inbox}
+                  label="support cases"
+                >
+                  Inbox
+                </PendingNavLink>
                 <NavLink to={SUPPORT_FAQS_PATH}>FAQs</NavLink>
               </>
             )

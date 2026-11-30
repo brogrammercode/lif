@@ -1228,6 +1228,109 @@ it(
             ['Thanks, here is an update.', 'Got the update.'],
           );
           assert.equal(view.body.data.assistant_pending, false);
+          assert.equal(view.body.data.unread_count, 2);
+          const queue = '/admin/support/tickets?view=NEEDS_ATTENTION';
+          const attention = await request(queue, admin);
+          assert.equal(
+            attention.body.data.find((row: { id: string }) => row.id === id)
+              ?.unread_count,
+            2,
+          );
+          assert.equal(
+            (await request('/admin/pending-counts', admin)).body.data.tabs
+              .support_inbox > 0,
+            true,
+          );
+          const markAgentRead = await request(adminCase, admin, 'PATCH', {
+            action: 'READ',
+            message_id: incoming.body.data.id,
+          });
+          assert.equal(markAgentRead.body.data.unread_count, 0);
+          assert.ok((await request(customerCase)).body.data.agent_read_at);
+          assert.equal(
+            (
+              await request(customerCase + '/state', stranger, 'PATCH', {
+                action: 'READ',
+                message_id: view.body.data.messages.at(-1).id,
+              })
+            ).status,
+            404,
+          );
+          const seen = await request(customerCase + '/state', owner, 'PATCH', {
+            action: 'READ',
+            message_id: view.body.data.messages.at(-1).id,
+          });
+          assert.equal(seen.body.data.unread_count, 0);
+          assert.ok(
+            (await request(adminCase, admin)).body.data.customer_read_at,
+          );
+          const close = {
+            action: 'REQUEST_CLOSE',
+            body: 'That resolves the problem. Thank you.',
+          };
+          const requested = await request(
+            customerCase + '/state',
+            owner,
+            'PATCH',
+            close,
+          );
+          assert.equal(requested.body.data.close_requested_by, 'USER');
+          assert.equal(requested.body.data.messages.at(-2).body, close.body);
+          assert.equal(
+            (await request(customerCase + '/state', owner, 'PATCH', close)).body
+              .data.messages.length,
+            requested.body.data.messages.length,
+          );
+          assert.equal(
+            (
+              await request(customerCase + '/state', owner, 'PATCH', {
+                action: 'CONFIRM_CLOSE',
+              })
+            ).status,
+            409,
+          );
+          assert.equal(
+            (
+              await request(customerCase + '/messages', owner, 'POST', {
+                body: 'Late reply',
+              })
+            ).status,
+            409,
+          );
+          const closed = await request(adminCase, admin, 'PATCH', {
+            action: 'CONFIRM_CLOSE',
+          });
+          assert.equal(closed.body.data.status, 'CLOSED');
+          assert.equal(
+            closed.body.data.messages.at(-1).body,
+            'This ticket was closed.',
+          );
+          const agentRequestId = randomUUID();
+          await db.query(
+            `INSERT INTO support_tickets(id,user_id,subject,routing,assigned_agent_id,updated_at)
+            VALUES($1,$2,'Agent closure fixture','AGENT_ASSIGNED',$3,clock_timestamp())`,
+            [agentRequestId, owner, admin],
+          );
+          const agentRequestPath = '/admin/support/tickets/' + agentRequestId;
+          const agentRequested = await request(
+            agentRequestPath,
+            admin,
+            'PATCH',
+            { action: 'REQUEST_CLOSE', body: 'We verified the fix.' },
+          );
+          assert.equal(agentRequested.body.data.close_requested_by, 'AGENT');
+          assert.equal(
+            agentRequested.body.data.messages.at(-2).body,
+            'We verified the fix.',
+          );
+          assert.equal(
+            (
+              await request(agentRequestPath, admin, 'PATCH', {
+                action: 'CONFIRM_CLOSE',
+              })
+            ).body.data.status,
+            'CLOSED',
+          );
         },
       );
 

@@ -42,6 +42,7 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
         _latestMessage = latest;
       }
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _markAgentRead());
   }
 
   UserAppRepository get _repository => _controller.repository;
@@ -50,6 +51,7 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
   final ScrollController _conversationScroll = ScrollController();
   Object? _latestMessage;
   bool _newReply = false;
+  String? _lastSeenAgentMessage;
   bool _scrollScheduled = false;
   bool get _nearLatest =>
       !_conversationScroll.hasClients || _conversationScroll.offset <= 56;
@@ -87,6 +89,78 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
 
   void _onScroll() {
     if (_newReply && _nearLatest && mounted) setState(() => _newReply = false);
+    _markAgentRead();
+  }
+
+  void _markAgentRead() {
+    if (!mounted ||
+        !_nearLatest ||
+        _ticket?['routing'] != 'AGENT_ASSIGNED' ||
+        (_ticket?['unread_count'] as num? ?? 0) <= 0 ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    final id =
+        _controller.messages.reversed
+                .where((message) => message['sender_kind'] == 'AGENT')
+                .firstOrNull?['id']
+            as String?;
+    if (id == null || _lastSeenAgentMessage == id) return;
+    _lastSeenAgentMessage = id;
+    unawaited(
+      _repository
+          .updateSupportState(_ticketId, 'READ', messageId: id)
+          .catchError((Object _) {
+            if (_lastSeenAgentMessage == id) _lastSeenAgentMessage = null;
+          }),
+    );
+  }
+
+  Future<void> _closeTicket({required bool confirm}) async {
+    if (_handingOff || _sending) return;
+    final body = _message.text.trim();
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(confirm ? 'Close this ticket?' : 'Request closure?'),
+        content: Text(
+          confirm
+              ? 'Your conversation will remain available to read.'
+              : body.isEmpty
+              ? 'Your closure request will appear in the conversation.'
+              : 'Send your draft as the final message and request closure?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep open'),
+          ),
+          SolidButton(
+            text: confirm ? 'Close ticket' : 'Send request',
+            minHeight: 40,
+            onPressed: () => Navigator.pop(context, true),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || approved != true) return;
+    setState(() => _handingOff = true);
+    try {
+      await _repository.updateSupportState(
+        _ticketId,
+        confirm ? 'CONFIRM_CLOSE' : 'REQUEST_CLOSE',
+        body: !confirm && body.isNotEmpty ? body : null,
+      );
+      if (!mounted) return;
+      _message.clear();
+      await _load(preserve: true);
+      if (mounted) _followLatest();
+    } catch (error) {
+      if (mounted) showAppError(context, ApiResult.errorMessage(error));
+    } finally {
+      if (mounted) setState(() => _handingOff = false);
+    }
   }
 
   void _preserveHistoryPosition() {
@@ -151,7 +225,7 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
           _sending ||
           _handingOff ||
           _ticket == null ||
-          {'RESOLVED', 'CLOSED'}.contains(_ticket?['status']) ||
+          _ticket?['status'] == 'CLOSED' ||
           WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
           ModalRoute.of(context)?.isCurrent != true) {
         elapsed = 0;
@@ -277,6 +351,9 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
     final messages = _controller.messages;
     final status = '${ticket['status'] ?? 'OPEN'}';
     final thinking = _controller.assistantThinking;
+    final requestedBy = ticket['close_requested_by'];
+    final composerOpen = status != 'CLOSED' && requestedBy == null;
+    final hasReceipts = ticket['routing'] == 'AGENT_ASSIGNED';
     final latestAnswer =
         ticket['latest_answer_id'] ??
         messages.reversed
@@ -381,11 +458,23 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
                           final hasActions =
                               id != null &&
                               id == latestAnswer &&
+                              composerOpen &&
                               _controller.assistantActive;
                           return _SupportMessageBubble(
                             key: ValueKey(id),
                             message: message,
                             own: own,
+                            receipt:
+                                hasReceipts &&
+                                    (own || kind == 'AGENT') &&
+                                    id?.startsWith('pending-') != true
+                                ? _receiptLabel(
+                                    message['created_at'],
+                                    ticket[own
+                                        ? 'agent_read_at'
+                                        : 'customer_read_at'],
+                                  )
+                                : null,
                             feedback: !hasActions
                                 ? null
                                 : _AnswerFeedback(
@@ -422,14 +511,44 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
             ],
           ),
         ),
-        if (status != 'CLOSED' && _failedMessages.isNotEmpty)
+        if (requestedBy == 'AGENT')
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: SolidButton(
+              text: 'Close ticket',
+              busy: _handingOff,
+              onPressed: () => _closeTicket(confirm: true),
+            ),
+          ),
+        if (requestedBy == 'USER')
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text(
+              'Waiting for support to close this ticket.',
+              style: TextStyle(color: RideTokens.muted, fontSize: 12),
+            ),
+          ),
+        if (composerOpen)
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: ActionChip(
+                label: const Text('Request closure'),
+                onPressed: _sending || _handingOff
+                    ? null
+                    : () => _closeTicket(confirm: false),
+              ),
+            ),
+          ),
+        if (composerOpen && _failedMessages.isNotEmpty)
           ActionChip(
             label: const Text('Retry message'),
             onPressed: _sending || _handingOff
                 ? null
                 : () => _send(retry: true),
           ),
-        if (status != 'CLOSED')
+        if (composerOpen)
           SafeArea(
             top: false,
             child: Padding(
@@ -504,12 +623,14 @@ class _SupportMessageBubble extends StatelessWidget {
   final bool own;
   final Widget? feedback;
   final bool thinking;
+  final String? receipt;
   const _SupportMessageBubble({
     super.key,
     required this.message,
     required this.own,
     this.feedback,
     this.thinking = false,
+    this.receipt,
   });
 
   @override
@@ -600,7 +721,10 @@ class _SupportMessageBubble extends StatelessWidget {
                         Align(
                           alignment: Alignment.centerRight,
                           child: Text(
-                            settingsDateTime(message['created_at']),
+                            [
+                              settingsDateTime(message['created_at']),
+                              ?receipt,
+                            ].join(' · '),
                             style: TextStyle(
                               color: own ? Colors.white70 : RideTokens.muted,
                               fontSize: 10,
@@ -618,6 +742,13 @@ class _SupportMessageBubble extends StatelessWidget {
       ),
     );
   }
+}
+
+String? _receiptLabel(Object? sentAt, Object? readAt) {
+  final sent = DateTime.tryParse('$sentAt');
+  if (sent == null) return null;
+  final read = DateTime.tryParse('$readAt');
+  return read != null && !sent.isAfter(read) ? 'Read' : 'Unread';
 }
 
 class _AssistantThinking extends StatefulWidget {

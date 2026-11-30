@@ -174,6 +174,7 @@ class _SupportPageState extends State<SupportPage> {
   Widget _ticket(Map<String, dynamic> ticket) {
     final status = '${ticket['status'] ?? 'OPEN'}';
     final priority = '${ticket['priority'] ?? 'NORMAL'}';
+    final unread = (ticket['unread_count'] as num?)?.toInt() ?? 0;
     final messages = (ticket['messages'] as List? ?? const [])
         .whereType<Map>()
         .map((item) => Map<String, dynamic>.from(item))
@@ -268,6 +269,14 @@ class _SupportPageState extends State<SupportPage> {
                 ),
               ),
               const SizedBox(width: 10),
+              if (unread > 0)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Semantics(
+                    label: '$unread unread messages',
+                    child: Badge(label: Text(unread > 99 ? '99+' : '$unread')),
+                  ),
+                ),
               SizedBox(
                 width: 48,
                 child: Text(

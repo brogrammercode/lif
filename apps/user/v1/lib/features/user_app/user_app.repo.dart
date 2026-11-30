@@ -282,6 +282,18 @@ class UserAppRepository {
     );
   }
 
+  Future<void> updateSupportState(
+    String id,
+    String action, {
+    String? body,
+    String? messageId,
+  }) async {
+    await _client.patchData(
+      '${ApiConstants.SUPPORT_TICKETS}/${Uri.encodeComponent(id)}/state',
+      data: {'action': action, 'body': ?body, 'message_id': ?messageId},
+    );
+  }
+
   Future<void> rateSupportAnswer(
     String ticketId,
     String messageId,

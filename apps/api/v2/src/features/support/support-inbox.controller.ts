@@ -13,11 +13,12 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import { AdminGuard, AuthGuard } from '../../core/guards.js';
 import { success } from '../../core/response.js';
 import {
-  agentAction,
+  adminSupportAction,
   inboxQuery,
   type AgentAction,
   type InboxQuery,
 } from './dto/agent.dto.js';
+import type { SupportWorkflow } from './dto/support.dto.js';
 import { SupportInboxRepository } from './support-inbox.repository.js';
 
 @Controller('admin/support/tickets')
@@ -25,8 +26,11 @@ import { SupportInboxRepository } from './support-inbox.repository.js';
 export class AdminSupportInboxController {
   constructor(private readonly inbox: SupportInboxRepository) {}
   @Get()
-  async list(@Query(new ZodValidationPipe(inboxQuery)) query: InboxQuery) {
-    return success(await this.inbox.list(query), 'Support inbox loaded');
+  async list(
+    @CurrentUserId() actor: string,
+    @Query(new ZodValidationPipe(inboxQuery)) query: InboxQuery,
+  ) {
+    return success(await this.inbox.list(query, actor), 'Support inbox loaded');
   }
   @Get(':id')
   async detail(@Param('id', new ZodValidationPipe(opaqueIdSchema)) id: string) {
@@ -36,10 +40,13 @@ export class AdminSupportInboxController {
   async act(
     @CurrentUserId() user: string,
     @Param('id', new ZodValidationPipe(opaqueIdSchema)) id: string,
-    @Body(new ZodValidationPipe(agentAction)) input: AgentAction,
+    @Body(new ZodValidationPipe(adminSupportAction))
+    input: AgentAction | SupportWorkflow,
   ) {
     return success(
-      await this.inbox.act(user, id, input),
+      'version' in input
+        ? await this.inbox.act(user, id, input)
+        : await this.inbox.updateState(user, id, input, 'AGENT'),
       'Support case updated',
     );
   }
