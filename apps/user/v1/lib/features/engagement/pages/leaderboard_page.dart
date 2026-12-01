@@ -11,6 +11,8 @@ import 'package:user/features/engagement/models/engagement.dart';
 import 'package:user/features/engagement/repositories/engagement_repository.dart';
 import 'package:user/features/engagement/widgets/leaderboard_podium.dart';
 
+const _pageInset = 20.0;
+
 class LeaderboardPage extends StatefulWidget {
   final EngagementRepository? repository;
   const LeaderboardPage({super.key, this.repository});
@@ -63,7 +65,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
             slivers: [
               const SliverToBoxAdapter(child: SizedBox(height: 8)),
               SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: const EdgeInsets.symmetric(horizontal: _pageInset),
                 sliver: SliverToBoxAdapter(
                   child: _PeriodBar(
                     period: period,
@@ -78,73 +80,74 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
               const SliverToBoxAdapter(child: SizedBox(height: 27)),
               if (rows.isNotEmpty)
                 SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 19),
+                  padding: const EdgeInsets.symmetric(horizontal: _pageInset),
                   sliver: SliverToBoxAdapter(
                     child: LeaderboardPodium(rows.take(3).toList()),
                   ),
                 ),
-              DecoratedSliver(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border.fromBorderSide(
-                    BorderSide(color: RideTokens.line),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: _pageInset),
+                sliver: DecoratedSliver(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border.fromBorderSide(
+                      BorderSide(color: RideTokens.line),
+                    ),
+                    borderRadius: BorderRadius.all(Radius.circular(22)),
                   ),
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-                ),
-                sliver: SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 15, 16, 14),
-                  sliver: SliverMainAxisGroup(
-                    slivers: [
-                      if (board == null && _controller.loading)
-                        SliverToBoxAdapter(
-                          child: AppSkeleton(
-                            label: 'Loading leaderboard',
-                            child: Column(
-                              children: [
-                                for (var index = 0; index < 5; index++) ...[
-                                  const _RankingRowSkeleton(),
-                                  if (index < 4) const SizedBox(height: 8),
+                  sliver: SliverPadding(
+                    padding: const EdgeInsets.all(12),
+                    sliver: SliverMainAxisGroup(
+                      slivers: [
+                        if (board == null && _controller.loading)
+                          SliverToBoxAdapter(
+                            child: AppSkeleton(
+                              label: 'Loading leaderboard',
+                              child: Column(
+                                children: [
+                                  for (var index = 0; index < 5; index++)
+                                    const _RankingRowSkeleton(),
                                 ],
-                              ],
+                              ),
                             ),
                           ),
-                        ),
-                      if (error != null)
-                        SliverToBoxAdapter(
-                          child: AppLoadError(
-                            message: ApiResult.errorMessage(error),
-                            onRetry: () =>
-                                _controller.load(more: _controller.retryMore),
-                          ),
-                        ),
-                      if (board != null && rows.isEmpty)
-                        const SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(vertical: 22),
-                            child: Text(
-                              'No completed rides this period',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: leaderboardMuted),
+                        if (error != null)
+                          SliverToBoxAdapter(
+                            child: AppLoadError(
+                              message: ApiResult.errorMessage(error),
+                              onRetry: () =>
+                                  _controller.load(more: _controller.retryMore),
                             ),
                           ),
-                        ),
-                      SliverList.builder(
-                        itemCount: rows.length,
-                        itemBuilder: (_, index) => _RankingRow(rows[index]),
-                      ),
-                      if (board?.hasMore == true)
-                        SliverToBoxAdapter(
-                          child: TextButton(
-                            onPressed: _controller.loading
-                                ? null
-                                : () => _controller.load(more: true),
-                            child: Text(
-                              _controller.loading ? 'Loading…' : 'Load more',
-                              style: const TextStyle(color: RideTokens.ink),
+                        if (board != null && rows.isEmpty)
+                          const SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 22),
+                              child: Text(
+                                'No completed rides this period',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: leaderboardMuted),
+                              ),
                             ),
                           ),
+                        SliverList.builder(
+                          itemCount: rows.length,
+                          itemBuilder: (_, index) => _RankingRow(rows[index]),
                         ),
-                    ],
+                        if (board?.hasMore == true)
+                          SliverToBoxAdapter(
+                            child: TextButton(
+                              onPressed: _controller.loading
+                                  ? null
+                                  : () => _controller.load(more: true),
+                              child: Text(
+                                _controller.loading ? 'Loading…' : 'Load more',
+                                style: const TextStyle(color: RideTokens.ink),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -328,19 +331,26 @@ class _PeriodCountdownState extends State<_PeriodCountdown> {
   }
 }
 
+class _RankingTile extends StatelessWidget {
+  final Widget child;
+  const _RankingTile({required this.child});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: SolidSurface(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: child,
+    ),
+  );
+}
+
 class _RankingRow extends StatelessWidget {
   final LeaderboardRow row;
   const _RankingRow(this.row);
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 8),
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: RideTokens.line),
-      borderRadius: BorderRadius.circular(14),
-    ),
+  Widget build(BuildContext context) => _RankingTile(
     child: Row(
       children: [
         SizedBox(
@@ -401,13 +411,7 @@ class _RankingRowSkeleton extends StatelessWidget {
   const _RankingRowSkeleton();
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: RideTokens.line),
-      borderRadius: BorderRadius.circular(14),
-    ),
+  Widget build(BuildContext context) => _RankingTile(
     child: Row(
       children: [
         SizedBox(

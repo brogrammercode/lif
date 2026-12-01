@@ -49,6 +49,48 @@ void main() {
   );
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
+  test('profile refreshes a missing access token before sending', () async {
+    FlutterSecureStorage.setMockInitialValues({
+      ApiConstants.REFRESH_TOKEN_KEY: 'stored-refresh',
+    });
+    final accessToken = _token('restored');
+    var profileRequests = 0;
+    final client = DioClient.forTesting(
+      client: _dio((request) async {
+        profileRequests++;
+        expect(request.headers['Authorization'], 'Bearer $accessToken');
+        return _json({'ok': true});
+      }),
+      createRefreshClient: () => _dio(
+        (_) async => _json({
+          'access_token': accessToken,
+          'refresh_token': 'rotated-refresh',
+        }),
+      ),
+    );
+
+    await client.getData(ApiConstants.USER_ME);
+    expect(profileRequests, 1);
+  });
+
+  test('profile without a session returns 401 locally', () async {
+    final client = DioClient.forTesting(
+      client: _dio((_) async => throw StateError('Unexpected profile request')),
+      createRefreshClient: () => throw StateError('Unexpected refresh request'),
+    );
+
+    await expectLater(
+      client.getData(ApiConstants.USER_ME),
+      throwsA(
+        isA<DioException>().having(
+          (error) => error.response?.statusCode,
+          'status',
+          401,
+        ),
+      ),
+    );
+  });
+
   test('a failed retry completes with its actual error', () async {
     var calls = 0;
     final client = DioClient.forTesting(

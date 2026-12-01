@@ -82,17 +82,16 @@ it(
         [tied],
       );
       const stats = await engagement.home(rider, {});
-      await assert.rejects(engagement.home(admin, {}), {
-        error_code: 'ENGAGEMENT_ACCESS_REQUIRED',
-      });
+      assert.equal((await engagement.home(admin, {})).total_rides, 0);
+      assert.equal((await engagement.home(driver, {})).total_rides, 9);
       assert.equal(stats.current_streak, 8);
       assert.equal(stats.total_rides, 9);
       assert.equal(stats.total_metres, 13_500);
       assert.equal((await engagement.home(peer, {})).current_streak, 0);
-      await assert.rejects(
-        engagement.standings(admin, { period: 'weekly', page: 1 }),
-        { error_code: 'ENGAGEMENT_ACCESS_REQUIRED' },
-      );
+      const unknown = randomUUID();
+      await assert.rejects(engagement.home(unknown, {}), {
+        error_code: 'ENGAGEMENT_ACCESS_REQUIRED',
+      });
       const {
         rows: [archive],
       } = await db.query<{ start: string; year: string }>(`
@@ -185,6 +184,18 @@ it(
       assert.equal(driverBoard.role, 'DRIVER');
       assert.equal(driverBoard.my_period_streak, 7);
       assert.ok(!driverBoard.rows.some((row) => row.name === 'Another R.'));
+      for (const period of ['weekly', 'monthly', 'yearly'] as const) {
+        const staffBoard = await engagement.standings(admin, {
+          period,
+          page: 1,
+        });
+        assert.equal(staffBoard.role, 'RIDER');
+        assert.equal(staffBoard.my_rank, null);
+      }
+      await assert.rejects(
+        engagement.standings(unknown, { period: 'weekly', page: 1 }),
+        { error_code: 'ENGAGEMENT_ACCESS_REQUIRED' },
+      );
       const {
         rows: [calendar],
       } = await db.query<{ month: number; year: number }>(`

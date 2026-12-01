@@ -72,7 +72,29 @@ class DioClient {
                 message: ApiConstants.SESSION_CHANGED_MESSAGE,
               );
             }
-            if (token != null &&
+            if ((token == null || token.isEmpty) &&
+                options.path == ApiConstants.USER_ME &&
+                options.headers['Authorization'] == null) {
+              token = await _refreshAccessToken();
+              if ((token == null || token.isEmpty) &&
+                  version == _sessionVersion) {
+                handler.reject(
+                  DioException.badResponse(
+                    statusCode: 401,
+                    requestOptions: options,
+                    response: Response(
+                      requestOptions: options,
+                      statusCode: 401,
+                      data: {
+                        'error_code': 'UNAUTHORIZED',
+                        'message': 'Authentication is required',
+                      },
+                    ),
+                  ),
+                );
+                return;
+              }
+            } else if (token != null &&
                 token.isNotEmpty &&
                 _tokenNeedsRefresh(token)) {
               final previousToken = token;

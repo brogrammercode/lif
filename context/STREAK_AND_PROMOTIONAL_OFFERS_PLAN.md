@@ -17,7 +17,8 @@
 - [x] Reuse the admin Users search for selected and excluded audiences with account identity and role.
 - [x] Add a Coupon workspace using the same cards, editor and uploads. Add role, expiry, total and per-account limits, and percentage or fixed discount.
 - [x] Configure a unique coupon code in admin; return it in checkout offers, prefill the payment code field, and allow manual code entry/apply. Validate eligibility and reserve the matching code through the existing PostgreSQL ride/payment lock. Existing coupon campaigns receive deterministic codes during migration.
-- [x] Regression fix: resolve leaderboard eligibility from the active account row in PostgreSQL instead of trusting a request role value; keep standings sourced from published snapshots and reject non-rider/driver accounts.
+- [x] Use the same active account lookup for home and standings. Driver accounts read the driver board. Other active accounts can read the rider board, including staff accounts that open Rider Home. Staff retain their stored roles and current ranking eligibility.
+- [x] Apply the mobile 20 px page inset to the standings panel and use the same solid tile padding for rankings and their loading placeholders.
 - [ ] Run the rider/driver/admin leaderboard regression against the isolated `lif_migration_test` database. This integration suite explicitly skips unless `LIF_RUN_SQL_PILOT=1` and the configured database is that local fixture; it was not run here.
 - [x] Show eligible coupon banners above payment methods. Allow the rider or assigned driver to apply or remove a coupon before collection starts. Match coverage to the booked pickup and keep the original fare for history.
 - [x] Apply the same discounted payable amount to Cash, Wallet, Razorpay UPI and legacy cash checkout. Reserve usage under the existing ride payment lock. Payable amounts retain the ₹1 minimum supported by Razorpay. A reservation is honored after campaign expiry. Expiry stops new applications.

@@ -47,7 +47,7 @@ const engagementAccessRequired = () =>
   new AppError(
     403,
     'ENGAGEMENT_ACCESS_REQUIRED',
-    'Sign in with a rider or driver account.',
+    'An active account is required.',
   );
 
 @Injectable()

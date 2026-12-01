@@ -1,3 +1,5 @@
+import { engagementAccountSql } from './engagement.sql.js';
+
 const liveKey = "DATE '1970-01-01'";
 const today = "(transaction_timestamp() AT TIME ZONE 'Asia/Kolkata')::date";
 const month = (day: string) => `date_trunc('month',${day}::timestamp)::date`;
@@ -81,10 +83,7 @@ const latestPeriod = `SELECT period_start,refreshed_at FROM leaderboard_periods
   WHERE period=$2 ORDER BY period_start DESC LIMIT 1`;
 
 export const leaderboardSql = `
-  WITH account AS (
-    SELECT id,role::text AS role FROM users
-    WHERE id=$1 AND status='ACTIVE' AND deleted_at IS NULL AND role IN ('RIDER','DRIVER')
-  ), latest AS (${latestPeriod}), page AS (
+  WITH ${engagementAccountSql}, latest AS (${latestPeriod}), page AS (
     SELECT s.rank,s.streak,s.user_id,s.avatar_url,
       CASE WHEN s.user_id=$1 THEN 'You' ELSE s.display_name END AS name,
       s.user_id=$1 AS is_me

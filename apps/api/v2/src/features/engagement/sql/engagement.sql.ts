@@ -2,8 +2,8 @@ import { offerAudience } from './offer-visibility.sql.js';
 
 const today = "(statement_timestamp() AT TIME ZONE 'Asia/Kolkata')::date";
 export const engagementAccountSql = `account AS (
-  SELECT id, role FROM users
-  WHERE id=$1 AND status='ACTIVE' AND deleted_at IS NULL AND role IN ('RIDER','DRIVER')
+  SELECT id, CASE WHEN role='DRIVER' THEN 'DRIVER' ELSE 'RIDER' END AS role
+  FROM users WHERE id=$1 AND status='ACTIVE' AND deleted_at IS NULL
 )`;
 
 const rideDay = "(r.completed_at AT TIME ZONE 'Asia/Kolkata')::date";
