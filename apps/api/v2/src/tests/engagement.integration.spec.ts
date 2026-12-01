@@ -106,6 +106,11 @@ it(
         [randomUUID(), peer, tag, archive.start],
       );
       // This integration uses a dedicated database and simulates the initial publication.
+      // Activated partners can retain a different stored account role.
+      await db.query(
+        "UPDATE users SET role='RIDER',partner_activated_at=NOW() WHERE id=$1",
+        [driver],
+      );
       await db.query("DELETE FROM leaderboard_periods WHERE period='weekly'");
       await engagement.refreshLeaderboard();
       const archivedMonth = {
@@ -184,6 +189,11 @@ it(
       assert.equal(driverBoard.role, 'DRIVER');
       assert.equal(driverBoard.my_period_streak, 7);
       assert.ok(!driverBoard.rows.some((row) => row.name === 'Another R.'));
+      assert.equal((await engagement.home(driver, {})).total_rides, 9);
+      await db.query(
+        "UPDATE users SET role='DRIVER',partner_activated_at=NULL WHERE id=$1",
+        [driver],
+      );
       for (const period of ['weekly', 'monthly', 'yearly'] as const) {
         const staffBoard = await engagement.standings(admin, {
           period,

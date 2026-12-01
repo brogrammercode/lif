@@ -1,9 +1,17 @@
 import { offerAudience } from './offer-visibility.sql.js';
 
 const today = "(statement_timestamp() AT TIME ZONE 'Asia/Kolkata')::date";
+// Match the driver access rules used by travel context and the driver wallet.
+export const engagementDriverAccess = `
+  (u.role='DRIVER' OR u.partner_activated_at IS NOT NULL)
+  AND NOT EXISTS (
+    SELECT 1 FROM partner_applications a
+    WHERE a.current_user_id=u.id AND a.status<>'ACTIVATED'
+  )`;
+
 export const engagementAccountSql = `account AS (
-  SELECT id, CASE WHEN role='DRIVER' THEN 'DRIVER' ELSE 'RIDER' END AS role
-  FROM users WHERE id=$1 AND status='ACTIVE' AND deleted_at IS NULL
+  SELECT u.id, CASE WHEN ${engagementDriverAccess} THEN 'DRIVER' ELSE 'RIDER' END AS role
+  FROM users u WHERE u.id=$1 AND u.status='ACTIVE' AND u.deleted_at IS NULL
 )`;
 
 const rideDay = "(r.completed_at AT TIME ZONE 'Asia/Kolkata')::date";

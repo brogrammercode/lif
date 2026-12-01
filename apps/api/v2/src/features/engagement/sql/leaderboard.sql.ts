@@ -1,4 +1,7 @@
-import { engagementAccountSql } from './engagement.sql.js';
+import {
+  engagementAccountSql,
+  engagementDriverAccess,
+} from './engagement.sql.js';
 
 const liveKey = "DATE '1970-01-01'";
 const today = "(transaction_timestamp() AT TIME ZONE 'Asia/Kolkata')::date";
@@ -67,7 +70,9 @@ export const refreshLeaderboardSql = `
       u.avatar_url
     FROM stats s JOIN users u ON u.id=s.user_id
     WHERE u.status='ACTIVE' AND u.deleted_at IS NULL AND (
-      u.role::text=s.role OR (s.period='monthly' AND s.period_start<${month(today)})
+      (s.role='DRIVER' AND (${engagementDriverAccess}))
+        OR (s.role='RIDER' AND u.role='RIDER' AND NOT (${engagementDriverAccess}))
+        OR (s.period='monthly' AND s.period_start<${month(today)})
         OR (s.period='yearly' AND s.period_start<${year(today)}))
     RETURNING period,period_start
   ), windows AS (
