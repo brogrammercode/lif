@@ -230,7 +230,7 @@ test("Google denial can be retried, successful login opens the workspace, and lo
       accounts: {
         id: {
           initialize: (options) => {
-            callback = options.callback;
+            callback = options.callback!;
           },
           renderButton: (element) => {
             const button = document.createElement("button");

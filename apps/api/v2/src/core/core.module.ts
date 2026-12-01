@@ -14,6 +14,7 @@ import {
   DriverAccessGuard,
   AdminGuard,
   AdminOriginGuard,
+  AdminGoogleRedirectCsrfGuard,
   AdminSignInGuard,
   PaymentWebhookGuard,
 } from './guards.js';
@@ -30,6 +31,7 @@ const PROVIDERS = [
   DriverAccessGuard,
   AdminGuard,
   AdminOriginGuard,
+  AdminGoogleRedirectCsrfGuard,
   AdminSignInGuard,
   PaymentWebhookGuard,
   IdempotencyRepository,

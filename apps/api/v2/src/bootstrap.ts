@@ -54,6 +54,7 @@ export const configure_application = (
       next();
     },
   );
+  app.use(express.urlencoded({ extended: false, limit: '16kb' }));
   app.use(
     express.json({
       limit: HTTP_CONFIG.BODY_LIMIT,

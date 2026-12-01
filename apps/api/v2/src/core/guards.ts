@@ -57,6 +57,40 @@ export class AdminOriginGuard implements CanActivate {
   }
 }
 @Injectable()
+export class AdminGoogleRedirectCsrfGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const request = context.switchToHttp().getRequest<Request>();
+    const cookie = request.headers.cookie
+      ?.split(';')
+      .map((value) => value.trim())
+      .find((value) => value.startsWith('g_csrf_token='))
+      ?.slice('g_csrf_token='.length);
+    const body = request.body as { g_csrf_token?: unknown } | undefined;
+    let cookie_token = cookie;
+    try {
+      if (cookie_token) cookie_token = decodeURIComponent(cookie_token);
+    } catch {
+      cookie_token = undefined;
+    }
+    const body_token = body?.g_csrf_token;
+    const cookie_bytes = Buffer.from(cookie_token ?? '');
+    const body_bytes = Buffer.from(
+      typeof body_token === 'string' ? body_token : '',
+    );
+    if (
+      cookie_bytes.length === 0 ||
+      cookie_bytes.length !== body_bytes.length ||
+      !timingSafeEqual(cookie_bytes, body_bytes)
+    )
+      throw new AppError(
+        403,
+        'INVALID_GOOGLE_CSRF_TOKEN',
+        'Google sign-in could not be verified. Please try again.',
+      );
+    return true;
+  }
+}
+@Injectable()
 export class AdminSignInGuard implements CanActivate {
   private readonly attempts = new Map<
     string,

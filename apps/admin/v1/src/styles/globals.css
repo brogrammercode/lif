@@ -1298,20 +1298,38 @@ tbody tr:hover {
   );
 }
 .auth-loading {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  padding-block: 4px;
-  min-height: 56px;
-  width: 100%;
+  position: absolute;
+  inset: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 40px;
+  color: #1a1a1a;
+  background: #fff;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
 }
 .auth-loading .skeleton {
-  background-image: linear-gradient(
-    90deg,
-    #ffffff14 25%,
-    #ffffff26 50%,
-    #ffffff14 75%
-  );
+  position: absolute;
+  inset: 0;
+  height: 40px;
+  border-radius: 999px;
+}
+.auth-loading-spinner {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  border: 2px solid #1a1a1a35;
+  border-top-color: var(--color-brand);
+  border-radius: 50%;
+  animation: auth-spin 700ms linear infinite;
+}
+@keyframes auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .skeleton-workspace {
   min-height: 100dvh;
@@ -1849,11 +1867,13 @@ tbody tr:hover {
   color: #ffffff80;
 }
 .google-button-area {
+  position: relative;
+  box-sizing: border-box;
   margin: 32px 0 20px;
   color: var(--color-ink);
   border-radius: 999px;
   background: white;
-  min-height: 48px;
+  height: 48px;
   padding: 4px;
   overflow: hidden;
 }
@@ -1862,7 +1882,7 @@ tbody tr:hover {
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 40px;
+  height: 40px;
 }
 .google-button-host.hidden {
   display: none;

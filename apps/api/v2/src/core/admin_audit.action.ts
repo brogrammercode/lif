@@ -35,6 +35,7 @@ export const ADMIN_ACTIONS = [
   ['DELETE', 'admin/access/1more-admin/:id', 'Remove admin access'],
   ['GET', 'admin/activity', 'View audit log'],
   ['POST', 'admin/auth/google', 'Admin Google sign-in'],
+  ['POST', 'admin/auth/google/redirect', 'Admin Google sign-in'],
   ['POST', 'admin/auth/refresh', 'Refresh admin session'],
   ['POST', 'admin/auth/logout', 'Admin sign-out'],
   ['GET', 'admin/auth/me', 'View current admin session'],

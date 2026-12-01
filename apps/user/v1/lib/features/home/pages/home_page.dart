@@ -21,6 +21,7 @@ import 'package:user/features/rides/ride_display.dart';
 import 'package:user/core/route_observer.dart';
 import 'dart:math' as math;
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -1495,7 +1496,8 @@ class HomePageState extends State<HomePage>
                 if (!_rideSheetOpen) ...[
                   // Layer 1: Top Action Buttons
                   _buildLayer1(context),
-                  if (widget.showDemoLauncher &&
+                  if (kDebugMode &&
+                      widget.showDemoLauncher &&
                       !_isLocationSelection &&
                       !(DataSourceScope.read(context)?.isDemo ?? false))
                     Positioned(

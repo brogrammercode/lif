@@ -32,7 +32,7 @@ For a local production preview, stop the development server, run `npm run build`
 
 ### Google and administrator setup
 
-1. Use a Google OAuth **Web application** client. Add `http://localhost:5173` and, if used, `http://127.0.0.1:5173` as authorized JavaScript origins in Google Cloud. Use the production admin origin when deploying. GIS uses its popup callback; no app redirect endpoint is required for this flow.
+1. Use a Google OAuth **Web application** client. Add `http://localhost:5173` and, if used, `http://127.0.0.1:5173` as authorized JavaScript origins in Google Cloud. Add the matching redirect URI `http://localhost:5173/api/v2/admin/auth/google/redirect` (and the `127.0.0.1` equivalent if used). In production, authorize `https://adminonemore.vercel.app` as a JavaScript origin and `https://adminonemore.vercel.app/api/v2/admin/auth/google/redirect` as a redirect URI. Desktop uses the GIS popup callback; mobile browsers use the full-page redirect flow to support ITP and mobile browser restrictions.
 2. Set `VITE_GOOGLE_CLIENT_ID` in the admin `.env` and `GOOGLE_WEB_CLIENT_ID` in the API `.env` to that same public client ID. The API falls back to the existing `GOOGLE_CLIENT_ID` if the web-specific value is empty.
 3. Set `ADMIN_WEB_ORIGIN` in the API to an exact comma-separated list of allowed admin origins. The local defaults are the two origins above. Restart the API and Vite after env changes.
 4. Run `npm run admin:grant -- --email ...` from `apps/api/v2` for the real Google account that should administer 1More Admin. The command creates/promotes only the specified active account, records the action, and does not create a password. Never provision a made-up default admin in production.

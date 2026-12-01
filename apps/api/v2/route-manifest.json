@@ -265,6 +265,14 @@
   },
   {
     "feature": "admin_auth",
+    "handler": "google_redirect",
+    "method": "post",
+    "path": "admin/auth/google/redirect",
+    "guards": ["AdminSignInGuard", "AdminGoogleRedirectCsrfGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_auth",
     "handler": "refresh",
     "method": "post",
     "path": "admin/auth/refresh",

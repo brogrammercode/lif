@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
 import { Skeleton } from "../../components/ui/Skeleton";
@@ -14,6 +14,7 @@ import { loadGoogleIdentity } from "./google";
 export function AuthPage() {
   const auth = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const host = useRef<HTMLDivElement>(null);
   const signingIn = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,6 +22,31 @@ export function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const googleError = params.get("google_error");
+    if (!googleError) return;
+    setError(
+      googleError === "denied"
+        ? "This Google account does not have access to the admin workspace."
+        : "Google sign-in could not be completed. Please try again.",
+    );
+    params.delete("google_error");
+    navigate(
+      {
+        pathname: location.pathname,
+        search: params.size ? `?${params.toString()}` : "",
+        hash: location.hash,
+      },
+      { replace: true, state: location.state },
+    );
+  }, [
+    location.hash,
+    location.pathname,
+    location.search,
+    location.state,
+    navigate,
+  ]);
   useEffect(() => {
     let cancelled = false;
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as
@@ -36,30 +62,37 @@ export function AuthPage() {
       try {
         await loadGoogleIdentity();
         if (cancelled || !host.current || !window.google) return;
+        const onCredential = (response: { credential?: string }) => {
+          if (cancelled || signingIn.current) return;
+          if (!response.credential) {
+            setError(AUTH_COPY.GOOGLE_UNAVAILABLE);
+            return;
+          }
+          signingIn.current = true;
+          setBusy(true);
+          setError(null);
+          void signInWithGoogle(response.credential)
+            .then((user) => {
+              if (!cancelled) auth.setUser(user);
+            })
+            .catch((cause: unknown) => {
+              if (!cancelled) setError(safeMessage(cause));
+            })
+            .finally(() => {
+              signingIn.current = false;
+              if (!cancelled) setBusy(false);
+            });
+        };
+        const mobileBrowser = isMobileBrowser();
         window.google.accounts.id.initialize({
           client_id: clientId,
           auto_select: false,
-          callback: (response) => {
-            if (cancelled || signingIn.current) return;
-            if (!response.credential) {
-              setError(AUTH_COPY.GOOGLE_UNAVAILABLE);
-              return;
-            }
-            signingIn.current = true;
-            setBusy(true);
-            setError(null);
-            void signInWithGoogle(response.credential)
-              .then((user) => {
-                if (!cancelled) auth.setUser(user);
-              })
-              .catch((cause: unknown) => {
-                if (!cancelled) setError(safeMessage(cause));
-              })
-              .finally(() => {
-                signingIn.current = false;
-                if (!cancelled) setBusy(false);
-              });
-          },
+          ...(mobileBrowser
+            ? {
+                ux_mode: "redirect" as const,
+                login_uri: `${window.location.origin}/api/v2/admin/auth/google/redirect`,
+              }
+            : { callback: onCredential }),
         });
         host.current.replaceChildren();
         window.google.accounts.id.renderButton(host.current, {
@@ -142,9 +175,8 @@ export function AuthPage() {
                 role="status"
                 aria-label="Signing you in"
               >
-                <span className="sr-only">Signing you in…</span>
-                <Skeleton className="skeleton-control" />
-                <Skeleton style={{ width: "46%" }} />
+                <span className="auth-loading-spinner" aria-hidden="true" />
+                <span>Signing in…</span>
               </div>
             )}
             {loading && !busy && (
@@ -186,5 +218,12 @@ export function AuthPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+function isMobileBrowser() {
+  return (
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
   );
 }

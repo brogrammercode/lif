@@ -167,7 +167,9 @@ When a patch depends on new API behavior, publish it to `--track staging` first,
 
 ### Published updates
 
-**Latest Android base `0.1.24+24`**, Shorebird release `1027132`, uses Flutter `3.47.7`. Patch `1` is on staging and adds support closure requests, read receipts and unread badges. The source version is `0.1.25+25`. Verify the matching API and Android device before stable rollout.
+**Latest Android base `0.1.30+30`**, Shorebird release `1029908`, uses Flutter `3.47.7`. Stable patch `1` (ID `862249`) gates the Home Demo launcher to debug builds and adds the post-login account setup progress state. Source version/build is `0.1.31+31`.
+
+Android base `0.1.24+24`, Shorebird release `1027132`, was previously the support closure/read-receipt target. Its patch `1` was published to staging and added support closure requests, read receipts and unread badges.
 
 Android base `0.1.22+22`, Shorebird release `1026799`, uses Flutter `3.47.7`. Patch `1` is on staging and adds the assistant's Thinking animation, AI-first support chat and per-reply feedback.
 
@@ -183,6 +185,7 @@ The following entries describe earlier patches and their original base releases:
 
 | Date | Platform | Installed base release | Patch | Track | Changes |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-01 | Android | `0.1.30+30` | `1` (`862249`) | stable | Hide Home Demo launcher outside debug builds; show progress while routing after sign-in. |
 | 2026-10-23 | Android | `0.1.1+1` | `1` | stable | Driver vehicle registration, review feedback, draft recovery, and eligibility gate. |
 | 2026-10-25 | Android | `0.1.3+3` | `1` | stable | Partner final-submit validation, draft/attachment recovery, expired-session recovery, stable upload previews and bounded logging. |
 

@@ -14,6 +14,7 @@ import type { z } from 'zod';
 import { AdminAuthService } from './admin_auth.service.js';
 import {
   AdminOriginGuard,
+  AdminGoogleRedirectCsrfGuard,
   AdminSignInGuard,
   AuthGuard,
   AdminGuard,
@@ -22,7 +23,10 @@ import type { CookieOptions, Request, Response } from 'express';
 import { config } from '../../core/config.js';
 import { AppError } from '../../core/error.js';
 import { send_success } from '../../core/response.js';
-import { admin_login_schema } from './dto/admin-auth.dto.js';
+import {
+  admin_google_redirect_schema,
+  admin_login_schema,
+} from './dto/admin-auth.dto.js';
 import {
   ADMIN_AUTH_MESSAGES,
   ADMIN_COOKIE,
@@ -56,16 +60,23 @@ export class AdminAuthController {
     session: Awaited<ReturnType<AdminAuthService['login_admin']>>,
     message: string,
   ) => {
-    response.cookie(ADMIN_COOKIE, session.refresh_token, {
-      ...this.cookie_options,
-      expires: session.expires_at,
-    });
+    this.set_browser_cookie(response, session);
     response.setHeader('Cache-Control', 'no-store');
     return send_success(
       response,
       { access_token: session.access_token, user: session.user },
       message,
     );
+  };
+
+  readonly set_browser_cookie = (
+    response: Response,
+    session: Awaited<ReturnType<AdminAuthService['login_admin']>>,
+  ) => {
+    response.cookie(ADMIN_COOKIE, session.refresh_token, {
+      ...this.cookie_options,
+      expires: session.expires_at,
+    });
   };
 
   @Post('google')
@@ -87,6 +98,58 @@ export class AdminAuthController {
       session,
       ADMIN_AUTH_MESSAGES.SIGNED_IN,
     );
+  }
+
+  @Post('google/redirect')
+  @UseGuards(AdminSignInGuard, AdminGoogleRedirectCsrfGuard)
+  async google_redirect(
+    @Body(new ZodValidationPipe(admin_google_redirect_schema))
+    input: z.output<typeof admin_google_redirect_schema>,
+    @Req() request: Request,
+    @Res() response: Response,
+  ) {
+    // Google posts the GIS credential from accounts.google.com, so the
+    // browser Origin header is not the admin app's origin here. Resolve the
+    // return origin from the request host, but only when it matches an
+    // explicitly configured admin origin.
+    const request_host_header =
+      request.get('x-forwarded-host') || request.get('host') || '';
+    const request_host = (request_host_header.split(',')[0] ?? '')
+      .trim()
+      .toLowerCase();
+    const origin = config.ADMIN_WEB_ORIGIN.split(',')
+      .map((value) => value.trim())
+      .find((value) => {
+        try {
+          return new URL(value).host.toLowerCase() === request_host;
+        } catch {
+          return false;
+        }
+      });
+    if (!origin)
+      throw new AppError(403, 'ORIGIN_NOT_ALLOWED', ADMIN_AUTH_MESSAGES.ORIGIN);
+    const login_url = (error?: 'denied' | 'failed') => {
+      const destination = new URL('/login', origin);
+      if (error) destination.searchParams.set('google_error', error);
+      else destination.searchParams.set('google', 'success');
+      return destination.toString();
+    };
+
+    try {
+      const session = await this.adminAuthService.login_admin(
+        input.credential,
+        this.request_data(request),
+      );
+      request.admin_actor_id = session.user.id;
+      this.set_browser_cookie(response, session);
+      response.setHeader('Cache-Control', 'no-store');
+      return response.redirect(303, login_url());
+    } catch (error) {
+      response.setHeader('Cache-Control', 'no-store');
+      const denied =
+        error instanceof AppError && error.error_code === 'ADMIN_ACCESS_DENIED';
+      return response.redirect(303, login_url(denied ? 'denied' : 'failed'));
+    }
   }
 
   @Post('refresh')

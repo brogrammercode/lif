@@ -6,6 +6,7 @@ import 'package:user/core/routes.dart';
 import 'package:user/components/ui/app_page.dart';
 import 'package:user/core/network/api_result.dart';
 import 'package:user/features/auth/widgets/startup_splash.dart';
+import 'package:user/components/ui/solid_ui.dart';
 
 class SessionGate extends StatefulWidget {
   final Future<void> Function()? initialize;
@@ -96,9 +97,37 @@ class _SessionGateState extends State<SessionGate> {
         );
       }
       if (!snapshot.hasData) {
-        return const Scaffold(
-          backgroundColor: Colors.white,
-          body: SizedBox.expand(),
+        return Scaffold(
+          backgroundColor: RideTokens.canvas,
+          body: SafeArea(
+            child: Center(
+              child: Semantics(
+                liveRegion: true,
+                label: 'Finishing sign in and loading your account',
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox.square(
+                      dimension: 26,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: RideTokens.ink,
+                      ),
+                    ),
+                    SizedBox(height: 16),
+                    Text(
+                      'Setting up your account…',
+                      style: TextStyle(
+                        color: RideTokens.ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         );
       }
       return _RouteReplacement(

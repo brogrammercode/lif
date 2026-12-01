@@ -27,7 +27,10 @@ import { RideService } from '../features/ride/ride.service.js';
 import { SupportService } from '../features/support/support.service.js';
 import { PaymentService } from '../features/payment/payment.service.js';
 import { AdminAuthService } from '../features/admin_auth/admin_auth.service.js';
-import { AdminSignInGuard } from '../core/guards.js';
+import {
+  AdminGoogleRedirectCsrfGuard,
+  AdminSignInGuard,
+} from '../core/guards.js';
 import { AppError } from '../core/error.js';
 import { config } from '../core/config.js';
 import { ADMIN_COOKIE } from '../features/admin_auth/admin_auth.constant.js';
@@ -237,6 +240,9 @@ afterEach(() => {
   mock.restoreAll();
   cache.clear();
   activities.clear();
+  (
+    app.get(AdminSignInGuard) as unknown as { attempts: Map<string, unknown> }
+  ).attempts.clear();
 });
 after(async () => {
   if (app) await app.close();
@@ -1140,6 +1146,65 @@ it('uses the V2 cookie and clears it after an expired refresh', async () => {
     expired.response.headers.get('set-cookie') ?? '',
     new RegExp(`${ADMIN_COOKIE}=;`),
   );
+});
+
+it('accepts Google redirect posts with double-submit CSRF and returns to the configured host', async (t) => {
+  const original_origin = config.ADMIN_WEB_ORIGIN;
+  config.ADMIN_WEB_ORIGIN = `http://127.0.0.1:${
+    (app.getHttpServer().address() as AddressInfo).port
+  }`;
+  t.after(() => {
+    config.ADMIN_WEB_ORIGIN = original_origin;
+  });
+  mock.method(
+    app.get(AdminAuthService),
+    'login_admin',
+    async () =>
+      ({
+        access_token: 'access-token',
+        refresh_token: 'refresh-token',
+        expires_at: new Date(Date.now() + 60_000),
+        user: { id: 'admin' },
+      }) as never,
+  );
+  const csrf_token = randomUUID();
+  const response = await fetch(`${base}/api/v2/admin/auth/google/redirect`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Cookie: `g_csrf_token=${csrf_token}`,
+      Origin: 'https://accounts.google.com',
+    },
+    body: new URLSearchParams({
+      credential: 'google-id-token',
+      g_csrf_token: csrf_token,
+    }),
+    redirect: 'manual',
+  });
+  assert.equal(response.status, 303);
+  assert.equal(
+    response.headers.get('location'),
+    `${config.ADMIN_WEB_ORIGIN}/login?google=success`,
+  );
+  assert.match(
+    response.headers.get('set-cookie') ?? '',
+    new RegExp(ADMIN_COOKIE),
+  );
+
+  const invalid = await fetch(`${base}/api/v2/admin/auth/google/redirect`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Cookie: `g_csrf_token=${csrf_token}`,
+      Origin: 'https://accounts.google.com',
+    },
+    body: new URLSearchParams({
+      credential: 'google-id-token',
+      g_csrf_token: 'different-token',
+    }),
+  });
+  assert.equal(invalid.status, 403);
+  assert.ok(app.get(AdminGoogleRedirectCsrfGuard));
 });
 
 it('protects browser origins and rate-limits repeated administrator sign-in', async () => {
