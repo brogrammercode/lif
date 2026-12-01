@@ -27,7 +27,7 @@ const eligible = `
   AND (o.account_limit IS NULL OR o.account_limit>(
     SELECT count(*) FROM ride_coupon_redemptions x WHERE x.offer_id=o.id AND x.user_id=c.actor_id AND x.ride_id<>c.id))`;
 
-const applied = `SELECT x.offer_id AS id,x.title,x.discount_amount::text,x.payable_amount::text,
+const applied = `SELECT x.offer_id AS id,x.title,x.coupon_code AS code,x.discount_amount::text,x.payable_amount::text,
   x.user_id,o.images FROM ride_coupon_redemptions x JOIN promotional_offers o ON o.id=x.offer_id WHERE x.ride_id=$1`;
 
 export const rideCouponSql = {
@@ -36,7 +36,7 @@ export const rideCouponSql = {
       COALESCE(c.editable AND (c.is_rider OR a.id IS NULL OR a.user_id=c.actor_id),false) AS editable,
       CASE WHEN a.id IS NOT NULL THEN to_jsonb(a)-'user_id' END AS applied,
       COALESCE((SELECT jsonb_agg(to_jsonb(x)-'updated_at' ORDER BY x.updated_at DESC,x.id DESC) FROM (
-        SELECT o.id,o.title,o.images,(${discount})::text AS discount_amount,
+        SELECT o.id,o.title,o.coupon_code AS code,o.images,(${discount})::text AS discount_amount,
           (c.final_fare-${discount})::text AS payable_amount,o.updated_at
         FROM promotional_offers o
         WHERE ${eligible} AND (c.is_rider OR a.id IS NULL OR a.user_id=c.actor_id)
@@ -44,13 +44,20 @@ export const rideCouponSql = {
       ) x),'[]') AS offers
     FROM checkout c LEFT JOIN applied a ON true`,
   lock: "SELECT id FROM promotional_offers WHERE id=$1 AND kind='COUPON' FOR UPDATE",
+  lockCode:
+    "SELECT id FROM promotional_offers WHERE coupon_code=$1 AND kind='COUPON' FOR UPDATE",
   candidate: `WITH ${checkout}
-    SELECT o.title,(${discount})::text AS discount_amount,(c.final_fare-${discount})::text AS payable_amount
+    SELECT o.id,o.coupon_code AS code,o.title,(${discount})::text AS discount_amount,
+      (c.final_fare-${discount})::text AS payable_amount
     FROM checkout c CROSS JOIN promotional_offers o WHERE o.id=$3 AND ${eligible}`,
-  apply: `INSERT INTO ride_coupon_redemptions (ride_id,offer_id,user_id,title,discount_amount,payable_amount)
-    VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (ride_id) DO UPDATE SET
+  candidateCode: `WITH ${checkout}
+    SELECT o.id,o.coupon_code AS code,o.title,(${discount})::text AS discount_amount,
+      (c.final_fare-${discount})::text AS payable_amount
+    FROM checkout c CROSS JOIN promotional_offers o WHERE o.coupon_code=$3 AND ${eligible}`,
+  apply: `INSERT INTO ride_coupon_redemptions (ride_id,offer_id,user_id,title,coupon_code,discount_amount,payable_amount)
+    VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (ride_id) DO UPDATE SET
       offer_id=EXCLUDED.offer_id,user_id=EXCLUDED.user_id,title=EXCLUDED.title,
-      discount_amount=EXCLUDED.discount_amount,payable_amount=EXCLUDED.payable_amount,
+      coupon_code=EXCLUDED.coupon_code,discount_amount=EXCLUDED.discount_amount,payable_amount=EXCLUDED.payable_amount,
       created_at=clock_timestamp()`,
   remove: 'DELETE FROM ride_coupon_redemptions WHERE ride_id=$1',
   refreshAmount: `UPDATE payments p SET amount=$2,updated_at=clock_timestamp()

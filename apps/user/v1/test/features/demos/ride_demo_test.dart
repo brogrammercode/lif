@@ -348,17 +348,22 @@ void main() {
         expect(find.text('Ride payment'), findsOneWidget);
         expect(find.text('Balance ₹500.00'), findsOneWidget);
         expect(find.text("You've arrived"), findsNothing);
-        final coupon = find.widgetWithText(
-          SwitchListTile,
-          'Save ₹25 on this ride',
-        );
+        final coupon = find.widgetWithText(SwitchListTile, 'Apply coupon');
         await tester.ensureVisible(coupon);
+        await tester.enterText(find.byType(TextFormField).first, 'ride25');
         await tester.tap(coupon);
         await tester.pumpAndSettle();
         expect(find.textContaining('Amount to pay:'), findsOneWidget);
+        expect(find.text('Code RIDE25 applied'), findsOneWidget);
         await tester.tap(coupon);
         await tester.pumpAndSettle();
         expect(find.textContaining('Amount to pay:'), findsNothing);
+        await tester.enterText(find.byType(TextFormField).first, '');
+        await tester.tap(coupon);
+        await tester.pumpAndSettle();
+        expect(find.text('Code RIDE25 applied'), findsOneWidget);
+        await tester.tap(coupon);
+        await tester.pumpAndSettle();
         await tester.ensureVisible(find.text(method));
         await tester.tap(find.text(method).hitTestable());
         await tester.pump();

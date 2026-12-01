@@ -59,11 +59,32 @@ const imageUrl = z
   }, 'Choose a public HTTPS image URL.');
 const revision = z.number().int().positive();
 const imageUploads = z.array(image_upload_schema).max(8).default([]);
+// Coupon values are entered as decimal currency units. Check precision in
+// cents with a small floating-point tolerance instead of `multipleOf(0.01)`,
+// which can reject ordinary values such as 1.15 after JSON number parsing.
+const currencyValue = z
+  .number()
+  .positive()
+  .max(9_999_999_999.99)
+  .refine((value) => {
+    const cents = value * 100;
+    return Math.abs(cents - Math.round(cents)) < 1e-7;
+  }, 'Use no more than two decimal places.');
 const couponFields = z
   .object({
+    code: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .min(3)
+      .max(32)
+      .regex(
+        /^[A-Z0-9][A-Z0-9_-]*$/,
+        'Use letters, numbers, hyphens or underscores.',
+      ),
     role: z.enum(['RIDER', 'DRIVER', 'BOTH']),
     mode: z.enum(['PERCENT', 'FIXED']),
-    value: z.number().positive().max(9_999_999_999.99).multipleOf(0.01),
+    value: currencyValue,
     expiresAt: z.iso.datetime(),
     limit: z.number().int().positive().max(1_000_000).nullable(),
     accountLimit: z.number().int().positive().max(1_000_000).nullable(),
@@ -172,5 +193,17 @@ export type OfferUpdate = OfferInput & { revision: number };
 export type OfferImage = z.output<typeof offerImage>;
 export type OfferList = z.output<typeof offerListQuery>;
 export const chooseRideCoupon = z
-  .object({ coupon_id: opaqueIdSchema.nullable() })
-  .strict();
+  .object({
+    coupon_id: opaqueIdSchema.nullable().optional(),
+    coupon_code: z.string().trim().min(3).max(32).optional(),
+  })
+  .strict()
+  .refine(
+    ({ coupon_id, coupon_code }) =>
+      coupon_id !== undefined || coupon_code !== undefined,
+    'Choose a coupon or clear the current one.',
+  )
+  .refine(
+    ({ coupon_id, coupon_code }) => !(coupon_id != null && coupon_code != null),
+    'Choose a coupon ID or code, not both.',
+  );

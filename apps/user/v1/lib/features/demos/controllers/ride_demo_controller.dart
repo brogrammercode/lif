@@ -59,6 +59,7 @@ class RideDemoController extends FeatureController {
   String status = 'DRAFT', method = 'CASH', category = 'demo-car';
   bool _couponApplied = false;
   static const _couponId = 'demo-ride-coupon';
+  static const _couponCode = 'RIDE25';
   double get _checkoutFare =>
       (receiptFare ?? selectedQuote['total_fare'] as num).toDouble();
   double get _couponDiscount => _checkoutFare > 26 ? 25 : 0;
@@ -66,6 +67,7 @@ class RideDemoController extends FeatureController {
   Map<String, dynamic> _demoCoupons() {
     final coupon = {
       'id': _couponId,
+      'code': _couponCode,
       'title': 'Save ₹25 on this ride',
       'images': ['asset:demo-banner-top'],
       'discount_amount': _couponDiscount,
@@ -434,7 +436,11 @@ class RideDemoController extends FeatureController {
       if (_demoCoupons()['editable'] != true) {
         throw StateError('Demo payment already started.');
       }
-      update(() => _couponApplied = data['coupon_id'] == 'demo-ride-coupon');
+      update(
+        () => _couponApplied =
+            data['coupon_id'] == _couponId ||
+            '${data['coupon_code'] ?? ''}'.toUpperCase() == _couponCode,
+      );
       result = _demoCoupons();
     } else if (methodName == 'GET' &&
         (path == '/engagement/home' || path == '/engagement/leaderboard')) {

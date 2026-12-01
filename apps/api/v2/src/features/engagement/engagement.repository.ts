@@ -66,8 +66,7 @@ export class EngagementRepository {
     return home;
   }
 
-  async standings(id: string, role: string, query: LeaderboardQuery) {
-    if (role !== 'RIDER' && role !== 'DRIVER') throw engagementAccessRequired();
+  async standings(id: string, query: LeaderboardQuery) {
     const {
       rows: [board],
     } = await this.db.query<Board>(leaderboardSql, [
@@ -75,9 +74,9 @@ export class EngagementRepository {
       query.period,
       pageSize + 1,
       (query.page - 1) * pageSize,
-      role,
     ]);
-    const result = board!;
+    if (!board) throw engagementAccessRequired();
+    const result = board;
     return {
       ...result,
       period: query.period,

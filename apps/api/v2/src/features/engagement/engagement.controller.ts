@@ -6,10 +6,8 @@ import {
   Patch,
   Post,
   Query,
-  Req,
   UseGuards,
 } from '@nestjs/common';
-import type { Request } from 'express';
 import { CurrentUserId } from '../../common/decorators/current-user-id.decorator.js';
 import { opaqueIdSchema } from '../../common/dto/opaque-id.dto.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
@@ -55,11 +53,10 @@ export class EngagementController {
   @Get('leaderboard')
   async leaderboard(
     @CurrentUserId() user: string,
-    @Req() request: Request,
     @Query(new ZodValidationPipe(leaderboardQuery)) query: LeaderboardQuery,
   ) {
     return success(
-      await this.engagement.standings(user, request.auth!.role, query),
+      await this.engagement.standings(user, query),
       'Leaderboard loaded',
     );
   }
@@ -103,10 +100,15 @@ export class RideCouponController {
     @CurrentUserId() user: string,
     @Param('id', new ZodValidationPipe(opaqueIdSchema)) id: string,
     @Body(new ZodValidationPipe(chooseRideCoupon))
-    body: { coupon_id: string | null },
+    body: { coupon_id?: string | null; coupon_code?: string },
   ) {
     return success(
-      await this.coupons.choose(user, id, body.coupon_id),
+      await this.coupons.choose(
+        user,
+        id,
+        body.coupon_id ?? null,
+        body.coupon_code?.toUpperCase() ?? null,
+      ),
       'Ride coupon updated',
     );
   }

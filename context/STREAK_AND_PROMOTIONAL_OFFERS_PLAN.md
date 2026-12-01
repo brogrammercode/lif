@@ -16,6 +16,9 @@
 - [x] Move the rider location control above Saved Places. Use cover-fit previews in the admin banner grid.
 - [x] Reuse the admin Users search for selected and excluded audiences with account identity and role.
 - [x] Add a Coupon workspace using the same cards, editor and uploads. Add role, expiry, total and per-account limits, and percentage or fixed discount.
+- [x] Configure a unique coupon code in admin; return it in checkout offers, prefill the payment code field, and allow manual code entry/apply. Validate eligibility and reserve the matching code through the existing PostgreSQL ride/payment lock. Existing coupon campaigns receive deterministic codes during migration.
+- [x] Regression fix: resolve leaderboard eligibility from the active account row in PostgreSQL instead of trusting a request role value; keep standings sourced from published snapshots and reject non-rider/driver accounts.
+- [ ] Run the rider/driver/admin leaderboard regression against the isolated `lif_migration_test` database. This integration suite explicitly skips unless `LIF_RUN_SQL_PILOT=1` and the configured database is that local fixture; it was not run here.
 - [x] Show eligible coupon banners above payment methods. Allow the rider or assigned driver to apply or remove a coupon before collection starts. Match coverage to the booked pickup and keep the original fare for history.
 - [x] Apply the same discounted payable amount to Cash, Wallet, Razorpay UPI and legacy cash checkout. Reserve usage under the existing ride payment lock. Payable amounts retain the ₹1 minimum supported by Razorpay. A reservation is honored after campaign expiry. Expiry stops new applications.
 - [x] Verify scheduled reads, audiences, coupon restrictions, concurrent usage and settlement. API compile, 259 unit tests, isolated PostgreSQL integration, admin build and browser checks, and 14 mobile tests passed. Razorpay order amount was verified with a mock provider.
@@ -27,6 +30,8 @@
 - [x] Refresh the coupon when the other participant changes it, even when the replacement has the same payable amount. Refresh after a rejected selection so the checkout can recover from an expired, exhausted or newly locked offer.
 - [x] Debit Wallet and record collection atomically. An insufficient balance leaves the coupon editable while payment is still unselected. Preserve the saved expiry exactly when editing other coupon settings.
 - [x] Recheck the cron snapshot and Cash, Wallet and mock Razorpay paths in isolated PostgreSQL. API unit tests, the admin editor browser test and rider/driver demo tests passed.
+- [x] Add API validation and coverage for manual coupon-code selection, and add rider/driver checkout UI for toggling, prefilled codes and manual entry.
+- [x] Apply migration `202612010004_coupon_codes` to `lif_test`, sync the Prisma schema and regenerate Prisma Client.
 
 ## Phase 1 · Contracts and data
 

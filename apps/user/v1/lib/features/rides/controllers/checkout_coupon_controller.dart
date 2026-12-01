@@ -43,12 +43,16 @@ class CheckoutCouponController extends FeatureController {
     }
   }
 
-  Future<void> choose(String? id) async {
+  Future<void> choose({String? id, String? code}) async {
     if (!editable || isDisposed) return;
     _version++;
     update(() => busy = true);
     try {
-      final snapshot = await repository.chooseRideCoupon(rideId, id);
+      final snapshot = await repository.chooseRideCoupon(
+        rideId,
+        id,
+        couponCode: code?.trim().toUpperCase(),
+      );
       update(() => _data = snapshot);
     } catch (_) {
       _reloadPending = true;

@@ -89,6 +89,10 @@ it(
       assert.equal(stats.total_rides, 9);
       assert.equal(stats.total_metres, 13_500);
       assert.equal((await engagement.home(peer, {})).current_streak, 0);
+      await assert.rejects(
+        engagement.standings(admin, { period: 'weekly', page: 1 }),
+        { error_code: 'ENGAGEMENT_ACCESS_REQUIRED' },
+      );
       const {
         rows: [archive],
       } = await db.query<{ start: string; year: string }>(`
@@ -157,13 +161,13 @@ it(
         'weekly',
         26,
         0,
-        'RIDER',
       ]);
       assert.doesNotMatch(
         JSON.stringify(plan.rows),
-        /"Relation Name":"(?:users|rides|driver_profiles)"/,
+        /"Relation Name":"(?:rides|driver_profiles)"/,
       );
-      const weekly = await engagement.standings(rider, 'RIDER', {
+      assert.match(JSON.stringify(plan.rows), /"Index Name":"users_pkey"/);
+      const weekly = await engagement.standings(rider, {
         period: 'weekly',
         page: 1,
       });
@@ -174,7 +178,7 @@ it(
         weekly.rows.find((row) => row.name === 'Tied R.')?.avatar_url,
         'https://example.invalid/rank.webp',
       );
-      const driverBoard = await engagement.standings(driver, 'DRIVER', {
+      const driverBoard = await engagement.standings(driver, {
         period: 'weekly',
         page: 1,
       });
@@ -191,7 +195,7 @@ it(
         ['yearly', calendar!.year],
       ] as const) {
         assert.equal(
-          (await engagement.standings(rider, 'RIDER', { period, page: 1 }))
+          (await engagement.standings(rider, { period, page: 1 }))
             .my_period_streak,
           Math.min(8, allowed),
         );
@@ -319,6 +323,7 @@ it(
         isLocationBased: true,
         locations: [{ latitude: 25, longitude: 87, radiusKm: 1 }],
         coupon: {
+          code: 'PILOT25',
           role: 'RIDER',
           mode: 'PERCENT',
           value: 25,
@@ -409,6 +414,7 @@ it(
       const fixed = await create({
         kind: 'COUPON',
         coupon: {
+          code: 'PILOT10',
           role: 'DRIVER',
           mode: 'FIXED',
           value: 10,
@@ -419,8 +425,12 @@ it(
       });
       const walletRide = await fixtureRide(rider);
       const upiRide = await fixtureRide(rider);
-      await coupons.choose(driver, walletRide, fixed.id);
+      await coupons.choose(driver, walletRide, null, 'PILOT10');
       await coupons.choose(driver, upiRide, fixed.id);
+      assert.equal(
+        (await coupons.checkout(driver, walletRide)).applied?.code,
+        'PILOT10',
+      );
       await db.query(
         `INSERT INTO fare_quotes(id,ride_id,vehicle_type,distance_m,duration_s,base_fare,distance_fare,
         time_fare,total_fare,expires_at,selected_at,category_snapshot,updated_at)
@@ -488,7 +498,7 @@ it(
       }
       assert.equal(
         (
-          await engagement.standings(rider, 'RIDER', {
+          await engagement.standings(rider, {
             period: 'weekly',
             page: 1,
           })
@@ -502,7 +512,7 @@ it(
       assert.ok(weekly.rows.some(({ name }) => name === 'Another R.'));
       assert.ok(
         (
-          await engagement.standings(rider, 'RIDER', {
+          await engagement.standings(rider, {
             period: 'weekly',
             page: 1,
           })
@@ -511,7 +521,7 @@ it(
       await engagement.refreshLeaderboard();
       assert.ok(
         (
-          await engagement.standings(rider, 'RIDER', {
+          await engagement.standings(rider, {
             period: 'weekly',
             page: 1,
           })

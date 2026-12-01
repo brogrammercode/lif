@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/components/ui/solid_ui.dart';
@@ -45,6 +46,8 @@ class _RidePaymentPanelState extends State<RidePaymentPanel> {
   bool _open = false;
   String? _visibleCoupon;
   String? _promptedMethod;
+  final _couponCode = TextEditingController();
+  bool _couponCodeEdited = false;
   bool get _driver => widget.data['is_driver'] == true;
   Map<String, dynamic> get _payment => rideMap(widget.data['payment']);
   String? get _method => _payment['method'] as String?;
@@ -52,12 +55,13 @@ class _RidePaymentPanelState extends State<RidePaymentPanel> {
   @override
   void initState() {
     super.initState();
-    unawaited(_coupons.load());
+    unawaited(_loadCoupons());
   }
 
   @override
   void dispose() {
     _coupons.dispose();
+    _couponCode.dispose();
     super.dispose();
   }
 
@@ -76,8 +80,23 @@ class _RidePaymentPanelState extends State<RidePaymentPanel> {
         rideMap(oldWidget.data['payment'])['method'] != _method ||
         rideMap(oldWidget.data['payment'])['status'] != _payment['status'] ||
         rideMap(oldWidget.data['payment'])['amount'] != _payment['amount']) {
-      unawaited(_coupons.load());
+      unawaited(_loadCoupons());
     }
+  }
+
+  Future<void> _loadCoupons() async {
+    await _coupons.load();
+    _syncAppliedCouponCode();
+  }
+
+  void _syncAppliedCouponCode() {
+    if (!mounted || _couponCodeEdited) return;
+    final code = '${_coupons.applied['code'] ?? ''}';
+    if (code.isEmpty || _couponCode.text == code) return;
+    _couponCode.value = TextEditingValue(
+      text: code,
+      selection: TextSelection.collapsed(offset: code.length),
+    );
   }
 
   void _promptDriver() {
@@ -161,14 +180,29 @@ class _RidePaymentPanelState extends State<RidePaymentPanel> {
 
   Future<void> _chooseCoupon(String? id) async {
     try {
-      await _coupons.choose(id);
+      await _coupons.choose(id: id);
+      _couponCodeEdited = false;
+      _syncAppliedCouponCode();
       if (mounted) await widget.onChanged();
     } catch (error) {
       if (mounted) showAppError(context, ApiResult.errorMessage(error));
     }
   }
 
-  Widget _couponCard(Map<String, dynamic> coupon, bool applied) {
+  Future<void> _applyCouponCode(String code) async {
+    final normalized = code.trim().toUpperCase();
+    if (normalized.isEmpty) return;
+    try {
+      await _coupons.choose(code: normalized);
+      _couponCodeEdited = false;
+      _syncAppliedCouponCode();
+      if (mounted) await widget.onChanged();
+    } catch (error) {
+      if (mounted) showAppError(context, ApiResult.errorMessage(error));
+    }
+  }
+
+  Widget _couponCard(Map<String, dynamic> coupon) {
     final images = (coupon['images'] as List? ?? const [])
         .whereType<String>()
         .toList();
@@ -180,19 +214,94 @@ class _RidePaymentPanelState extends State<RidePaymentPanel> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PromotionImageGallery(images: images, title: title),
-          SwitchListTile.adaptive(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-            title: Text(
-              title,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                Text(
+                  'Save ${rideMoney(discount)}',
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ],
             ),
-            subtitle: Text('Save ${rideMoney(discount)}'),
-            value: applied,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _couponEntry({
+    required Map<String, dynamic> applied,
+    required Map<String, dynamic>? featured,
+  }) {
+    final fallbackCode = '${featured?['code'] ?? ''}';
+    final appliedCode = '${applied['code'] ?? ''}';
+    final isApplied = applied.isNotEmpty;
+    return SolidSurface(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text(
+              'Apply coupon',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            ),
+            subtitle: Text(
+              isApplied
+                  ? 'Code $appliedCode applied'
+                  : 'Enter a code or use the suggested code',
+            ),
+            value: isApplied,
             onChanged: _coupons.editable
-                ? (checked) => unawaited(
-                    _chooseCoupon(checked ? '${coupon['id']}' : null),
-                  )
+                ? (checked) {
+                    if (checked) {
+                      final code = _couponCode.text.trim().isNotEmpty
+                          ? _couponCode.text
+                          : fallbackCode;
+                      if (_couponCode.text.trim().isEmpty && code.isNotEmpty) {
+                        _couponCode.value = TextEditingValue(
+                          text: code,
+                          selection: TextSelection.collapsed(
+                            offset: code.length,
+                          ),
+                        );
+                      }
+                      unawaited(_applyCouponCode(code));
+                    } else {
+                      unawaited(_chooseCoupon(null));
+                    }
+                  }
                 : null,
+          ),
+          SolidTextFormField(
+            controller: _couponCode,
+            label: 'Coupon code',
+            hint: 'Enter code',
+            maxLength: 32,
+            textCapitalization: TextCapitalization.characters,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9_-]')),
+            ],
+            enabled: _coupons.editable,
+            onChanged: (_) => setState(() => _couponCodeEdited = true),
+            suffixIcon: TextButton(
+              onPressed: _coupons.editable && _couponCode.text.trim().isNotEmpty
+                  ? () => unawaited(_applyCouponCode(_couponCode.text))
+                  : null,
+              child: const Text('Apply'),
+            ),
           ),
         ],
       ),
@@ -213,7 +322,16 @@ class _RidePaymentPanelState extends State<RidePaymentPanel> {
           ),
       ],
     );
-    if (choice != null && mounted) setState(() => _visibleCoupon = choice);
+    if (choice != null && mounted) {
+      final coupon = options
+          .where((option) => option['id'] == choice)
+          .firstOrNull;
+      setState(() {
+        _visibleCoupon = choice;
+        _couponCodeEdited = false;
+        if (coupon != null) _couponCode.text = '${coupon['code'] ?? ''}';
+      });
+    }
   }
 
   Widget _buildPayment(BuildContext context) {
@@ -247,8 +365,9 @@ class _RidePaymentPanelState extends State<RidePaymentPanel> {
       mainAxisSize: MainAxisSize.min,
       spacing: 10,
       children: [
-        if (featured != null)
-          _couponCard(featured, featured['id'] == appliedCoupon['id']),
+        if (featured != null) _couponCard(featured),
+        if (_coupons.editable || appliedCoupon.isNotEmpty)
+          _couponEntry(applied: appliedCoupon, featured: featured),
         if (coupons.length > 1)
           TextButton(
             onPressed: _coupons.busy ? null : () => _browseCoupons(coupons),

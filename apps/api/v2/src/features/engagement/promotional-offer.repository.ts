@@ -91,6 +91,7 @@ export class PromotionalOfferRepository {
         input.route,
         input.kind,
         input.coupon?.role ?? null,
+        input.coupon?.code ?? null,
         input.coupon?.mode ?? null,
         input.coupon?.value ?? null,
         input.coupon?.expiresAt ?? null,

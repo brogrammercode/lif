@@ -96,14 +96,15 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                   sliver: SliverMainAxisGroup(
                     slivers: [
                       if (board == null && _controller.loading)
-                        const SliverToBoxAdapter(
+                        SliverToBoxAdapter(
                           child: AppSkeleton(
                             label: 'Loading leaderboard',
                             child: Column(
                               children: [
-                                SkeletonBox(width: double.infinity, height: 54),
-                                SizedBox(height: 8),
-                                SkeletonBox(width: double.infinity, height: 54),
+                                for (var index = 0; index < 5; index++) ...[
+                                  const _RankingRowSkeleton(),
+                                  if (index < 4) const SizedBox(height: 8),
+                                ],
                               ],
                             ),
                           ),
@@ -332,8 +333,14 @@ class _RankingRow extends StatelessWidget {
   const _RankingRow(this.row);
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 9),
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: RideTokens.line),
+      borderRadius: BorderRadius.circular(14),
+    ),
     child: Row(
       children: [
         SizedBox(
@@ -380,6 +387,63 @@ class _RankingRow extends StatelessWidget {
                       ),
                     ),
                   ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _RankingRowSkeleton extends StatelessWidget {
+  const _RankingRowSkeleton();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: RideTokens.line),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      children: [
+        SizedBox(
+          width: 64,
+          height: 48,
+          child: Stack(
+            alignment: Alignment.centerRight,
+            children: [
+              const SkeletonBox(width: 46, height: 46, circle: true),
+              Positioned(
+                left: 0,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                  child: const SkeletonBox(width: 24, height: 24, circle: true),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SkeletonBox(width: 132, height: 15),
+              SizedBox(height: 8),
+              Row(
+                children: [
+                  SkeletonBox(width: 16, height: 16, circle: true),
+                  SizedBox(width: 6),
+                  SkeletonBox(width: 64, height: 12),
                 ],
               ),
             ],

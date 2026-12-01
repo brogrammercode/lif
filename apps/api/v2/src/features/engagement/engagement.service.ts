@@ -14,8 +14,8 @@ export class EngagementService {
     return this.repository.home(user, query);
   }
 
-  standings(user: string, role: string, query: LeaderboardQuery) {
-    return this.repository.standings(user, role, query);
+  standings(user: string, query: LeaderboardQuery) {
+    return this.repository.standings(user, query);
   }
 
   adminStandings(query: AdminLeaderboardQuery) {

@@ -177,6 +177,7 @@ test("creates a targeted offer with multiple images and updates its destination"
   await dialog.getByLabel("Title", { exact: true }).fill("Driver coupon");
   await dialog.getByLabel("Available to").selectOption("DRIVER");
   await dialog.getByLabel("Discount type").selectOption("FIXED");
+  await dialog.getByLabel("Coupon code").fill("DRIVER25");
   await dialog.getByLabel("Discount (₹)").fill("25");
   await dialog.getByLabel("Expiry (local time)").fill("2099-12-31T18:00");
   await dialog.getByLabel("Total redemptions").fill("10");
@@ -194,6 +195,7 @@ test("creates a targeted offer with multiple images and updates its destination"
   expect(writes[2]).toMatchObject({
     kind: "COUPON",
     coupon: {
+      code: "DRIVER25",
       role: "DRIVER",
       mode: "FIXED",
       value: 25,

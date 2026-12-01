@@ -89,6 +89,7 @@ export function PromotionalOfferEditor({
   const isCoupon = kind === "COUPON";
   const name = isCoupon ? "coupon" : "banner";
   const [coupon, setCoupon] = useState({
+    code: record?.coupon?.code ?? "",
     role: record?.coupon?.role ?? "BOTH",
     mode: record?.coupon?.mode ?? "PERCENT",
     value: record?.coupon?.value.toString() ?? "",
@@ -158,6 +159,7 @@ export function PromotionalOfferEditor({
                   kind,
                   coupon: isCoupon
                     ? {
+                        code: coupon.code.trim().toUpperCase(),
                         role: coupon.role,
                         mode: coupon.mode,
                         value: Number(coupon.value),
@@ -248,6 +250,24 @@ export function PromotionalOfferEditor({
               <div className="border-t border-line pt-3">
                 <EditorSection title="Coupon terms">
                   <div className="grid gap-3 sm:grid-cols-2">
+                    <Field id="coupon-code" label="Coupon code">
+                      <input
+                        id="coupon-code"
+                        className="field uppercase"
+                        required
+                        minLength={3}
+                        maxLength={32}
+                        pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,31}"
+                        placeholder="RIDE25"
+                        value={coupon.code}
+                        onChange={(event) =>
+                          setCoupon({
+                            ...coupon,
+                            code: event.target.value.toUpperCase(),
+                          })
+                        }
+                      />
+                    </Field>
                     <Field id="coupon-role" label="Available to">
                       <select
                         id="coupon-role"

@@ -13,6 +13,7 @@ export const offerDestinations = {
 export type OfferRoute = keyof typeof offerDestinations;
 export type OfferKind = "BANNER" | "COUPON";
 export type CouponTerms = {
+  code: string;
   role: "RIDER" | "DRIVER" | "BOTH";
   mode: "PERCENT" | "FIXED";
   value: number;
