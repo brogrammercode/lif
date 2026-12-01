@@ -158,7 +158,7 @@ export class SupportInboxRepository {
             `INSERT INTO support_messages(id,ticket_id,author_id,sender_kind,body,created_at,updated_at,agent_name,agent_avatar_url)
             VALUES($1,$2,$3,$4,$5,${supportMessageTime},clock_timestamp(),$6,$7)`,
             [
-              nextEntityId(),
+              await nextEntityId(tx),
               id,
               actor,
               side,
@@ -186,7 +186,7 @@ export class SupportInboxRepository {
         `INSERT INTO support_messages(id,ticket_id,sender_kind,body,author_id,agent_name,agent_avatar_url,created_at,updated_at)
         VALUES($1,$2,$3,$4,$5,$6,$7,${supportMessageTime},clock_timestamp())`,
         [
-          nextEntityId(),
+          await nextEntityId(tx),
           id,
           identity ? 'AGENT' : 'SYSTEM',
           body,
@@ -196,7 +196,7 @@ export class SupportInboxRepository {
         ],
       );
       await tx.query(supportNotice, [
-        nextEntityId(),
+        await nextEntityId(tx),
         id,
         closed ? 'Support ticket closed' : 'Support closure requested',
         identity ? `${identity.name} requested to close this ticket.` : body,
@@ -376,7 +376,7 @@ export class SupportInboxRepository {
           `INSERT INTO support_messages(id,ticket_id,author_id,sender_kind,visibility,body,created_at,updated_at,agent_name,agent_avatar_url,client_message_key)
             VALUES($1,$2,$3,'AGENT',$4,$5,${supportMessageTime},clock_timestamp(),$6,$7,$8)`,
           [
-            nextEntityId(),
+            await nextEntityId(tx),
             id,
             actor,
             isNote ? 'INTERNAL' : 'PUBLIC',
@@ -414,7 +414,7 @@ export class SupportInboxRepository {
             `INSERT INTO notifications(id,user_id,type,title,body,data,updated_at)
             VALUES($1,$2,'SYSTEM',$3,$4,jsonb_build_object('ticket_id',$5::text),clock_timestamp())`,
             [
-              nextEntityId(),
+              await nextEntityId(tx),
               ticket.user_id,
               status === 'RESOLVED'
                 ? 'Support case resolved'

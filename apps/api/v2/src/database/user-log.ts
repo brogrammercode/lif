@@ -19,7 +19,7 @@ export async function insertUserLog(
       (id, actor_id, entity_type, entity_id, action, before_data, after_data, updated_at)
       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, clock_timestamp())`,
     [
-      nextEntityId(),
+      await nextEntityId(tx),
       input.actor_id,
       input.entity_type,
       input.entity_id,

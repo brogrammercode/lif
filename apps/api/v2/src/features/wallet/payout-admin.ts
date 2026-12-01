@@ -237,7 +237,7 @@ export class PayoutAdmin {
           `INSERT INTO driver_payout_lines (id,payout_id,amount_paise,ride_id,reference,reason,actor_id)
             VALUES ($1,$2,$3,$4,$5,$6,$7)`,
           [
-            nextEntityId(),
+            await nextEntityId(tx),
             id,
             String(delta),
             input.ride_id ?? null,

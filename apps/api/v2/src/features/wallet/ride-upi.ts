@@ -110,7 +110,7 @@ export class RideUpi {
             recipient_upi=NULL,status='PENDING',unpaid_reason=NULL,failed_at=NULL,payment_method_id=NULL,
             updated_at=clock_timestamp() RETURNING *`,
         [
-          nextEntityId(),
+          await nextEntityId(tx),
           ride_id,
           ride.final_fare,
           ride.currency,
@@ -359,7 +359,7 @@ export class RideUpi {
         `INSERT INTO wallets (id,user_id,kind,available_paise) VALUES ($1,$2,'DRIVER',$3)
           ON CONFLICT(user_id,kind) DO UPDATE SET available_paise=wallets.available_paise+EXCLUDED.available_paise
           RETURNING id,available_paise,held_paise`,
-        [nextEntityId(), current.driver_user_id, String(net)],
+        [await nextEntityId(tx), current.driver_user_id, String(net)],
       );
       if (!wallet) throw reference_error();
       await tx.query(
@@ -367,7 +367,7 @@ export class RideUpi {
           held_delta_paise,available_after_paise,held_after_paise,commission_paise,commission_percent)
           VALUES ($1,$2,'RIDE_EARNING',$3,$4,$5,$6,0,$7,$8,$9,$10)`,
         [
-          nextEntityId(),
+          await nextEntityId(tx),
           wallet.id,
           current.ride_id,
           current.id,

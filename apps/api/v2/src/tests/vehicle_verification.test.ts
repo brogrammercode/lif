@@ -1,3 +1,4 @@
+import { fixtureEntityId } from './fixture-entity-id.js';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import sharp from 'sharp';
@@ -142,6 +143,7 @@ function fixture(existing = true) {
     return state.vehicle;
   };
   const query = async (sql: string, params: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     const [first, second, third, fourth] = params;
     const result = (rows: unknown[]) => ({ rows, rowCount: rows.length });
     if (sql.includes('pg_advisory_xact_lock')) return result([]);
@@ -746,6 +748,7 @@ it('manual document renewal preserves other reviews, blocks active trips and saf
 it('admin vehicle verification refuses a rider account before loading its vehicles', async () => {
   let reads = 0;
   const query = async (sql: string) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM users'))
       return {
         rows: [{ id: 'rider', role: 'RIDER', partner_activated_at: null }],

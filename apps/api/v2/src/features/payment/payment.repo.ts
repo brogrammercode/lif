@@ -106,7 +106,7 @@ export class PaymentRepository {
           provider_method_id,card_brand,card_last4,upi_handle,is_default,updated_at)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,clock_timestamp()) RETURNING *`,
         [
-          nextEntityId(),
+          await nextEntityId(tx),
           user,
           input.type,
           input.provider,
@@ -203,7 +203,7 @@ export class PaymentRepository {
             amount=EXCLUDED.amount,paid_at=NULL,updated_at=clock_timestamp()
           RETURNING ${paymentProjection}`,
         [
-          existing?.id ?? nextEntityId(),
+          existing?.id ?? (await nextEntityId(tx)),
           ride.id,
           method.id,
           ride.final_fare,
@@ -315,7 +315,7 @@ export class PaymentRepository {
       if (!same)
         await tx.query(
           'INSERT INTO ride_events (id,ride_id,event_type,updated_at) VALUES ($1,$2,$3,clock_timestamp())',
-          [nextEntityId(), payment.ride_id, `PAYMENT_${input.status}`],
+          [await nextEntityId(tx), payment.ride_id, `PAYMENT_${input.status}`],
         );
       const updated = updatedResult.rows[0]!;
       await insertUserLog(tx, {

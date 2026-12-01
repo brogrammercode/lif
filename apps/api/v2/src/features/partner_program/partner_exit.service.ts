@@ -138,7 +138,7 @@ export class PartnerExitService {
           : await tx.query<ExitRow>(
               `INSERT INTO partner_exit_requests AS e (id,application_id,reason,updated_at)
               VALUES ($1,$2,$3,clock_timestamp()) RETURNING ${exitColumns}`,
-              [nextEntityId(), app.id, input.reason],
+              [await nextEntityId(tx), app.id, input.reason],
             );
         if (!row) throw changed();
         await insertUserLog(tx, {
@@ -240,7 +240,7 @@ export class PartnerExitService {
             'This account has reached its upload allowance.',
           );
 
-        const asset_id = nextEntityId();
+        const asset_id = await nextEntityId(tx);
         await tx.query(
           `INSERT INTO partner_assets (id,owner_id,purpose,field_id,file_name,mime_type,size,content,sha256,updated_at)
           VALUES ($1,$2,'EXIT_PDF',$3,$4,'application/pdf',$5,$6,$7,clock_timestamp())`,
@@ -354,7 +354,7 @@ export class PartnerExitService {
             VALUES ($1,$2,'EXIT_EMAIL',clock_timestamp())
             ON CONFLICT (application_id,channel) DO UPDATE SET status='PENDING',
               last_error=NULL,claimed_at=NULL,updated_at=clock_timestamp()`,
-            [nextEntityId(), initial.application_id],
+            [await nextEntityId(tx), initial.application_id],
           );
         }
 
@@ -401,7 +401,7 @@ export class PartnerExitService {
           `INSERT INTO notifications (id,user_id,type,title,body,data,updated_at)
           VALUES ($1,$2,'ACCOUNT',$3,$4,$5::jsonb,clock_timestamp())`,
           [
-            nextEntityId(),
+            await nextEntityId(tx),
             user_id,
             title,
             body,

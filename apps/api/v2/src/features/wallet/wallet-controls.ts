@@ -2,7 +2,6 @@ import type { PayoutSchedule } from './wallet.rows.js';
 import { config } from '../../core/config.js';
 import type { SqlClient } from '../../database/postgres.service.js';
 
-export const payout_schedule_id = 'default';
 export const payout_schedule_lock = 720065;
 
 const control_fields = {
@@ -31,8 +30,7 @@ export async function readWalletControls(tx: SqlClient) {
   } = await tx.query<WalletControls>(
     `SELECT razorpay_ride_upi_enabled,wallet_ride_collection_enabled,wallet_topup_mode,
       wallet_live_topup_approved,razorpay_x_upi_setup_enabled,razorpay_x_transfers_enabled
-      FROM payout_schedules WHERE id=$1`,
-    [payout_schedule_id],
+      FROM payout_schedules LIMIT 1`,
   );
   return settings ?? default_wallet_controls;
 }

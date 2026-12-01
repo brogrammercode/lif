@@ -235,7 +235,7 @@ export class VehicleCatalogRepository {
         !driver_request &&
         (!before || before.status !== status) &&
         status !== 'REQUESTED';
-      const rowId = id ?? nextEntityId();
+      const rowId = id ?? (await nextEntityId(tx));
       await tx.query(before ? updateBrand : insertBrand, [
         rowId,
         input.name.trim().replace(/\s+/g, ' '),
@@ -361,7 +361,7 @@ export class VehicleCatalogRepository {
         !driver_request &&
         (!before || before.status !== status) &&
         status !== 'REQUESTED';
-      const rowId = id ?? nextEntityId();
+      const rowId = id ?? (await nextEntityId(tx));
       await tx.query(before ? updateModel : insertModel, [
         rowId,
         input.brand_id,

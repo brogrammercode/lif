@@ -121,7 +121,7 @@ export class PlacesRepository {
             place_type,description,phone,website,updated_at)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,clock_timestamp()) RETURNING id`,
           [
-            nextEntityId(),
+            await nextEntityId(tx),
             user,
             key,
             input.name,
@@ -136,7 +136,7 @@ export class PlacesRepository {
         );
         place = created.rows[0]!;
       }
-      await tx.query(insertBookmark, [nextEntityId(), user, place.id]);
+      await tx.query(insertBookmark, [await nextEntityId(tx), user, place.id]);
       await this.action(tx, user, place.id, 'SAVE_SHARED_PLACE');
       return { id: place.id };
     });
@@ -244,7 +244,8 @@ export class PlacesRepository {
       id,
       value ? 'SAVE_SHARED_PLACE' : 'UNSAVE_SHARED_PLACE',
       async (tx) => {
-        if (value) await tx.query(insertBookmark, [nextEntityId(), user, id]);
+        if (value)
+          await tx.query(insertBookmark, [await nextEntityId(tx), user, id]);
         else
           await tx.query(
             'DELETE FROM saved_places WHERE user_id=$1 AND community_place_id=$2',
@@ -264,7 +265,7 @@ export class PlacesRepository {
         if (value)
           await tx.query(
             'INSERT INTO place_visits (id,place_id,user_id) VALUES ($1,$2,$3) ON CONFLICT (place_id,user_id) DO NOTHING',
-            [nextEntityId(), id, user],
+            [await nextEntityId(tx), id, user],
           );
         else
           await tx.query(
@@ -297,7 +298,7 @@ export class PlacesRepository {
           `INSERT INTO place_reviews (id,place_id,user_id,score,comment,updated_at)
         VALUES ($1,$2,$3,$4,$5,clock_timestamp()) ON CONFLICT (place_id,user_id)
         DO UPDATE SET score=EXCLUDED.score,comment=EXCLUDED.comment,updated_at=clock_timestamp() RETURNING id`,
-          [nextEntityId(), id, user, input.score, input.comment],
+          [await nextEntityId(tx), id, user, input.score, input.comment],
         );
         return rows[0]!;
       },
@@ -350,7 +351,7 @@ export class PlacesRepository {
       const { rows } = await tx.query<Photo>(
         'INSERT INTO place_photos (id,place_id,author_id,url,public_id,request_key,content_hash) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *',
         [
-          nextEntityId(),
+          await nextEntityId(tx),
           id,
           user,
           input.url,

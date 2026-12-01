@@ -1,3 +1,5 @@
+import { fixtureEntityId } from './fixture-entity-id.js';
+import { AppError } from '../core/error.js';
 import { WalletRideRepository } from '../features/wallet/wallet-ride.repository.js';
 import type { PostgresService } from '../database/postgres.service.js';
 import assert from 'node:assert/strict';
@@ -58,6 +60,7 @@ it('saves a bank-linked debit card before credentials are available and links it
   );
   let saved: DriverPayoutMethod;
   const query = async (sql: string, params: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM users'))
       return { rows: [{ role: 'DRIVER', status: 'ACTIVE', deleted_at: null }] };
     if (sql.includes('destination_hash=ANY')) return { rows: [] };
@@ -168,6 +171,7 @@ it('reuses a ride UPI order and credits the driver once after matching capture',
   };
   const credits: bigint[] = [];
   const query = async (sql: string, params: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM users'))
       return { rows: [{ status: 'ACTIVE', deleted_at: null }] };
     if (sql.includes('FROM payout_schedules'))
@@ -303,6 +307,7 @@ it('debits the rider and credits driver net earnings once for a Wallet ride paym
     held_paise: 0n,
   };
   const query = async (sql: string, params: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM users'))
       return { rows: [{ status: 'ACTIVE', deleted_at: null }] };
     if (sql.includes('AS under_review'))
@@ -376,6 +381,7 @@ it('continues checking submitted payouts when admin disables transfers', async (
   let checked = false;
   let review_status: string | undefined;
   const query = async (sql: string, values: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM payout_schedules'))
       return {
         rows: [
@@ -442,6 +448,7 @@ it('reuses an existing checkout request while paused and rejects new checkout re
     provider_link_id: null,
   };
   const query = async (sql: string, params: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM users'))
       return { rows: [{ status: 'ACTIVE', deleted_at: null }] };
     if (sql.includes('FROM payout_schedules'))
@@ -487,23 +494,45 @@ it('reuses an existing checkout request while paused and rejects new checkout re
   );
 });
 
-it('wallet top-up cancellation releases the attempt and a signed late capture credits it once', async (t) => {
+it('creates an SDK order without a receipt lookup, then reconciles a late capture once', async (t) => {
   const reference = '1795758490546';
   let row = {
     id: reference,
     wallet_id: 'rider-wallet',
     checkout_kind: 'SDK',
     provider_mode: 'live',
-    provider_order_id: 'order_1',
+    provider_order_id: null as string | null,
+    provider_order_create_claimed: false,
+    request_key: 'fixture-key',
     amount_paise: 100n,
-    status: 'PENDING',
+    status: 'CREATING',
     created_at: new Date(),
     updated_at: new Date(),
   };
   let captured = false;
   let credits = 0;
+  let providerAvailable = true;
   let event: { processed_at: Date } | null = null;
   const query = async (sql: string, params: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
+    if (sql.includes('FROM users'))
+      return { rows: [{ status: 'ACTIVE', deleted_at: null }] };
+    if (sql.includes('FROM payout_schedules'))
+      return {
+        rows: [
+          {
+            ...default_wallet_controls,
+            wallet_topup_mode: 'live',
+            wallet_live_topup_approved: true,
+          },
+        ],
+      };
+    if (sql.startsWith('SELECT id FROM wallets'))
+      return { rows: [{ id: row.wallet_id }] };
+    if (sql.includes('SET provider_order_create_claimed=true')) {
+      row.provider_order_create_claimed = true;
+      return { rows: [], rowCount: 1 };
+    }
     if (sql.includes('SELECT processed_at FROM wallet_provider_events'))
       return { rows: event ? [event] : [] };
     if (sql.includes('FROM wallet_provider_events'))
@@ -521,7 +550,7 @@ it('wallet top-up cancellation releases the attempt and a signed late capture cr
     if (sql.includes("SET status='CANCELLED'"))
       row = { ...row, status: 'CANCELLED' };
     if (sql.includes('provider_link_id=COALESCE'))
-      row = { ...row, status: String(params[6]) };
+      row = { ...row, status: String(params[6]), provider_order_id: 'order_1' };
     if (
       sql.includes('SELECT t.*') ||
       sql.includes('FROM wallet_topups') ||
@@ -545,18 +574,35 @@ it('wallet top-up cancellation releases the attempt and a signed late capture cr
   } as unknown as PostgresService;
   const provider = new RazorpayWallet();
   t.mock.getter(provider, 'credential_mode', () => 'live');
-  t.mock.method(provider, 'order', async () => ({
+  const order = () => ({
     id: 'order_1',
     receipt: reference,
     amount: 100,
-    currency: 'INR',
+    currency: 'INR' as const,
     amount_paid: captured ? 100 : 0,
-    status: captured ? 'paid' : 'created',
-  }));
+    status: captured ? ('paid' as const) : ('created' as const),
+  });
+  t.mock.method(provider, 'order', async () => {
+    if (!providerAvailable)
+      throw new AppError(503, 'WALLET_PROVIDER_UNAVAILABLE', 'Unavailable');
+    return order();
+  });
+  const create = t.mock.method(provider, 'create_order', async () => order());
+  const lookup = t.mock.method(provider, 'find_order', async () => {
+    throw new Error('receipt lookup should not be needed');
+  });
   t.mock.method(provider, 'settled_order_payment', async () =>
     captured ? { id: 'pay_1', status: 'captured', amount_refunded: 0 } : null,
   );
   const service = new WalletTopUps(postgres, provider);
+  await service.start('rider', {
+    amount_paise: 100,
+    request_key: row.request_key,
+    checkout_kind: 'SDK',
+  });
+  assert.equal(create.mock.callCount(), 1);
+  assert.equal(lookup.mock.callCount(), 0);
+  providerAvailable = false;
   assert.equal(
     (await service.check('rider', reference, true)).status,
     'CANCELLED',
@@ -569,6 +615,7 @@ it('wallet top-up cancellation releases the attempt and a signed late capture cr
     config.RAZORPAY_WALLET_WEBHOOK_SECRET = previousSecret;
   });
   captured = true;
+  providerAvailable = true;
   const payload = Buffer.from(
     JSON.stringify({
       event: 'order.paid',
@@ -662,6 +709,7 @@ it('does not recreate the last payout cycle when the stored next date is stale',
   const last = new Date('2026-11-26T23:30:00.000Z');
   let next_date: Date | undefined;
   const query = async (sql: string, params: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM payout_schedules'))
       return {
         rows: [
@@ -740,6 +788,7 @@ it('binds a provider reference on the initial pending callback and processes ref
   let events = 0;
   const transaction = {
     query: async (sql: string, args: unknown[] = []) => {
+      if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
       if (sql.startsWith('SELECT id,ride_id FROM payments')) {
         const matches =
           args[1] === payment.ride_id ||
@@ -839,6 +888,7 @@ it('legacy cash checkout clears direct UPI metadata without changing an unpaid r
   };
   const tx = {
     query: async (sql: string) => {
+      if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
       if (sql.includes('FROM rides r'))
         return {
           rows: [
@@ -919,6 +969,7 @@ it('a signed provider callback cannot capture a direct cash or UPI collection', 
 it('receipt queries expose public driver and vehicle details without private profile data', async () => {
   const repo = new PaymentRepository({
     query: async (sql: string, values: unknown[]) => {
+      if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
       assert.match(sql, /WHERE r.id=\$1 AND r.rider_id=\$2/);
       assert.deepEqual(values, ['ride', 'rider']);
       assert.match(sql, /first_name/);
@@ -1012,6 +1063,7 @@ it('refunds a wallet ride once and preserves an already paid driver unless the p
   let entries: { reverses_entry_id: string; available_delta_paise: bigint }[] =
     [];
   const query = async (sql: string, params: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM users'))
       return { rows: [{ status: 'ACTIVE', role: 'ADMIN', deleted_at: null }] };
     if (sql.startsWith('SELECT p.id,p.status')) return { rows: [payment] };
@@ -1118,6 +1170,7 @@ it('reconciles an ambiguous bank payout only from a matching RazorpayX transfer 
   };
   let holdRemoved = 0;
   const query = async (sql: string, values: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM users'))
       return { rows: [{ status: 'ACTIVE', role: 'ADMIN' }] };
     if (sql.includes('FROM driver_payout_attempts a'))

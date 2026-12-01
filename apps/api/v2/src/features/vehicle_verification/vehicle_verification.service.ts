@@ -128,7 +128,7 @@ export class VehicleVerificationService {
     await tx.query(
       `INSERT INTO driver_profiles (id,user_id,updated_at) VALUES ($1,$2,clock_timestamp())
       ON CONFLICT(user_id) DO NOTHING`,
-      [nextEntityId(), userId],
+      [await nextEntityId(tx), userId],
     );
     const {
       rows: [profile],
@@ -338,7 +338,7 @@ export class VehicleVerificationService {
             'VEHICLE_UPLOAD_LIMIT',
             'Too many unused images. Submit your pending vehicle or retry after 24 hours.',
           );
-        const id = nextEntityId();
+        const id = await nextEntityId(tx);
         const file_name = `${input.field_key}.${pdf ? 'pdf' : 'webp'}`;
         await tx.query(
           'INSERT INTO vehicle_verification_assets (id,owner_id,field_key,file_name,bytes) VALUES ($1,$2,$3,$4,$5)',
@@ -706,7 +706,7 @@ export class VehicleVerificationService {
             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,1,clock_timestamp()) RETURNING *`,
               [
                 ...vehicleData,
-                nextEntityId(),
+                await nextEntityId(tx),
                 profile.id,
                 input.registration_key,
               ],

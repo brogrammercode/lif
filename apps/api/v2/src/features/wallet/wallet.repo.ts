@@ -28,7 +28,6 @@ import {
 } from './payout-schedule.js';
 import {
   hasWalletFunding,
-  payout_schedule_id,
   payout_schedule_lock,
   presentWalletSettings,
 } from './wallet-controls.js';
@@ -48,7 +47,7 @@ export class WalletRepository {
   async schedule() {
     return this.present_admin_schedule(
       this.postgres,
-      await readPayoutSchedule(this.postgres, payout_schedule_id),
+      await readPayoutSchedule(this.postgres),
     );
   }
 
@@ -58,9 +57,7 @@ export class WalletRepository {
 
   async upcoming(page: number, page_size: number) {
     return this.postgres.transaction(async (tx) => {
-      const schedule = present_payout_schedule(
-        await readPayoutSchedule(tx, payout_schedule_id),
-      );
+      const schedule = present_payout_schedule(await readPayoutSchedule(tx));
       const cutoff = schedule.next_run_at;
       if (!cutoff) return { next_run_at: null, rows: [], has_more: false };
       const { rows } = await tx.query(forecastPayouts, [
@@ -87,7 +84,7 @@ export class WalletRepository {
       await tx.query('SELECT pg_advisory_xact_lock($1::int)', [
         payout_schedule_lock,
       ]);
-      const current = await readPayoutSchedule(tx, payout_schedule_id);
+      const current = await readPayoutSchedule(tx);
       if ((current?.version ?? 0) !== input.expected_version)
         throw new AppError(
           409,
@@ -95,7 +92,7 @@ export class WalletRepository {
           'Payout schedule changed. Reload before saving.',
         );
       if (!('enabled' in input)) {
-        const last = await lastPayoutCutoff(tx, payout_schedule_id);
+        const last = current ? await lastPayoutCutoff(tx, current.id) : null;
         const cadence = cadence_update(input, current, last, new Date());
         if (!cadence) return this.present_admin_schedule(tx, current);
         if (!cadence.next_run_at)
@@ -180,8 +177,8 @@ export class WalletRepository {
             ? recurring_run
             : (current?.replaced_run_at ?? null);
       const last =
-        next_run_at && override
-          ? await lastPayoutCutoff(tx, payout_schedule_id)
+        next_run_at && override && current
+          ? await lastPayoutCutoff(tx, current.id)
           : null;
       if (last && override && override <= last)
         throw new AppError(
@@ -225,7 +222,7 @@ export class WalletRepository {
         razorpay_x_transfers_enabled=EXCLUDED.razorpay_x_transfers_enabled,
         updated_at=clock_timestamp(),version=payout_schedules.version+1 RETURNING *`,
       [
-        payout_schedule_id,
+        current?.id ?? (await nextEntityId(tx)),
         data.enabled ?? base.enabled,
         data.frequency ?? base.frequency,
         data.minute_of_day_ist ?? base.minute_of_day_ist,
@@ -269,7 +266,7 @@ export class WalletRepository {
       await tx.query('SELECT pg_advisory_xact_lock($1::int)', [
         payout_schedule_lock,
       ]);
-      const schedule = await readPayoutSchedule(tx, payout_schedule_id);
+      const schedule = await readPayoutSchedule(tx);
       if (!schedule?.enabled) return { prepared: false };
       const storedDue =
         schedule.next_run_at ?? next_payout_run(schedule, schedule.updated_at);
@@ -291,7 +288,7 @@ export class WalletRepository {
           VALUES ($1,$2,$3,$4,$4,$5::jsonb)
           ON CONFLICT(schedule_id,cutoff_at) DO UPDATE SET cutoff_at=EXCLUDED.cutoff_at RETURNING id`,
         [
-          nextEntityId(),
+          await nextEntityId(tx),
           schedule.id,
           last ?? schedule.updated_at,
           due,
@@ -472,7 +469,7 @@ export class WalletRepository {
   async driver_payouts(user_id: string, page: number, page_size: number) {
     return this.postgres.transaction(async (tx) => {
       await requireDriverWalletAccess(tx, user_id);
-      const settings = await readPayoutSchedule(tx, payout_schedule_id);
+      const settings = await readPayoutSchedule(tx);
       const { rows } = await tx.query(
         `SELECT e.id,e.payout_id,e.available_delta_paise::text,e.held_delta_paise::text,
           e.available_after_paise::text,e.created_at,e.kind

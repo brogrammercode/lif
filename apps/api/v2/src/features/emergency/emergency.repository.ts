@@ -30,7 +30,7 @@ export class EmergencyRepository {
   async create_contact(user_id: string, input: EmergencyContactInput) {
     return this.database.transaction(async (tx) => {
       const { rows } = await tx.query<EmergencyContact>(emergencySql.create, [
-        nextEntityId(),
+        await nextEntityId(tx),
         user_id,
         input.name,
         input.phone_e164,

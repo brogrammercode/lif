@@ -1,3 +1,4 @@
+import { fixtureEntityId } from './fixture-entity-id.js';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { mock } from 'node:test';
@@ -145,6 +146,7 @@ function fixture() {
   let driverLockHook: (() => void) | undefined;
   const routing = new GeocodeService();
   const query = async (statement: string, values: unknown[] = []) => {
+    if (statement === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (statement.includes('FROM ride_fare_policies')) return { rows: [] };
     if (statement.includes('FROM users WHERE id'))
       return {
@@ -532,6 +534,8 @@ for (const [name, action] of driver_maintenance_writes) {
         ) =>
           work({
             query: async (statement, values = []) => {
+              if (statement === 'SELECT next_entity_id() AS id')
+                return fixtureEntityId();
               if (statement.includes('pg_advisory_xact_lock_shared')) {
                 locks.push(values);
                 user = inactive;
@@ -558,6 +562,7 @@ it('an active driver can still select an eligible vehicle after the lifecycle re
   const writes: unknown[] = [];
   const tx = {
     query: async (sql: string, values: unknown[] = []) => {
+      if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
       if (sql.includes('FROM users WHERE'))
         return { rows: [{ role: 'DRIVER', status: 'ACTIVE' }] };
       if (sql.includes('FROM partner_applications'))
@@ -1021,6 +1026,7 @@ function matchingFixture() {
     next_dispatch_at: null,
   };
   const query = async (sql: string, params: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('pg_try_advisory')) return { rows: [{ locked: true }] };
     if (sql.includes('FROM rides r WHERE'))
       return { rows: [{ ...ride, quote: ride.quotes[0] }] };
@@ -1108,6 +1114,7 @@ it('offer acceptance rechecks search deadline and current pickup radius, while r
   };
   const tx = {
     query: async (sql: string) => {
+      if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
       if (sql.includes('FROM users WHERE'))
         return { rows: [{ role: 'DRIVER', status: 'ACTIVE' }] };
       if (sql.includes('FROM partner_applications'))
@@ -1319,6 +1326,7 @@ it('recovers rider and driver trips and only allows driver mode for an eligible 
   ];
   const db = {
     query: async (sql: string, args: unknown[]) => {
+      if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
       assert.deepEqual(args, ['account']);
       if (sql === travelSql.context) return { rows };
       assert.equal(sql, travelSql.driverCurrent);
@@ -1352,6 +1360,7 @@ it('scopes history counts and page identically and binds search, category and IS
       assert.equal(isolation, 'REPEATABLE READ');
       return callback({
         query: async (sql, args) => {
+          if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
           calls.push({ sql, args });
           return {
             rows:

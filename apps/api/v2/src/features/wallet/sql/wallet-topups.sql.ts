@@ -66,7 +66,7 @@ export async function applyTopupDelta(
       available_delta_paise,held_delta_paise,available_after_paise,held_after_paise)
     VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9)`,
     [
-      nextEntityId(),
+      await nextEntityId(tx),
       input.walletId,
       input.reverses ? 'REFUND' : 'TOP_UP',
       input.topupId,

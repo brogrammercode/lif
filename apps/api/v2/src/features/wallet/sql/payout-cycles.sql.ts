@@ -12,13 +12,10 @@ export const asSchedule = (row: ScheduleRow): PayoutSchedule => ({
   ...row,
   minimum_paise: BigInt(row.minimum_paise),
 });
-export async function readPayoutSchedule(db: SqlClient, id: string) {
+export async function readPayoutSchedule(db: SqlClient) {
   const {
     rows: [row],
-  } = await db.query<ScheduleRow>(
-    'SELECT * FROM payout_schedules WHERE id=$1',
-    [id],
-  );
+  } = await db.query<ScheduleRow>('SELECT * FROM payout_schedules LIMIT 1');
   return row ? asSchedule(row) : null;
 }
 
@@ -64,10 +61,10 @@ export const insertPayoutDrafts = `WITH earnings AS MATERIALIZED (
         AND (b.expires_at IS NULL OR b.expires_at>$2))
   ), drafts AS (
     INSERT INTO driver_payouts (id,cycle_id,wallet_id,amount_paise,status,created_at,updated_at)
-    SELECT gen_random_uuid()::text,$3,wallet_id,sum(payout_amount)::bigint,'DRAFT',now(),now()
+    SELECT next_entity_id(),$3,wallet_id,sum(payout_amount)::bigint,'DRAFT',now(),now()
     FROM earnings GROUP BY wallet_id HAVING sum(payout_amount)>0 RETURNING id,wallet_id
   )
   INSERT INTO driver_payout_lines (id,payout_id,source_entry_id,ride_id,amount_paise,reason,created_at)
-  SELECT gen_random_uuid()::text,drafts.id,earnings.id,earnings.ride_id,earnings.payout_amount,
+  SELECT next_entity_id(),drafts.id,earnings.id,earnings.ride_id,earnings.payout_amount,
     CASE WHEN earnings.kind='CASH_PAYMENT' THEN 'Cash ride commission' END,now()
   FROM earnings JOIN drafts USING(wallet_id)`;

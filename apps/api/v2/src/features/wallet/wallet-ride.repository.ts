@@ -76,7 +76,7 @@ async function recordWalletEntry(
       held_delta_paise,available_after_paise,held_after_paise,reverses_entry_id,commission_paise,commission_percent)
       VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10,$11,$12)`,
     [
-      nextEntityId(),
+      await nextEntityId(tx),
       wallet.id,
       input.kind,
       input.ride_id,
@@ -161,7 +161,7 @@ export class WalletRideRepository {
       if (!rider) throw insufficient();
       await tx.query(
         "INSERT INTO wallets (id,user_id,kind) VALUES ($1,$2,'DRIVER') ON CONFLICT(user_id,kind) DO NOTHING",
-        [nextEntityId(), ride.driver_user_id],
+        [await nextEntityId(tx), ride.driver_user_id],
       );
       const {
         rows: [driver],
@@ -207,7 +207,7 @@ export class WalletRideRepository {
             collection_method='WALLET',status='CAPTURED',paid_at=EXCLUDED.paid_at,payment_method_id=NULL,
             confirmed_by_id=NULL,recipient_upi=NULL,unpaid_reason=NULL,failed_at=NULL,updated_at=clock_timestamp()
           RETURNING *,trim_scale(amount)::text AS amount`,
-        [nextEntityId(), ride_id, ride.final_fare, ride.currency],
+        [await nextEntityId(tx), ride_id, ride.final_fare, ride.currency],
       );
       if (!payment) throw new Error('Wallet payment missing during capture');
       await recordWalletEntry(tx, riderBalance, {

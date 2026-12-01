@@ -152,7 +152,7 @@ export class WalletTopUps {
         await tx.query(
           `INSERT INTO wallets (id,user_id,kind) VALUES ($1,$2,'RIDER')
           ON CONFLICT(user_id,kind) DO NOTHING`,
-          [nextEntityId(), user_id],
+          [await nextEntityId(tx), user_id],
         );
         wallet = (await tx.query<{ id: string }>(walletSql, [user_id])).rows[0];
         if (!wallet)
@@ -178,9 +178,21 @@ export class WalletTopUps {
         return existing;
       }
       if (!mode) throw topups_disabled();
+      // Release abandoned SDK starts. Claimed rows remain eligible for
+      // reconciliation by receipt even when order creation was interrupted.
       const opened = await tx.query(
-        "SELECT id FROM wallet_topups WHERE wallet_id=$1 AND status IN ('CREATING','PENDING') LIMIT 1",
-        [wallet.id],
+        `WITH expired AS (
+           UPDATE wallet_topups SET status='FAILED',updated_at=clock_timestamp()
+           WHERE wallet_id=$1 AND status='CREATING' AND checkout_kind='SDK'
+             AND provider_order_id IS NULL
+             AND created_at <= statement_timestamp() - ($2::int * interval '1 millisecond')
+           RETURNING id
+         )
+         SELECT t.id FROM wallet_topups t
+           WHERE t.wallet_id=$1 AND t.status IN ('CREATING','PENDING')
+             AND NOT EXISTS (SELECT 1 FROM expired WHERE expired.id=t.id)
+           LIMIT 1`,
+        [wallet.id, link_lifetime_ms],
       );
       if (opened.rowCount)
         throw new AppError(
@@ -194,7 +206,7 @@ export class WalletTopUps {
         (id,wallet_id,amount_paise,request_key,provider_mode,checkout_kind,updated_at)
         VALUES ($1,$2,$3,$4,$5,$6,clock_timestamp()) RETURNING *`,
         [
-          nextEntityId(),
+          await nextEntityId(tx),
           wallet.id,
           input.amount_paise,
           input.request_key,
@@ -215,16 +227,35 @@ export class WalletTopUps {
       [user_id, id],
     );
     if (!row) throw new AppError(404, 'TOPUP_NOT_FOUND', 'Top-up not found.');
-    const synced = await this.sync(row, !cancelled);
+    let synced = row;
+    if (
+      !cancelled ||
+      row.status === 'PENDING' ||
+      (row.status === 'CREATING' && row.checkout_kind !== 'SDK')
+    ) {
+      try {
+        synced = await this.sync(row, !cancelled);
+      } catch (error) {
+        if (
+          !cancelled ||
+          !(error instanceof AppError) ||
+          !['WALLET_PROVIDER_UNAVAILABLE', 'WALLET_TOPUP_DISABLED'].includes(
+            error.error_code,
+          )
+        )
+          throw error;
+      }
+    }
     if (!cancelled || !['CREATING', 'PENDING'].includes(synced.status))
       return present(synced);
     // Keep provider references for a late capture after checkout dismissal.
-    await this.db.query(
+    const [updated] = await topupRows(
+      this.db,
       `UPDATE wallet_topups SET status='CANCELLED',updated_at=clock_timestamp()
-        WHERE id=$1 AND status IN ('CREATING','PENDING')`,
+        WHERE id=$1 AND status IN ('CREATING','PENDING') RETURNING *`,
       [id],
     );
-    return present(await requiredTopup(this.db, id));
+    return present(updated ?? (await requiredTopup(this.db, id)));
   }
 
   async reconcile_pending(limit = 4, deadline = Infinity) {
@@ -241,7 +272,9 @@ export class WalletTopUps {
         ...(await topupRows(
           this.db,
           `SELECT * FROM wallet_topups
-        WHERE status IN ('CANCELLED','FAILED') AND provider_order_id IS NOT NULL AND provider_mode=$1
+        WHERE status IN ('CANCELLED','FAILED')
+          AND (provider_order_id IS NOT NULL OR (checkout_kind='SDK' AND provider_order_create_claimed))
+          AND provider_mode=$1
           AND created_at>=$2 ORDER BY updated_at,id LIMIT $3`,
           [mode, new Date(Date.now() - 7 * 86400000), Math.min(limit, 4)],
         )),
@@ -362,35 +395,37 @@ export class WalletTopUps {
     event_order_id?: string,
   ) {
     const order_id = row.provider_order_id ?? event_order_id;
-    let order = order_id
-      ? await this.provider.order(order_id)
-      : await this.provider.find_order(row.id);
     const expired = Date.now() >= row.created_at.getTime() + link_lifetime_ms;
-    if (
-      !order &&
+    if (!order_id && expired && row.status === 'CREATING') {
+      const [expiredRow] = await topupRows(
+        this.db,
+        `UPDATE wallet_topups SET status='FAILED',updated_at=clock_timestamp()
+          WHERE id=$1 AND status='CREATING' AND provider_order_id IS NULL
+          RETURNING *`,
+        [row.id],
+      );
+      return expiredRow ?? requiredTopup(this.db, row.id);
+    }
+    let order;
+    if (order_id) {
+      order = await this.provider.order(order_id);
+    } else if (row.provider_order_create_claimed) {
+      order = await this.provider.find_order(row.id);
+    } else if (
       allow_create &&
       !expired &&
-      !row.provider_order_create_claimed &&
       (await this.claim_order_creation(row))
     ) {
-      try {
-        order = await this.provider.create_order(
-          row.id,
-          Number(row.amount_paise),
-        );
-      } catch (error) {
-        // Recover by receipt after a lost response without repeating the write.
-        order = await this.provider.find_order(row.id);
-        if (!order) throw error;
-      }
+      // A later check recovers a lost response by receipt without a second write.
+      order = await this.provider.create_order(
+        row.id,
+        Number(row.amount_paise),
+      );
     }
     if (!order) {
-      if (expired)
-        await this.db.query(
-          `UPDATE wallet_topups SET status='FAILED',updated_at=clock_timestamp()
-            WHERE id=$1 AND status='CREATING' AND provider_order_id IS NULL`,
-          [row.id],
-        );
+      if (!allow_create || row.provider_order_create_claimed) {
+        return row;
+      }
       return requiredTopup(this.db, row.id);
     }
     if (order.receipt !== row.id || BigInt(order.amount) !== row.amount_paise)

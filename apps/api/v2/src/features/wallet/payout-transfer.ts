@@ -25,6 +25,7 @@ import {
 } from './sql/payout-transfers.sql.js';
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { nextEntityId } from '../../database/entity-id.js';
 import { z } from 'zod';
 import { config } from '../../core/config.js';
 import { AppError } from '../../core/error.js';
@@ -39,7 +40,6 @@ import { readPayoutSchedule } from './sql/payout-cycles.sql.js';
 import { PayoutMethods } from './payout-methods.js';
 import {
   payout_schedule_lock,
-  payout_schedule_id,
   payoutSubmissionState,
   razorpay_x_credentials_ready,
 } from './wallet-controls.js';
@@ -132,7 +132,7 @@ export class PayoutTransfer {
     return this.db.transaction(async (tx) => {
       await lock(tx);
       const methods: DriverPayoutMethod[] = [];
-      const schedule = await readPayoutSchedule(tx, payout_schedule_id);
+      const schedule = await readPayoutSchedule(tx);
       if ((await payoutSubmissionState(tx, schedule, true)) !== 'ready')
         return { accepting: false, worked: false, methods };
       const automatic = await tx.query(approveAutomaticCycle);
@@ -243,7 +243,7 @@ export class PayoutTransfer {
               }),
             ]);
             await tx.query(insertPayoutAttempt, [
-              randomUUID(),
+              await nextEntityId(tx),
               row.id,
               randomUUID(),
             ]);
@@ -309,7 +309,7 @@ export class PayoutTransfer {
         if (
           (await payoutSubmissionState(
             tx,
-            await readPayoutSchedule(tx, payout_schedule_id),
+            await readPayoutSchedule(tx),
             true,
           )) !== 'ready'
         )
@@ -509,7 +509,7 @@ export class PayoutTransfer {
     held_after: bigint,
   ) {
     await tx.query(insertPayoutLedgerEntry, [
-      randomUUID(),
+      await nextEntityId(tx),
       wallet_id,
       payout_id,
       kind,

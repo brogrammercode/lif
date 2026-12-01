@@ -97,6 +97,11 @@ const CONFIG_SCHEMA = z.object({
       ? PRODUCTION_ADMIN_WEB_ORIGIN
       : DEVELOPMENT_ADMIN_WEB_ORIGINS,
   ),
+  GEOCODE_BASE_URL: z
+    .string()
+    .url()
+    .default('https://nominatim.openstreetmap.org'),
+  GEOCODE_FALLBACK_BASE_URL: z.string().url().optional(),
   ROUTING_BASE_URL: z.string().url().default('https://router.project-osrm.org'),
   PAYMENT_WEBHOOK_SECRET: z
     .string()

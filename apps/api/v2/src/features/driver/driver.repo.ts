@@ -144,7 +144,7 @@ export class DriverRepository {
             'DRIVER_PROFILE_EXISTS',
             DRIVER_PROFILE_EXISTS_MESSAGE,
           );
-        const profileId = nextEntityId();
+        const profileId = await nextEntityId(tx);
         const {
           rows: [profile],
         } = await tx.query(
@@ -336,7 +336,7 @@ export class DriverRepository {
           color,plate_number,capacity,photo_url,updated_at)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,clock_timestamp()) RETURNING *`,
           [
-            nextEntityId(),
+            await nextEntityId(tx),
             profile.id,
             category.vehicle_type,
             category.id,
@@ -655,7 +655,7 @@ export class DriverRepository {
         await tx.query(
           `INSERT INTO ride_events (id,ride_id,actor_id,event_type,updated_at)
           VALUES ($1,$2,$3,'DRIVER_ACCEPTED',clock_timestamp())`,
-          [nextEntityId(), offer.ride_id, user_id],
+          [await nextEntityId(tx), offer.ride_id, user_id],
         );
         await insertUserLog(tx, {
           actor_id: user_id,
@@ -749,7 +749,7 @@ export class DriverRepository {
           input.accuracy_m ?? null,
         ]);
         await tx.query(appendActiveRideLocation, [
-          nextEntityId(),
+          await nextEntityId(tx),
           profile.id,
           input.latitude,
           input.longitude,

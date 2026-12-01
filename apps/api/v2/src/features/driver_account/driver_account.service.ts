@@ -240,7 +240,7 @@ export class DriverAccountService {
         `INSERT INTO driver_payout_changes (id,user_id,request_key,details_ciphertext,summary)
           VALUES ($1,$2,$3,$4,$5::jsonb) RETURNING ${publicChange}`,
         [
-          nextEntityId(),
+          await nextEntityId(tx),
           user,
           input.request_key,
           seal_payout(input.details),
@@ -310,7 +310,7 @@ export class DriverAccountService {
         `INSERT INTO notifications (id,user_id,type,title,body,data,updated_at)
           VALUES ($1,$2,'SYSTEM',$3,$4,'{"driver_account":true}'::jsonb,clock_timestamp())`,
         [
-          nextEntityId(),
+          await nextEntityId(tx),
           before.user_id,
           'Payout account ' + input.status.toLowerCase(),
           input.note,

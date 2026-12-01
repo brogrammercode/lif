@@ -40,7 +40,7 @@ export class IdempotencyRepository {
         response_json=NULL, status_code=NULL, created_at=EXCLUDED.created_at, updated_at=EXCLUDED.updated_at
       WHERE idempotency_keys.expires_at <= $7
       RETURNING ${columns}`,
-      [nextEntityId(), userId, scope, key, hash, expiresAt, now],
+      [await nextEntityId(this.db), userId, scope, key, hash, expiresAt, now],
     );
     return rows[0];
   }

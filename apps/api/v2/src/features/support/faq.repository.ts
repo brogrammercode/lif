@@ -142,7 +142,7 @@ export class FaqRepository {
       const {
         rows: [article],
       } = await tx.query<FaqArticle>(faqSql.create, [
-        nextEntityId(),
+        await nextEntityId(tx),
         input.locale,
         input.category,
         input.question,

@@ -98,7 +98,7 @@ export class SupportRepository {
       const { rows: tickets } = await tx.query<Ticket>(
         supportSql.createTicket,
         [
-          nextEntityId(),
+          await nextEntityId(tx),
           user_id,
           input.ride_id,
           input.subject,
@@ -110,10 +110,10 @@ export class SupportRepository {
       const ticket = tickets[0]!;
       const { rows: messages } = await tx.query<Message>(
         supportSql.createMessage,
-        [nextEntityId(), ticket.id, user_id, input.body, null],
+        [await nextEntityId(tx), ticket.id, user_id, input.body, null],
       );
       await tx.query(supportAiSql.enqueue, [
-        nextEntityId(),
+        await nextEntityId(tx),
         ticket.id,
         messages[0]!.id,
       ]);
@@ -176,7 +176,7 @@ export class SupportRepository {
         return null;
       }
       const { rows } = await tx.query<Message>(supportSql.createMessage, [
-        nextEntityId(),
+        await nextEntityId(tx),
         ticket_id,
         user_id,
         input.body,
@@ -185,14 +185,14 @@ export class SupportRepository {
       const message = rows[0]!;
       if (updated.rows[0].routing === 'ASSISTANT') {
         await tx.query(supportAiSql.enqueue, [
-          nextEntityId(),
+          await nextEntityId(tx),
           ticket_id,
           message.id,
         ]);
       }
       if (updated.rows[0].routing === 'AGENT_ASSIGNED') {
         await tx.query(supportNotice, [
-          nextEntityId(),
+          await nextEntityId(tx),
           ticket_id,
           'New support message',
           'A customer replied in your assigned support conversation.',

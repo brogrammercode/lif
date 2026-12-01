@@ -134,7 +134,7 @@ model User {
   wallets                  Wallet[]
   payout_methods           DriverPayoutMethod[]
   payout_block             PayoutDriverBlock?
-  id                   String     @id @default(uuid())
+  id                   String     @id @default(dbgenerated("next_entity_id()"))
   role                 UserRole   @default(RIDER)
   status               UserStatus @default(ACTIVE)
   first_name           String?
@@ -192,7 +192,7 @@ model User {
 }
 
 model DriverPayoutChange {
-  id                 String    @id @default(uuid())
+  id                 String    @id @default(dbgenerated("next_entity_id()"))
   user_id            String
   request_key        String
   status             String    @default("PENDING")
@@ -211,7 +211,7 @@ model DriverPayoutChange {
 }
 
 model AuthAccount {
-  id                  String       @id @default(uuid())
+  id                  String       @id @default(dbgenerated("next_entity_id()"))
   user_id             String
   provider            AuthProvider
   provider_account_id String
@@ -227,7 +227,7 @@ model AuthAccount {
 }
 
 model Session {
-  id                 String    @id @default(uuid())
+  id                 String    @id @default(dbgenerated("next_entity_id()"))
   user_id            String
   refresh_token_hash String    @unique
   family_id          String?
@@ -247,7 +247,7 @@ model Session {
 }
 
 model Device {
-  id           String    @id @default(uuid())
+  id           String    @id @default(dbgenerated("next_entity_id()"))
   user_id      String
   push_token   String    @unique
   platform     String
@@ -265,7 +265,7 @@ model Device {
 
 model DriverProfile {
   last_location_accuracy_m Float?
-  id                       String             @id @default(uuid())
+  id                       String             @id @default(dbgenerated("next_entity_id()"))
   user_id                  String             @unique
   availability             DriverAvailability @default(OFFLINE)
   verification_status      VerificationStatus @default(PENDING)
@@ -295,7 +295,7 @@ model DriverProfile {
 }
 
 model DriverDocument {
-  id             String             @id @default(uuid())
+  id             String             @id @default(dbgenerated("next_entity_id()"))
   driver_id      String
   type           String
   file_url       String
@@ -315,7 +315,7 @@ model DriverDocument {
 }
 
 model VehicleCategory {
-  id                 String      @id @default(uuid())
+  id                 String      @id @default(dbgenerated("next_entity_id()"))
   code               String      @unique
   name               String
   description        String?
@@ -345,7 +345,7 @@ model VehicleCategory {
 }
 
 model Vehicle {
-  id                   String        @id @default(uuid())
+  id                   String        @id @default(dbgenerated("next_entity_id()"))
   driver_id            String
   type                 VehicleType
   status               VehicleStatus @default(UNDER_REVIEW)
@@ -396,7 +396,7 @@ model RideFarePolicy {
   matching_expansion_s       Int            @default(30)
   search_timeout_s           Int            @default(180)
   offer_lifetime_s           Int            @default(45)
-  id                         String         @id @default(uuid())
+  id                         String         @id @default(dbgenerated("next_entity_id()"))
   key                        String         @unique
   version                    Int            @default(1)
   cash_enabled               Boolean        @default(true)
@@ -417,7 +417,7 @@ model RideFarePolicy {
 
 // Archived migration source; no current service reads or writes group rates.
 model RideFareRate {
-  id                 String         @id @default(uuid())
+  id                 String         @id @default(dbgenerated("next_entity_id()"))
   policy_id          String
   group              FareGroup
   max_profit_km      Decimal        @db.Decimal(12, 3)
@@ -430,7 +430,7 @@ model RideFareRate {
 }
 
 model SupportContactConfiguration {
-  id              String   @id @default(uuid())
+  id              String   @id @default(dbgenerated("next_entity_id()"))
   key             String   @unique
   version         Int      @default(1)
   support_phone   String?
@@ -447,7 +447,7 @@ model SupportContactConfiguration {
 }
 
 model VehicleVerificationAsset {
-  id         String   @id @default(uuid())
+  id         String   @id @default(dbgenerated("next_entity_id()"))
   owner_id   String
   vehicle_id String?
   field_key  String
@@ -461,7 +461,7 @@ model VehicleVerificationAsset {
 }
 
 model SavedPlace {
-  id                 String   @id @default(uuid())
+  id                 String   @id @default(dbgenerated("next_entity_id()"))
   user_id            String
   label              String
   address            String
@@ -483,7 +483,7 @@ model SavedPlace {
 }
 
 model CommunityPlace {
-  id            String        @id @default(uuid())
+  id            String        @id @default(dbgenerated("next_entity_id()"))
   created_by_id String?
   dedupe_key    String        @unique
   name          String
@@ -511,7 +511,7 @@ model CommunityPlace {
 }
 
 model PlacePhoto {
-  id           String         @id @default(uuid())
+  id           String         @id @default(dbgenerated("next_entity_id()"))
   place_id     String
   author_id    String?
   url          String
@@ -528,7 +528,7 @@ model PlacePhoto {
 }
 
 model PlaceVisit {
-  id         String         @id @default(uuid())
+  id         String         @id @default(dbgenerated("next_entity_id()"))
   place_id   String
   user_id    String
   visited_at DateTime       @default(now()) @db.Timestamptz(3)
@@ -542,7 +542,7 @@ model PlaceVisit {
 }
 
 model PlaceReview {
-  id         String         @id @default(uuid())
+  id         String         @id @default(dbgenerated("next_entity_id()"))
   place_id   String
   user_id    String
   score      Int
@@ -562,7 +562,7 @@ model Ride {
   collection_preference PaymentMethodType @default(CASH)
   search_radius_km      Int?
   next_dispatch_at      DateTime?         @db.Timestamptz(3)
-  id                    String            @id @default(uuid())
+  id                    String            @id @default(dbgenerated("next_entity_id()"))
   rider_id              String
   driver_id             String?
   vehicle_id            String?
@@ -620,7 +620,7 @@ model Ride {
 }
 
 model PromotionalOffer {
-  id                   String   @id
+  id                   String   @id @default(dbgenerated("next_entity_id()"))
   title                String
   enabled              Boolean  @default(false)
   audience_type        String   @default("ALL")
@@ -694,7 +694,7 @@ model LeaderboardPeriod {
 }
 
 model FareQuote {
-  id                  String      @id @default(uuid())
+  id                  String      @id @default(dbgenerated("next_entity_id()"))
   ride_id             String
   vehicle_type        VehicleType
   distance_m          Int
@@ -722,7 +722,7 @@ model FareQuote {
 }
 
 model RideOffer {
-  id           String          @id @default(uuid())
+  id           String          @id @default(dbgenerated("next_entity_id()"))
   ride_id      String
   driver_id    String
   status       RideOfferStatus @default(SENT)
@@ -741,7 +741,7 @@ model RideOffer {
 }
 
 model RideRoute {
-  id               String   @id @default(uuid())
+  id               String   @id @default(dbgenerated("next_entity_id()"))
   ride_id          String   @unique
   provider         String
   encoded_polyline String?
@@ -757,7 +757,7 @@ model RideRoute {
 }
 
 model RideLocation {
-  id          String   @id @default(uuid())
+  id          String   @id @default(dbgenerated("next_entity_id()"))
   ride_id     String
   driver_id   String?
   latitude    Decimal  @db.Decimal(9, 6)
@@ -776,7 +776,7 @@ model RideLocation {
 }
 
 model RideEvent {
-  id         String   @id @default(uuid())
+  id         String   @id @default(dbgenerated("next_entity_id()"))
   ride_id    String
   actor_id   String?
   event_type String
@@ -850,7 +850,7 @@ enum PayoutStatus {
 }
 
 model Wallet {
-  id              String     @id @default(uuid())
+  id              String     @id @default(dbgenerated("next_entity_id()"))
   user_id         String
   kind            WalletKind
   currency        String     @default("INR") @db.VarChar(3)
@@ -866,7 +866,7 @@ model Wallet {
 }
 
 model WalletEntry {
-  id                    String          @id @default(uuid())
+  id                    String          @id @default(dbgenerated("next_entity_id()"))
   wallet_id             String
   kind                  WalletEntryKind
   available_delta_paise BigInt
@@ -904,7 +904,7 @@ model WalletTopUp {
   provider_order_create_claimed Boolean @default(false)
   failure_reason       String?
   provider_mode       String?
-  id                  String            @id @default(uuid())
+  id                  String            @id @default(dbgenerated("next_entity_id()"))
   wallet_id           String
   amount_paise        BigInt
   request_key         String
@@ -928,7 +928,7 @@ model DriverPayoutMethod {
   destination_hash String?
   provider_validation_id   String?            @unique
   beneficiary_name_hash   String?
-  id                       String             @id @default(uuid())
+  id                       String             @id @default(dbgenerated("next_entity_id()"))
   driver_id                String
   kind                     PayoutMethodKind
   status                   PayoutMethodStatus @default(PENDING)
@@ -952,7 +952,7 @@ enum WalletTopUpMode {
 }
 
 model PayoutSchedule {
-  id                   String          @id
+  id                   String          @id @default(dbgenerated("next_entity_id()"))
   enabled              Boolean         @default(false)
   razorpay_ride_upi_enabled Boolean @default(false)
   wallet_ride_collection_enabled Boolean @default(false)
@@ -987,7 +987,7 @@ model PayoutDriverBlock {
 }
 
 model PayoutCycle {
-  id                String         @id @default(uuid())
+  id                String         @id @default(dbgenerated("next_entity_id()"))
   schedule_id       String
   period_start      DateTime       @db.Timestamptz(3)
   cutoff_at         DateTime       @db.Timestamptz(3)
@@ -1007,7 +1007,7 @@ model PayoutCycle {
 }
 
 model DriverPayout {
-  id                   String              @id @default(uuid())
+  id                   String              @id @default(dbgenerated("next_entity_id()"))
   cycle_id             String
   wallet_id            String
   method_id            String?
@@ -1030,7 +1030,7 @@ model DriverPayout {
 }
 
 model DriverPayoutLine {
-  id              String       @id @default(uuid())
+  id              String       @id @default(dbgenerated("next_entity_id()"))
   payout_id       String
   source_entry_id String?
   amount_paise    BigInt
@@ -1049,7 +1049,7 @@ model DriverPayoutLine {
 
 model DriverPayoutAttempt {
   first_submitted_at DateTime? @db.Timestamptz(3)
-  id                 String       @id @default(uuid())
+  id                 String       @id @default(dbgenerated("next_entity_id()"))
   payout_id          String
   attempt_number     Int
   idempotency_key    String       @unique @db.VarChar(36)
@@ -1083,7 +1083,7 @@ model WalletProviderEvent {
 }
 
 model PaymentMethod {
-  id                   String            @id @default(uuid())
+  id                   String            @id @default(dbgenerated("next_entity_id()"))
   user_id              String
   type                 PaymentMethodType
   provider             String?
@@ -1109,7 +1109,7 @@ model Payment {
   recipient_upi       String?
   confirmed_by_id     String?
   unpaid_reason       String?
-  id                  String             @id @default(uuid())
+  id                  String             @id @default(dbgenerated("next_entity_id()"))
   ride_id             String             @unique
   payment_method_id   String?
   status              PaymentStatus      @default(PENDING)
@@ -1133,7 +1133,7 @@ model Payment {
 }
 
 model Review {
-  id          String   @id @default(uuid())
+  id          String   @id @default(dbgenerated("next_entity_id()"))
   ride_id     String
   reviewer_id String
   reviewee_id String
@@ -1152,7 +1152,7 @@ model Review {
 }
 
 model Notification {
-  id         String              @id @default(uuid())
+  id         String              @id @default(dbgenerated("next_entity_id()"))
   user_id    String
   type       NotificationType
   channel    NotificationChannel @default(IN_APP)
@@ -1172,7 +1172,7 @@ model Notification {
 }
 
 model SupportTicket {
-  id          String         @id @default(uuid())
+  id          String         @id @default(dbgenerated("next_entity_id()"))
   user_id     String
   ride_id     String?
   status      TicketStatus   @default(OPEN)
@@ -1203,7 +1203,7 @@ model SupportTicket {
 }
 
 model SupportMessage {
-  id          String   @id @default(uuid())
+  id          String   @id @default(dbgenerated("next_entity_id()"))
   ticket_id   String
   author_id   String?
   sender_kind String @default("USER")
@@ -1230,7 +1230,7 @@ model SupportMessage {
 }
 
 model UserLog {
-  id          String   @id @default(uuid())
+  id          String   @id @default(dbgenerated("next_entity_id()"))
   actor_id    String?
   entity_type String
   entity_id   String
@@ -1249,7 +1249,7 @@ model UserLog {
 }
 
 model EmergencyContact {
-  id           String   @id @default(uuid())
+  id           String   @id @default(dbgenerated("next_entity_id()"))
   user_id      String
   name         String
   phone_e164   String
@@ -1264,7 +1264,7 @@ model EmergencyContact {
 }
 
 model IdempotencyKey {
-  id            String   @id @default(uuid())
+  id            String   @id @default(dbgenerated("next_entity_id()"))
   user_id       String?
   scope         String
   key           String
@@ -1284,7 +1284,7 @@ model IdempotencyKey {
 }
 
 model AdminAccess {
-  id            String    @id @default(uuid())
+  id            String    @id @default(dbgenerated("next_entity_id()"))
   user_id       String    @unique
   previous_role UserRole
   granted_by_id String?
@@ -1321,7 +1321,7 @@ enum RequirementFieldType {
 }
 
 model AdminActivity {
-  id           String    @id @default(uuid())
+  id           String    @id @default(dbgenerated("next_entity_id()"))
   request_id   String    @unique
   actor_id     String?
   method       String
@@ -1340,7 +1340,7 @@ model AdminActivity {
 }
 
 model VehicleBrand {
-  id               String         @id @default(uuid())
+  id               String         @id @default(dbgenerated("next_entity_id()"))
   name             String
   normalized_name  String         @unique
   description      String?
@@ -1365,7 +1365,7 @@ model VehicleBrand {
 }
 
 model VehicleModel {
-  id               String        @id @default(uuid())
+  id               String        @id @default(dbgenerated("next_entity_id()"))
   brand_id         String
   name             String
   normalized_name  String
@@ -1396,7 +1396,7 @@ model VehicleModel {
 }
 
 model RequirementCategory {
-  id              String               @id @default(uuid())
+  id              String               @id @default(dbgenerated("next_entity_id()"))
   name            String
   normalized_name String               @unique
   description     String?
@@ -1410,7 +1410,7 @@ model RequirementCategory {
 }
 
 model PartnerRequirement {
-  id                 String               @id @default(uuid())
+  id                 String               @id @default(dbgenerated("next_entity_id()"))
   category_id        String
   key                String               @unique
   label              String
@@ -1452,7 +1452,7 @@ enum PartnerReviewStatus {
 }
 
 model PartnerDocument {
-  id                String    @id @default(uuid())
+  id                String    @id @default(dbgenerated("next_entity_id()"))
   kind              String    @unique
   title             String
   html              String
@@ -1468,7 +1468,7 @@ model PartnerDocument {
 }
 
 model PartnerApplication {
-  id                    String                    @id @default(uuid())
+  id                    String                    @id @default(dbgenerated("next_entity_id()"))
   user_id               String
   current_user_id       String?                   @unique
   status                PartnerApplicationStatus  @default(SUBMITTED)
@@ -1504,7 +1504,7 @@ model PartnerApplication {
 }
 
 model PartnerApplicationField {
-  id               String              @id @default(uuid())
+  id               String              @id @default(dbgenerated("next_entity_id()"))
   application_id   String
   requirement_id   String
   definition       Json
@@ -1523,7 +1523,7 @@ model PartnerApplicationField {
 }
 
 model PartnerConfirmation {
-  id                String              @id @default(uuid())
+  id                String              @id @default(dbgenerated("next_entity_id()"))
   application_id    String              @unique
   document_snapshot Json
   signature_name    String
@@ -1540,7 +1540,7 @@ model PartnerConfirmation {
 }
 
 model PartnerAsset {
-  id         String   @id @default(uuid())
+  id         String   @id @default(dbgenerated("next_entity_id()"))
   owner_id   String
   application_id String?
   purpose    String
@@ -1561,7 +1561,7 @@ model PartnerAsset {
 }
 
 model PartnerDelivery {
-  id             String             @id @default(uuid())
+  id             String             @id @default(dbgenerated("next_entity_id()"))
   application_id String
   channel        String
   status         String             @default("PENDING")
@@ -1587,7 +1587,7 @@ enum PartnerExitStatus {
 }
 
 model PartnerExitRequest {
-  id                 String             @id @default(uuid())
+  id                 String             @id @default(dbgenerated("next_entity_id()"))
   application_id     String             @unique
   version            Int                @default(1)
   status             PartnerExitStatus  @default(REQUESTED)
@@ -1628,7 +1628,7 @@ model RideStartVerification {
 }
 
 model RideMessage {
-  id         String   @id @default(uuid())
+  id         String   @id @default(dbgenerated("next_entity_id()"))
   ride_id    String
   sender_id  String
   client_key String
@@ -1643,7 +1643,7 @@ model RideMessage {
 }
 
 model RideSettlementReview {
-  id              String   @id @default(uuid())
+  id              String   @id @default(dbgenerated("next_entity_id()"))
   ride_id         String   @unique
   reported_by_id  String
   driver_id       String?
@@ -1671,7 +1671,7 @@ model AdminPendingSnapshot {
 }
 
 model SupportArticle {
-  id                  String @id
+  id                  String @id @default(dbgenerated("next_entity_id()"))
   locale              String
   category            String
   question            String
@@ -1691,7 +1691,7 @@ model SupportArticle {
   @@map("support_articles")
 }
 model SupportAiJob {
-  id String @id
+  id String @id @default(dbgenerated("next_entity_id()"))
   ticket_id String
   trigger_message_id String @unique
   state String @default("PENDING")
@@ -1714,7 +1714,7 @@ model SupportAiUsage {
 }
 
 model SupportAiSettings {
-  id           String   @id @default("default")
+  id           String   @id @default(dbgenerated("next_entity_id()"))
   enabled      Boolean  @default(true)
   account_context_enabled Boolean @default(true)
   model_id     String   @default("@cf/google/gemma-4-26b-a4b-it")
@@ -1727,7 +1727,7 @@ model SupportAiSettings {
 }
 
 model SupportAiCall {
-  id                String   @id
+  id                String   @id @default(dbgenerated("next_entity_id()"))
   model_id          String
   outcome           String   @default("PENDING")
   input_tokens      Int?

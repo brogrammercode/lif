@@ -1,8 +1,8 @@
 export const supportAiSettingsSql = {
-  read: "SELECT * FROM support_ai_settings WHERE id='default'",
+  read: 'SELECT * FROM support_ai_settings LIMIT 1',
   update: `UPDATE support_ai_settings SET enabled=$2,model_id=$3,daily_limit=$4,minute_limit=$5,
     account_context_enabled=COALESCE($6::boolean,account_context_enabled),
-    version=version+1,updated_at=clock_timestamp() WHERE id='default' AND version=$1 RETURNING *`,
+    version=version+1,updated_at=clock_timestamp() WHERE version=$1 RETURNING *`,
   minute: `SELECT COUNT(*)::int AS calls FROM support_ai_calls
     WHERE created_at > statement_timestamp() - interval '1 minute'`,
   reserveCall: `INSERT INTO support_ai_calls(id,model_id,created_at) VALUES($1,$2,$3)`,

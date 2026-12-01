@@ -273,7 +273,7 @@ export class PayoutMethods {
             `INSERT INTO driver_payout_methods (id,driver_id,kind,masked_label,destination_hash,is_default,pending_details,updated_at)
             VALUES ($1,$2,$3,$4,$5,true,$6,clock_timestamp()) RETURNING *`,
             [
-              nextEntityId(),
+              await nextEntityId(tx),
               driver_id,
               input.kind,
               masked_label,

@@ -1,3 +1,4 @@
+import { fixtureEntityId } from './fixture-entity-id.js';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { PostgresService } from '../database/postgres.service.js';
@@ -26,6 +27,7 @@ function fixture() {
     photo: null as object | null,
   };
   const query = async (sql: string, args: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     calls.push({ sql, args });
     if (sql.includes('FROM users WHERE'))
       return { rows: [{ status: state.status, deleted_at: null }] };

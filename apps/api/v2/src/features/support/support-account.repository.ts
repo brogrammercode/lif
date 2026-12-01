@@ -16,7 +16,6 @@ import {
   ledgerEntries,
   walletRow,
 } from '../wallet/sql/wallet-ledger.sql.js';
-import { payout_schedule_id } from '../wallet/wallet-controls.js';
 import { supportAccountSql as sql } from './sql/support-account.sql.js';
 import type { AccountIntent, AccountTopic } from './support-account.intent.js';
 
@@ -393,7 +392,7 @@ export class SupportAccountRepository {
 
   private async payout(tx: SqlClient, userId: string) {
     const [schedule, history, setup] = await Promise.all([
-      readPayoutSchedule(tx, payout_schedule_id),
+      readPayoutSchedule(tx),
       tx.query<Values>(sql.payout, [userId]),
       tx.query<Values>(sql.payoutMethod, [userId]),
     ]);

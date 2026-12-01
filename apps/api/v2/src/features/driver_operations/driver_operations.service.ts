@@ -353,14 +353,14 @@ export class DriverOperationsService {
           await tx.query(
             `INSERT INTO ride_events (id,ride_id,event_type,updated_at)
             VALUES ($1,$2,'NO_DRIVER_FOUND',clock_timestamp())`,
-            [nextEntityId(), ride_id],
+            [await nextEntityId(tx), ride_id],
           );
           await tx.query(
             `INSERT INTO notifications (id,user_id,type,title,body,data,updated_at)
             VALUES ($1,$2,'RIDE_UPDATE','No driver available',
               'No driver accepted this request. You have not been charged.',
               jsonb_build_object('ride_id',$3::text),clock_timestamp())`,
-            [nextEntityId(), ride.rider_id, ride_id],
+            [await nextEntityId(tx), ride.rider_id, ride_id],
           );
           return;
         }
@@ -452,7 +452,7 @@ export class DriverOperationsService {
               responded_at=NULL,expires_at=EXCLUDED.expires_at,updated_at=clock_timestamp()
             WHERE ride_offers.status NOT IN ('REJECTED','ACCEPTED')`,
             [
-              nextEntityId(),
+              await nextEntityId(tx),
               ride_id,
               driver.id,
               new Date(now + settings.offer_lifetime_s * 1000),
@@ -1098,7 +1098,7 @@ export class DriverOperationsService {
       await tx.query(
         `INSERT INTO payments (id,ride_id,amount,currency,status,updated_at)
           VALUES ($1,$2,$3,$4,'PENDING',clock_timestamp()) ON CONFLICT(ride_id) DO NOTHING`,
-        [nextEntityId(), ride_id, finalFare, trip.currency],
+        [await nextEntityId(tx), ride_id, finalFare, trip.currency],
       );
       await tx.query(
         `UPDATE driver_profiles SET completed_rides=completed_rides+1,availability=$2,
@@ -1196,7 +1196,7 @@ export class DriverOperationsService {
             VALUES ($1,$2,$3,$4,'WALLET','PENDING',clock_timestamp())
             ON CONFLICT(ride_id) DO UPDATE SET collection_method='WALLET',status='PENDING',
               amount=EXCLUDED.amount,recipient_upi=NULL,failed_at=NULL,updated_at=clock_timestamp()`,
-          [nextEntityId(), ride_id, payable.toString(), trip.currency],
+          [await nextEntityId(tx), ride_id, payable.toString(), trip.currency],
         );
         return;
       }
@@ -1225,7 +1225,7 @@ export class DriverOperationsService {
             unpaid_reason=CASE WHEN $11::boolean THEN EXCLUDED.unpaid_reason ELSE payments.unpaid_reason END
           RETURNING id`,
         [
-          nextEntityId(),
+          await nextEntityId(tx),
           ride_id,
           payable.toString(),
           trip.currency,
@@ -1267,7 +1267,7 @@ export class DriverOperationsService {
           `INSERT INTO ride_settlement_reviews (id,ride_id,reported_by_id,driver_id,kind,reason,fee_amount,updated_at)
             VALUES ($1,$2,$3,$4,'UNPAID',$5,$6,clock_timestamp()) ON CONFLICT(ride_id) DO NOTHING`,
           [
-            nextEntityId(),
+            await nextEntityId(tx),
             ride_id,
             user_id,
             trip.driver_id,
@@ -1446,7 +1446,7 @@ export class DriverOperationsService {
             'TRIP_CHAT_RATE_LIMIT',
             'Wait a moment before sending another message.',
           );
-        const id = nextEntityId();
+        const id = await nextEntityId(tx);
         await tx.query(
           `INSERT INTO ride_messages (id,ride_id,sender_id,client_key,body,updated_at)
           VALUES ($1,$2,$3,$4,$5,clock_timestamp())`,
@@ -1480,7 +1480,7 @@ export class DriverOperationsService {
         await tx.query(
           `INSERT INTO ride_events (id,ride_id,actor_id,event_type,metadata,updated_at)
           VALUES ($1,$2,$3,'CALL_ATTEMPT','{"connection_verified":false}'::jsonb,clock_timestamp())`,
-          [nextEntityId(), ride_id, user_id],
+          [await nextEntityId(tx), ride_id, user_id],
         );
         return { phone };
       },
@@ -1595,7 +1595,7 @@ export class DriverOperationsService {
             fee_amount,status,resolution_note,updated_at)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,clock_timestamp())`,
           [
-            nextEntityId(),
+            await nextEntityId(tx),
             ride_id,
             user_id,
             trip.driver_id,

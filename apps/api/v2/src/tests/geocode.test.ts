@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, it, mock } from 'node:test';
 import { AppError } from '../core/error.js';
+import { config } from '../core/config.js';
 import { GeocodeService } from '../features/geocode/geocode.service.js';
 import {
   reverse_schema,
@@ -99,6 +100,53 @@ it('distinguishes a missing reverse address from a provider failure', async () =
     reverse_geocode({ latitude: 0, longitude: 0 }),
     hasCode('GEOCODE_NOT_FOUND'),
   );
+});
+
+it('shares concurrent reverse lookups and serves an exact cached address during a provider outage', async (t) => {
+  const service = new GeocodeService();
+  const lookup = { latitude: 12.9, longitude: 77.5 };
+  const clock = t.mock.method(Date, 'now', () => 1800000000000);
+  let available = true;
+  const fetch = mock.method(globalThis, 'fetch', async () =>
+    available ? Response.json(place) : new Response(null, { status: 429 }),
+  );
+  assert.deepEqual(
+    await Promise.all([
+      service.reverse_geocode(lookup),
+      service.reverse_geocode(lookup),
+    ]),
+    [place, place],
+  );
+  assert.equal(fetch.mock.callCount(), 1);
+  clock.mock.mockImplementation(() => 1800000000000 + 16 * 60_000);
+  available = false;
+  assert.deepEqual(await service.reverse_geocode(lookup), place);
+  await assert.rejects(
+    service.reverse_geocode({ ...lookup, latitude: 13 }),
+    hasCode('GEOCODE_PROVIDER_ERROR'),
+  );
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+it('uses the configured reverse fallback when the primary returns an upstream error', async (t) => {
+  const original = config.GEOCODE_FALLBACK_BASE_URL;
+  config.GEOCODE_FALLBACK_BASE_URL = 'https://fallback.example.test';
+  t.after(() => {
+    config.GEOCODE_FALLBACK_BASE_URL = original;
+  });
+  const fetch = mock.method(globalThis, 'fetch', async (url: URL) =>
+    url.origin === config.GEOCODE_FALLBACK_BASE_URL
+      ? Response.json(place)
+      : new Response(null, { status: 503 }),
+  );
+  assert.deepEqual(
+    await new GeocodeService().reverse_geocode({
+      latitude: 12.9,
+      longitude: 77.5,
+    }),
+    place,
+  );
+  assert.equal(fetch.mock.callCount(), 2);
 });
 
 it('returns validated route geometry and integer measurements', async () => {

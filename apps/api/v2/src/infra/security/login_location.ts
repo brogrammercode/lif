@@ -1,9 +1,7 @@
 import { BlockList, isIP } from 'node:net';
 import { z } from 'zod';
-import {
-  GEOCODE_BASE_URL,
-  GEOCODE_USER_AGENT,
-} from '../../features/geocode/geocode.constant.js';
+import { config } from '../../core/config.js';
+import { GEOCODE_USER_AGENT } from '../../features/geocode/geocode.constant.js';
 
 export const browser_location_schema = z
   .object({
@@ -138,7 +136,7 @@ export async function resolve_login_location(
       accuracy_m: browser.accuracy_m ?? null,
     });
     try {
-      const url = new URL('/reverse', GEOCODE_BASE_URL);
+      const url = new URL('/reverse', config.GEOCODE_BASE_URL);
       url.search = new URLSearchParams({
         lat: String(browser.latitude),
         lon: String(browser.longitude),

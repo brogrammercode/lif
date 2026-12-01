@@ -1,3 +1,4 @@
+import { fixtureEntityId } from './fixture-entity-id.js';
 import assert from 'node:assert/strict';
 import { afterEach, it, mock } from 'node:test';
 import { OAuth2Client } from 'google-auth-library';
@@ -31,6 +32,7 @@ for (const failure_stage of ['before_write', 'claim', 'commit'] as const) {
     let lookups = 0;
     const tx = {
       query: async (sql: string, args: unknown[] = []) => {
+        if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
         if (sql.includes('advisory_xact_lock')) {
           if (failure_stage === 'before_write' && attempts === 1) throw failure;
           return { rows: [] };

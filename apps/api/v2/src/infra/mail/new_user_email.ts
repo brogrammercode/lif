@@ -59,7 +59,6 @@ function newUserNotifications(
     seen.add(email);
     return [
       {
-        id: randomUUID(),
         user_id: admin.id,
         type: 'SYSTEM' as const,
         channel: 'EMAIL' as const,
@@ -91,8 +90,8 @@ export async function queueNewUserEmailsSql(
   if (pending.length)
     await tx.query(
       `INSERT INTO notifications (id,user_id,type,channel,title,body,data,updated_at)
-      SELECT id,user_id,'SYSTEM','EMAIL',title,body,data,clock_timestamp()
-      FROM jsonb_to_recordset($1::jsonb) AS r(id text,user_id text,title text,body text,data jsonb)`,
+      SELECT next_entity_id(),user_id,'SYSTEM','EMAIL',title,body,data,clock_timestamp()
+      FROM jsonb_to_recordset($1::jsonb) AS r(user_id text,title text,body text,data jsonb)`,
       [JSON.stringify(pending)],
     );
 }

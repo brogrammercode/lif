@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { SqlClient } from '../../database/postgres.service.js';
 import { config } from '../../core/config.js';
 
@@ -36,7 +35,6 @@ export async function queue_partner_email(
       : '';
     return [
       {
-        id: randomUUID(),
         user_id: person.id,
         type: 'SYSTEM' as const,
         channel: 'EMAIL' as const,
@@ -61,8 +59,8 @@ export async function queue_partner_email(
   if (rows.length)
     await tx.query(
       `INSERT INTO notifications(id,user_id,type,channel,title,body,data,updated_at)
-      SELECT n.id,n.user_id,'SYSTEM','EMAIL',n.title,n.body,n.data,clock_timestamp()
-      FROM jsonb_to_recordset($1::jsonb) n(id text,user_id text,title text,body text,data jsonb)`,
+      SELECT next_entity_id(),n.user_id,'SYSTEM','EMAIL',n.title,n.body,n.data,clock_timestamp()
+      FROM jsonb_to_recordset($1::jsonb) n(user_id text,title text,body text,data jsonb)`,
       [JSON.stringify(rows)],
     );
 }

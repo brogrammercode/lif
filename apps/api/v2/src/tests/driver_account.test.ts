@@ -1,3 +1,4 @@
+import { fixtureEntityId } from './fixture-entity-id.js';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { PostgresService } from '../database/postgres.service.js';
@@ -41,6 +42,7 @@ function fixture() {
     },
   };
   const query = async (sql: string, args: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM users'))
       return {
         rows: [await tx.user.findUnique({ where: { id: String(args[0]) } })],
@@ -270,6 +272,7 @@ it('only an approved account change overrides the application UPI, including ban
 it('driver finance reads reconcile separate obligations with owner/date predicates in one snapshot', async () => {
   const calls: unknown[][] = [];
   const query = async (sql: string, args: unknown[]) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM driver_profiles'))
       return { rows: [{ id: 'profile' }] };
     calls.push(args);
@@ -343,6 +346,7 @@ it('catalog correction forbids editing another requester or a verified entry', a
   ]) {
     const tx = {
       query: async (sql: string) => {
+        if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
         if (sql.includes('FROM users'))
           return {
             rows: [{ role: 'DRIVER', status: 'ACTIVE', deleted_at: null }],
@@ -373,6 +377,7 @@ it('catalog correction forbids editing another requester or a verified entry', a
 
 it('account read masks approved application bank details and exposes only file IDs for documents', async () => {
   const query = async (sql: string) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM driver_profiles'))
       return { rows: [{ id: 'profile' }] };
     if (sql.includes('FROM partner_applications'))

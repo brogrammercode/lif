@@ -63,7 +63,12 @@ export async function record_cash_ride(
   await tx.query(
     `INSERT INTO wallets (id,user_id,kind) VALUES ($1,$2,'RIDER'),($3,$4,'DRIVER')
       ON CONFLICT(user_id,kind) DO NOTHING`,
-    [nextEntityId(), input.rider_id, nextEntityId(), input.driver_user_id],
+    [
+      await nextEntityId(tx),
+      input.rider_id,
+      await nextEntityId(tx),
+      input.driver_user_id,
+    ],
   );
   const { rows: wallets } = await tx.query<{
     id: string;
@@ -86,7 +91,7 @@ export async function record_cash_ride(
         held_after_paise,commission_paise,commission_percent)
         VALUES ($1,$2,'CASH_PAYMENT',$3,$4,$5,$6,0,0,$7,$8,$9,$10)`,
       [
-        nextEntityId(),
+        await nextEntityId(tx),
         wallet.id,
         input.ride_id,
         input.payment_id,

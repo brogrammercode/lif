@@ -181,7 +181,7 @@ export class VehicleCategoryRepository {
             CATEGORY_MESSAGES.USED_PARENT,
           );
       }
-      const categoryId = id ?? nextEntityId();
+      const categoryId = id ?? (await nextEntityId(tx));
       const updatedAt = new Date(
         before
           ? Math.max(Date.now(), before.updated_at.getTime() + 1)

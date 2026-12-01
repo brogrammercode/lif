@@ -55,7 +55,7 @@ export class PromotionalOfferRepository {
   async save(actor: string, input: OfferInput | OfferUpdate, offerId?: string) {
     return this.db.transaction(async (tx) => {
       await requireActiveAdmin(tx, actor);
-      const id = offerId ?? nextEntityId();
+      const id = offerId ?? (await nextEntityId(tx));
       const before =
         offerId && 'revision' in input
           ? await this.readForUpdate(tx, id, input.revision)

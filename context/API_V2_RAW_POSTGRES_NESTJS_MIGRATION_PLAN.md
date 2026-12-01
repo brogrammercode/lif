@@ -142,7 +142,9 @@ Checked modules have completed their own Nest wiring and applicable SQL conversi
 - [x] **Audit retention** · Scheduled and CLI cleanup share one raw SQL batch with bounded deletes and the existing advisory lock. The isolated PostgreSQL test verified the seven-day boundary and that an expired checkout releases a late-arriving client.
 - [x] **Pending snapshot invalidation** · Transactional SQL invalidation preserves the shared advisory lock. The HTTP fixture verified that an admin access write clears the cached snapshot.
 - [x] **Account email delivery and admin provisioning CLI** · SQL outbox selection, claims, recipient verification and completion. Local PostgreSQL verified one claim under concurrency and that a different claim cannot finalize a delivery. SMTP behavior verified with a fake transport.
-- [x] **Remaining shared persistence and Prisma removal** ? All API runtime paths use the injected PostgreSQL pool. SQLSTATE errors retain the API envelope, JSON and decimal types are runtime-owned, and the compiled app started with Prisma imports blocked. Prisma Client remains in CLI seeds and test fixtures. Existing IDs remain valid and new numeric IDs include instance entropy.
+- [x] **Remaining shared persistence and Prisma removal** ? All API runtime paths use the injected PostgreSQL pool. SQLSTATE errors retain the API envelope, JSON and decimal types are runtime-owned, and the compiled app started with Prisma imports blocked. Prisma Client remains in CLI seeds and test fixtures.
+
+New generated entity IDs are 13-digit strings allocated by PostgreSQL. Allocation follows epoch milliseconds and advances by one on a collision. Apply migration `202612010005_epoch_entity_ids` before releasing the API. It seeds the allocator above existing numeric IDs and backfills suffixed internal place-visit IDs. Published IDs stay valid in external references, cached client data and payment provider reconciliation.
 
 ### Local verification
 

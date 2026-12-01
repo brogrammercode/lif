@@ -1,3 +1,4 @@
+import { fixtureEntityId } from './fixture-entity-id.js';
 import type { ConfigurationRepository } from '../features/app_configuration/configuration.repository.js';
 import type { PostgresService } from '../database/postgres.service.js';
 import { DriverOperationsService } from '../features/driver_operations/driver_operations.service.js';
@@ -79,6 +80,7 @@ it('availability rejects foreign/expired drafts and returns only bounded public 
   };
   let queried = false;
   const postgres = sqlDb(async (sql, params) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM ride_fare_policies')) return { rows: [] };
     if (sql.includes('JOIN fare_quotes')) {
       assert.deepEqual(params, ['draft', 'rider', 'quote']);
@@ -157,6 +159,7 @@ function sqlDb(query: (sql: string, params: unknown[]) => Promise<unknown>) {
 
 it('live location reads retain the newest bounded tail in chronological order and reject unrelated riders', async () => {
   const query = async (sql: string, args: unknown[]) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM rides WHERE'))
       return { rowCount: args[1] === 'rider' ? 1 : 0 };
     assert.match(sql, /ORDER BY recorded_at DESC,id DESC LIMIT 500/);
@@ -361,6 +364,7 @@ it('a configured category can persist quotes with default shared settings, but a
   let policy: { version: number } | null = null;
   let writes = 0;
   const db = sqlDb(async (sql) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM users'))
       return { rows: [{ status: 'ACTIVE', role: 'RIDER', deleted_at: null }] };
     if (sql.includes('FROM ride_fare_policies'))
@@ -420,6 +424,7 @@ it('a configured category can persist quotes with default shared settings, but a
 
 it('a deleted category cannot turn an unbooked quote into a family-wide booking', async () => {
   const db = sqlDb(async (sql) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM users'))
       return { rows: [{ status: 'ACTIVE', role: 'RIDER', deleted_at: null }] };
     if (sql.startsWith('SELECT id,status,rider_note'))
@@ -449,6 +454,7 @@ it('a deleted category cannot turn an unbooked quote into a family-wide booking'
 it('serializes driver reviews and updates rating statistics in the review transaction', async () => {
   const steps: string[] = [];
   const db = sqlDb(async (sql, args) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('pg_advisory')) steps.push('lock');
     if (sql.includes('FROM rides r'))
       return { rows: [{ status: 'COMPLETED', driver_user: 'driver-user' }] };
@@ -476,6 +482,7 @@ it('serializes driver reviews and updates rating statistics in the review transa
 it('a rating retry returns the original review and rejects an altered score without changing aggregates', async () => {
   const saved = { id: 'review', score: 5, comment: 'Good ride' };
   const db = sqlDb(async (sql) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM rides r'))
       return { rows: [{ status: 'COMPLETED', driver_user: 'driver' }] };
     if (sql.includes('FROM reviews')) return { rows: [saved] };

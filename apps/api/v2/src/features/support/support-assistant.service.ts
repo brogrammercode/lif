@@ -103,7 +103,7 @@ export class SupportAssistantService {
       ride_id: string | null;
       account_context_enabled: boolean;
     }>(
-      `SELECT u.role::text,t.ride_id,COALESCE((SELECT account_context_enabled FROM support_ai_settings WHERE id='default'),false) AS account_context_enabled
+      `SELECT u.role::text,t.ride_id,COALESCE((SELECT account_context_enabled FROM support_ai_settings LIMIT 1),false) AS account_context_enabled
        FROM support_tickets t JOIN users u ON u.id=t.user_id
        WHERE t.id=$1 AND u.id=$2 AND u.status='ACTIVE' AND u.deleted_at IS NULL`,
       [job.ticket_id, job.user_id],
@@ -238,7 +238,7 @@ export class SupportAssistantService {
       if (response.status === 'QUOTA')
         await tx.query(sql.handoff, [job.ticket_id]);
       await tx.query(sql.reply, [
-        nextEntityId(),
+        await nextEntityId(tx),
         job.ticket_id,
         response.status === 'ANSWER' && !exact ? 'ASSISTANT' : 'SYSTEM',
         response.status === 'ANSWER'

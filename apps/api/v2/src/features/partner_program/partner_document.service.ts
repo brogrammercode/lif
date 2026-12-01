@@ -204,7 +204,7 @@ export class PartnerDocumentService {
             published_at=CASE WHEN $6 THEN EXCLUDED.published_at ELSE partner_documents.published_at END,
             updated_at=clock_timestamp() RETURNING *`,
           [
-            old?.id ?? nextEntityId(),
+            old?.id ?? (await nextEntityId(tx)),
             kind,
             input.title,
             html,

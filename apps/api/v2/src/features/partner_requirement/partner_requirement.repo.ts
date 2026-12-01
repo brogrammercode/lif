@@ -161,7 +161,7 @@ export class PartnerRequirementRepository {
       const result = await tx.query<Category>(
         before ? updateCategory : insertCategory,
         [
-          id ?? nextEntityId(),
+          id ?? (await nextEntityId(tx)),
           name,
           name.toLowerCase(),
           input.description,
@@ -321,7 +321,7 @@ export class PartnerRequirementRepository {
       const result = await tx.query<Requirement>(
         before ? updateRequirement : insertRequirement,
         [
-          id ?? nextEntityId(),
+          id ?? (await nextEntityId(tx)),
           data.category_id,
           data.key,
           data.label,

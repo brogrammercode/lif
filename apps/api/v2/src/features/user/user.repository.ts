@@ -78,7 +78,7 @@ export class UserRepository {
 
   create_saved_place(userId: string, input: SavedPlaceInput, actorId: string) {
     return this.db.transaction(async (tx) => {
-      const id = nextEntityId();
+      const id = await nextEntityId(tx);
       const { rows } = await tx.query<AuditRow>(userSql.createPlace, [
         id,
         userId,

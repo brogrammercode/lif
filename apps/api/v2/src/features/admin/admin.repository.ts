@@ -90,7 +90,7 @@ export class AdminRepository {
         return { kind: 'driver_not_eligible' as const };
       const offer = (
         await tx.query<{ id: string; expires_at: Date }>(adminSql.offer, [
-          nextEntityId(),
+          await nextEntityId(tx),
           rideId,
           input.driver_id,
           new Date(Date.now() + input.expires_in_minutes * 60000),

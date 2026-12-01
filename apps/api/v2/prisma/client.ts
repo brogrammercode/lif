@@ -7,38 +7,69 @@ const prisma_base = new PrismaClient({
   datasourceUrl: database_connection_url(config.DB_STRING),
   transactionOptions: DATABASE_TRANSACTION_OPTIONS,
 });
+async function allocateEntityId() {
+  const [row] = await prisma_base.$queryRaw<
+    { id: string }[]
+  >`SELECT next_entity_id() AS id`;
+  return row!.id;
+}
 export const prisma = prisma_base.$extends(
   Prisma.defineExtension((client) =>
     client.$extends({
       query: {
         $allModels: {
           async create({ model, args, query }) {
-            prepare_entity_data(model, args.data, true);
+            await prepare_entity_data(model, args.data, true, allocateEntityId);
             return query(args);
           },
           async createMany({ model, args, query }) {
-            prepare_entity_data(model, args.data, true);
+            await prepare_entity_data(model, args.data, true, allocateEntityId);
             return query(args);
           },
           async upsert({ model, args, query }) {
-            prepare_entity_data(model, args.create, true);
-            prepare_entity_data(model, args.update, false);
+            await prepare_entity_data(
+              model,
+              args.create,
+              true,
+              allocateEntityId,
+            );
+            await prepare_entity_data(
+              model,
+              args.update,
+              false,
+              allocateEntityId,
+            );
             return query(args);
           },
           async createManyAndReturn({ model, args, query }) {
-            prepare_entity_data(model, args.data, true);
+            await prepare_entity_data(model, args.data, true, allocateEntityId);
             return query(args);
           },
           async update({ model, args, query }) {
-            prepare_entity_data(model, args.data, false);
+            await prepare_entity_data(
+              model,
+              args.data,
+              false,
+              allocateEntityId,
+            );
             return query(args);
           },
           async updateMany({ model, args, query }) {
-            prepare_entity_data(model, args.data, false);
+            await prepare_entity_data(
+              model,
+              args.data,
+              false,
+              allocateEntityId,
+            );
             return query(args);
           },
           async updateManyAndReturn({ model, args, query }) {
-            prepare_entity_data(model, args.data, false);
+            await prepare_entity_data(
+              model,
+              args.data,
+              false,
+              allocateEntityId,
+            );
             return query(args);
           },
         },

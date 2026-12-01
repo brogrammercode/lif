@@ -30,7 +30,7 @@ export class AdminAuditRepository {
        ON CONFLICT (request_id) DO UPDATE SET request_id=EXCLUDED.request_id
        RETURNING id`,
       [
-        nextEntityId(),
+        await nextEntityId(this.db),
         data.request_id,
         data.actor_id,
         data.method,
@@ -60,7 +60,7 @@ export class AdminAuditRepository {
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
       ON CONFLICT (request_id) DO NOTHING`,
       [
-        nextEntityId(),
+        await nextEntityId(this.db),
         data.request_id,
         data.actor_id,
         data.method,

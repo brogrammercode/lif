@@ -1,3 +1,4 @@
+import { fixtureEntityId } from './fixture-entity-id.js';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { PostgresService } from '../database/postgres.service.js';
@@ -41,6 +42,7 @@ function fixture() {
     _count: { fields: 4, deliveries: 2 },
   };
   const query = async (sql: string, args: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM users WHERE'))
       return {
         rows: [{ role: state.role, status: 'ACTIVE', deleted_at: null }],
@@ -175,6 +177,7 @@ it('retention uses each record timestamp, batches its deletes and stops when ano
   let acquired = true;
   const tx = {
     query: async (sql: string, values: unknown[]) => {
+      if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
       calls.push({ sql, values });
       return { rows: acquired ? [{ admin_activity: 2, user_logs: 2 }] : [] };
     },

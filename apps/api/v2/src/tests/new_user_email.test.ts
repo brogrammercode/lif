@@ -1,3 +1,4 @@
+import { fixtureEntityId } from './fixture-entity-id.js';
 import { queue_partner_email } from '../infra/mail/partner_email.js';
 import { RegistrationEmailService } from '../features/admin_pending/registration-email.service.js';
 import type {
@@ -55,6 +56,7 @@ it('queues one private delivery per normalized admin email in the creation trans
   let queued: Prisma.NotificationCreateManyInput[] = [];
   const tx = {
     query: async (sql: string, args: unknown[]) => {
+      if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
       if (sql.startsWith('SELECT')) {
         assert.match(sql, /role='ADMIN' AND status='ACTIVE'/);
         assert.match(
@@ -136,6 +138,7 @@ function worker_fixture(active = true, claimable = true, partner = false) {
   };
   const database = {
     query: async (sql: string, args: unknown[] = []) => {
+      if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
       if (sql.includes('FROM notifications'))
         return { rows: await source.pending() };
       if (sql.includes('FROM partner_applications a JOIN users'))
@@ -229,6 +232,7 @@ for (const initialPoolFailure of [false, true])
       };
       const tx = {
         query: async (sql: string) => {
+          if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
           if (sql.startsWith('SELECT user_id FROM auth_accounts'))
             return { rows: linked ? [{ user_id: user.id }] : [] };
           if (
@@ -275,6 +279,7 @@ it('partner submission queues a normalized admin alert with a real review link a
   const rows: Prisma.NotificationCreateManyInput[] = [];
   const tx = {
     query: async (sql: string, args: unknown[] = []) => {
+      if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
       if (sql.includes('SELECT id,email FROM users'))
         return {
           rows: [
@@ -435,6 +440,7 @@ for (const lifecycle of [false, true]) {
           run({ query }),
       } as unknown as PostgresService;
       async function query(sql: string) {
+        if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
         if (sql.includes('FROM users'))
           return {
             rows: [{ role: 'ADMIN', status: 'ACTIVE', deleted_at: null }],
@@ -465,6 +471,8 @@ for (const lifecycle of [false, true]) {
         ) =>
           work({
             query: async (sql, values) => {
+              if (sql === 'SELECT next_entity_id() AS id')
+                return fixtureEntityId();
               if (sql.includes('pg_advisory')) return { rows: [] };
               if (sql.startsWith('SELECT status'))
                 return {

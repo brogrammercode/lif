@@ -91,7 +91,7 @@ export class AdminAuthRepository {
     request: SessionRequest,
     action: string,
   ) {
-    const id = nextEntityId();
+    const id = await nextEntityId(tx);
     await tx.query(
       `INSERT INTO sessions (id,user_id,refresh_token_hash,family_id,expires_at,user_agent,ip_address,updated_at)
         VALUES ($1,$2,$3,$4,$5,$6,$7,clock_timestamp())`,
@@ -167,7 +167,12 @@ export class AdminAuthRepository {
         await tx.query(
           `INSERT INTO auth_accounts (id,user_id,provider,provider_account_id,provider_email,updated_at)
            VALUES ($1,$2,'GOOGLE',$3,$4,clock_timestamp())`,
-          [nextEntityId(), user.id, identity.provider_account_id, email],
+          [
+            await nextEntityId(tx),
+            user.id,
+            identity.provider_account_id,
+            email,
+          ],
         );
       }
       const updated = await tx.query<AdminUser>(

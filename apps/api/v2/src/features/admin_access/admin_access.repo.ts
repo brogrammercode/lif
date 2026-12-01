@@ -129,7 +129,7 @@ export class AdminAccessRepository {
         : await tx.query<Account>(
             "INSERT INTO users (id,email,role,updated_at) VALUES ($1,$2,'ADMIN',clock_timestamp()) RETURNING " +
               accountColumns,
-            [nextEntityId(), email],
+            [await nextEntityId(tx), email],
           );
       const user = saved.rows[0]!;
       if (!existing)
@@ -146,7 +146,7 @@ export class AdminAccessRepository {
           granted_by_id=EXCLUDED.granted_by_id,granted_at=clock_timestamp(),
           revoked_at=NULL,revoked_by_id=NULL,
           updated_at=GREATEST(clock_timestamp(),admin_access.updated_at+INTERVAL '1 ms')`,
-        [nextEntityId(), user.id, previousRole, actor],
+        [await nextEntityId(tx), user.id, previousRole, actor],
       );
       await this.revokeMobileSessions(tx, user.id);
       await insertUserLog(tx, {

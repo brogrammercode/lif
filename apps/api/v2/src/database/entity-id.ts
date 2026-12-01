@@ -1,13 +1,8 @@
-﻿import { randomBytes } from 'node:crypto';
+import type { SqlClient } from './postgres.service.js';
 
-// Preserve timestamp ordering while distinguishing concurrent API instances.
-const instanceSuffix = randomBytes(8)
-  .readBigUInt64BE()
-  .toString()
-  .padStart(20, '0');
-let lastEntityId = 0;
-
-export function nextEntityId(): string {
-  lastEntityId = Math.max(Date.now(), lastEntityId + 1);
-  return String(lastEntityId) + instanceSuffix;
+export async function nextEntityId(db: SqlClient): Promise<string> {
+  const { rows } = await db.query<{ id: string }>(
+    'SELECT next_entity_id() AS id',
+  );
+  return rows[0]!.id;
 }

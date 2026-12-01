@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { config } from '../../core/config.js';
 import { AppError } from '../../core/error.js';
@@ -51,6 +51,8 @@ const order_schema = z.object({
 
 @Injectable()
 export class RazorpayWallet {
+  private readonly logger = new Logger(RazorpayWallet.name);
+
   get credential_mode() {
     return gateway_credential_mode();
   }
@@ -60,9 +62,10 @@ export class RazorpayWallet {
     schema: z.ZodType<T>,
     body?: unknown,
   ): Promise<T> {
-    let response: Response;
+    let status: number | undefined;
+    let failure = 'network';
     try {
-      response = await fetch(`https://api.razorpay.com/v1${path}`, {
+      const response = await fetch(`https://api.razorpay.com/v1${path}`, {
         method: body === undefined ? 'GET' : 'POST',
         signal: AbortSignal.timeout(8000),
         redirect: 'error',
@@ -72,10 +75,21 @@ export class RazorpayWallet {
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      if (response.ok) return schema.parse(await response.json());
-    } catch {
-      // Provider errors can contain credentials or payment data.
+      status = response.status;
+      failure = 'http';
+      if (response.ok) {
+        failure = 'invalid_response';
+        return schema.parse(await response.json());
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'TimeoutError')
+        failure = 'timeout';
     }
+    this.logger.warn({
+      operation: `${body === undefined ? 'GET' : 'POST'} /${path.split(/[/?]/)[1]}`,
+      status,
+      failure,
+    });
     throw new AppError(
       503,
       'WALLET_PROVIDER_UNAVAILABLE',
@@ -129,9 +143,16 @@ export class RazorpayWallet {
     const query = new URLSearchParams({ receipt, count: '2' });
     const result = await this.request(
       `/orders?${query}`,
-      z.object({ items: z.array(order_schema) }),
+      z
+        .object({
+          items: z.array(z.object({ receipt: z.unknown() }).passthrough()),
+        })
+        .transform(({ items }) =>
+          items.filter((order) => order.receipt === receipt),
+        )
+        .pipe(z.array(order_schema)),
     );
-    const matches = result.items.filter((order) => order.receipt === receipt);
+    const matches = result;
     if (matches.length > 1)
       throw new AppError(
         409,

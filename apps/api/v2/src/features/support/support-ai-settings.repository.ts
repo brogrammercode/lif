@@ -37,7 +37,7 @@ export class SupportAiSettingsRepository {
   async save(actor: string, input: SupportAiSettingsInput) {
     await this.db.transaction(async (tx) => {
       await requireActiveAdmin(tx, actor);
-      const updated = await tx.query(sql.update, [
+      const updated = await tx.query<{ id: string }>(sql.update, [
         input.version,
         input.enabled,
         input.model_id,
@@ -45,7 +45,7 @@ export class SupportAiSettingsRepository {
         input.minute_limit,
         input.account_context_enabled ?? null,
       ]);
-      if (!updated.rowCount) {
+      if (!updated.rows[0]) {
         throw new AppError(
           409,
           'SUPPORT_AI_SETTINGS_CHANGED',
@@ -54,7 +54,7 @@ export class SupportAiSettingsRepository {
       }
       await insertUserLog(tx, {
         actor_id: actor,
-        entity_id: 'default',
+        entity_id: updated.rows[0].id,
         entity_type: 'SupportAiSettings',
         action: 'UPDATE_SUPPORT_AI_SETTINGS',
         after_data: input,
@@ -85,7 +85,7 @@ export class SupportAiSettingsRepository {
         settings.daily_limit,
       ]);
       if (!reservation) return { status: 'QUOTA' } as const;
-      const id = nextEntityId();
+      const id = await nextEntityId(tx);
       await tx.query(sql.reserveCall, [
         id,
         settings.model_id,

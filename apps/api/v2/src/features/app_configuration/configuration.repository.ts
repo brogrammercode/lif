@@ -243,7 +243,7 @@ export class ConfigurationRepository {
         });
       }
       const result = await tx.query<FareRow>(saveFarePolicy, [
-        before?.id ?? nextEntityId(),
+        before?.id ?? (await nextEntityId(tx)),
         CONFIGURATION_KEY,
         actor,
         input.arrival_radius_m,
@@ -327,7 +327,7 @@ export class ConfigurationRepository {
         input.instructions,
       ];
       const result = await tx.query<ContactRow>(saveSupportContacts, [
-        before?.id ?? nextEntityId(),
+        before?.id ?? (await nextEntityId(tx)),
         CONFIGURATION_KEY,
         actor,
         ...fields.map((value) => value?.trim() || null),

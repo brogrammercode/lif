@@ -130,7 +130,7 @@ export class AuthRepository {
     const result = await tx.query<Session>(
       `INSERT INTO sessions (id,user_id,refresh_token_hash,expires_at,user_agent,ip_address,updated_at)
       VALUES ($1,$2,$3,$4,$5,$6,clock_timestamp()) RETURNING id,user_id,family_id,revoked_at,expires_at`,
-      [nextEntityId(), user, hash, expiry, userAgent, ip],
+      [await nextEntityId(tx), user, hash, expiry, userAgent, ip],
     );
     return result.rows[0]!;
   }
@@ -225,7 +225,7 @@ export class AuthRepository {
             `INSERT INTO users (id,email,first_name,last_name,avatar_url,updated_at)
           VALUES ($1,$2,$3,$4,$5,clock_timestamp()) RETURNING ${accountColumns}`,
             [
-              nextEntityId(),
+              await nextEntityId(tx),
               email,
               input.first_name,
               input.last_name,
@@ -238,7 +238,7 @@ export class AuthRepository {
           `INSERT INTO auth_accounts (id,user_id,provider,provider_account_id,provider_email,updated_at)
         VALUES ($1,$2,$3,$4,$5,clock_timestamp())`,
           [
-            nextEntityId(),
+            await nextEntityId(tx),
             row.id,
             provider,
             input.provider_account_id,

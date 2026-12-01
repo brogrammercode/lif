@@ -175,7 +175,7 @@ export class PartnerProgramService {
   ) {
     const app = await readApplication(tx, user_id, true);
     await tx.query(insertApplicationNotice, [
-      nextEntityId(),
+      await nextEntityId(tx),
       user_id,
       title,
       body,
@@ -643,7 +643,7 @@ export class PartnerProgramService {
             version: number;
             status: string;
           }>(insertApplication, [
-            nextEntityId(),
+            await nextEntityId(tx),
             user_id,
             input.contact_email,
             input.whatsapp_phone,
@@ -652,12 +652,14 @@ export class PartnerProgramService {
       if (!app) throw conflict();
       if (!old) {
         await tx.query(attachApplicationAssets, [user_id, app.id]);
-        const fields = definitions.map((definition) => ({
-          id: nextEntityId(),
-          requirement_id: definition.id,
-          definition,
-          value: values.get(definition.id) ?? null,
-        }));
+        const fields = await Promise.all(
+          definitions.map(async (definition) => ({
+            id: await nextEntityId(tx),
+            requirement_id: definition.id,
+            definition,
+            value: values.get(definition.id) ?? null,
+          })),
+        );
         await tx.query(insertApplicationFields, [
           app.id,
           JSON.stringify(fields),
@@ -675,7 +677,7 @@ export class PartnerProgramService {
         )
           continue;
         await tx.query(replaceApplicationAnswer, [
-          nextEntityId(),
+          await nextEntityId(tx),
           app.id,
           definition.id,
           JSON.stringify(definition),
@@ -774,7 +776,7 @@ export class PartnerProgramService {
       )
         throw conflict();
       await tx.query(requestApplicationSelfie, [
-        nextEntityId(),
+        await nextEntityId(tx),
         id,
         LIVE_SELFIE_ID,
         JSON.stringify(LIVE_SELFIE),
@@ -878,7 +880,7 @@ export class PartnerProgramService {
       if (!document || document.version !== input.document_version)
         throw conflict();
       await tx.query(saveConfirmation, [
-        nextEntityId(),
+        await nextEntityId(tx),
         app.id,
         JSON.stringify(document),
         input.signature_name,
@@ -938,8 +940,8 @@ export class PartnerProgramService {
       if (!updated) throw conflict();
       if (approved)
         await tx.query(initiateAgreementDeliveries, [
-          nextEntityId(),
-          nextEntityId(),
+          await nextEntityId(tx),
+          await nextEntityId(tx),
           id,
         ]);
       await this.audit(tx, actor_id, id, 'REVIEW_PARTNER_CONFIRMATION', {
@@ -1151,7 +1153,7 @@ export class PartnerProgramService {
       const {
         rows: [asset],
       } = await tx.query<AssetMetadata>(insertPartnerAsset, [
-        nextEntityId(),
+        await nextEntityId(tx),
         owner_id,
         current?.id ?? null,
         purpose,
@@ -1204,7 +1206,7 @@ export class PartnerProgramService {
         throw fail(
           'An activation code must be issued before recording its delivery.',
         );
-      await tx.query(recordActivationShare, [nextEntityId(), id]);
+      await tx.query(recordActivationShare, [await nextEntityId(tx), id]);
       await this.audit(tx, actor_id, id, 'MANUALLY_SHARE_PARTNER_ACTIVATION');
       return { recorded: true };
     }, transaction_options);
@@ -1231,7 +1233,10 @@ export class PartnerProgramService {
         throw fail(
           'The applicant must sign in after final approval before their activation code can be sent.',
         );
-      const result = await tx.query(queueActivationEmail, [nextEntityId(), id]);
+      const result = await tx.query(queueActivationEmail, [
+        await nextEntityId(tx),
+        id,
+      ]);
       if (!result.rowCount)
         throw new AppError(
           409,
@@ -1316,7 +1321,7 @@ export class PartnerProgramService {
           return {
             error: 'This account changed. Sign in again before continuing.',
           };
-        await tx.query(verifyDriverProfile, [nextEntityId(), user_id]);
+        await tx.query(verifyDriverProfile, [await nextEntityId(tx), user_id]);
         await tx.query(reinstateReturningDriver, [user_id]);
         await tx.query(activateApplication, [app.id]);
         await this.audit(tx, user_id, app.id, 'ACTIVATE_PARTNER_DRIVER');

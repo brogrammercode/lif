@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { nextEntityId } from '../src/database/entity-id.js';
+
 const MODELS = new Map(
   Prisma.dmmf.datamodel.models.map((model) => [model.name, model]),
 );
@@ -9,11 +9,12 @@ const records = (value: unknown): Record<string, unknown>[] =>
       item !== null && typeof item === 'object' && !Array.isArray(item),
   );
 
-export const prepare_entity_data = (
+export const prepare_entity_data = async (
   modelName: string,
   value: unknown,
   creating: boolean,
-): void => {
+  allocate: () => Promise<string>,
+): Promise<void> => {
   const model = MODELS.get(modelName);
   if (!model) return;
   for (const data of records(value)) {
@@ -24,25 +25,50 @@ export const prepare_entity_data = (
         (field) => field.name === 'id' && field.type === 'String',
       )
     ) {
-      data.id = nextEntityId();
+      data.id = await allocate();
     }
     for (const relation of model.fields.filter(
       (field) => field.kind === 'object' && field.relationName,
     )) {
       for (const operation of records(data[relation.name])) {
-        prepare_entity_data(relation.type, operation.create, true);
+        await prepare_entity_data(
+          relation.type,
+          operation.create,
+          true,
+          allocate,
+        );
         for (const batch of records(operation.createMany))
-          prepare_entity_data(relation.type, batch.data, true);
+          await prepare_entity_data(relation.type, batch.data, true, allocate);
         for (const entry of records(operation.connectOrCreate))
-          prepare_entity_data(relation.type, entry.create, true);
+          await prepare_entity_data(
+            relation.type,
+            entry.create,
+            true,
+            allocate,
+          );
         for (const entry of records(operation.upsert)) {
-          prepare_entity_data(relation.type, entry.create, true);
-          prepare_entity_data(relation.type, entry.update, false);
+          await prepare_entity_data(
+            relation.type,
+            entry.create,
+            true,
+            allocate,
+          );
+          await prepare_entity_data(
+            relation.type,
+            entry.update,
+            false,
+            allocate,
+          );
         }
         for (const entry of records(operation.update))
-          prepare_entity_data(relation.type, entry.data ?? entry, false);
+          await prepare_entity_data(
+            relation.type,
+            entry.data ?? entry,
+            false,
+            allocate,
+          );
         for (const entry of records(operation.updateMany))
-          prepare_entity_data(relation.type, entry.data, false);
+          await prepare_entity_data(relation.type, entry.data, false, allocate);
       }
     }
   }

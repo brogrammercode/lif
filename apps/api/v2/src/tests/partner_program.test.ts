@@ -1,3 +1,4 @@
+import { fixtureEntityId } from './fixture-entity-id.js';
 import type { PostgresService } from '../database/postgres.service.js';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
@@ -77,6 +78,7 @@ function fixture() {
     size: number;
   }[] = [];
   const query = async (sql: string, args: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     const result = (rows: unknown[] = [], rowCount = rows.length) => ({
       rows,
       rowCount,
@@ -350,6 +352,7 @@ for (const role of ['DRIVER', 'ADMIN', 'SUPPORT'] as const) {
     };
     const tx = {
       query: async (sql: string, values: unknown[] = []) => {
+        if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
         const rows: unknown[] = [];
         if (sql.includes('FROM users WHERE'))
           rows.push({
@@ -433,6 +436,7 @@ for (const operation of ['create-field', 'enable-category'] as const) {
     const changedAt = new Date('2026-10-18T00:00:00.000Z');
     const tx = {
       query: async (sql: string) => {
+        if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
         if (sql.includes('FROM users'))
           return {
             rows: [{ role: 'ADMIN', status: 'ACTIVE', deleted_at: null }],
@@ -485,6 +489,7 @@ for (const operation of ['create-field', 'enable-category'] as const) {
 it('only the first fresh login after final approval generates an activation code', async () => {
   const f = fixture();
   const query = async (sql: string, params: unknown[] = []) => {
+    if (sql === 'SELECT next_entity_id() AS id') return fixtureEntityId();
     if (sql.includes('FROM users'))
       return { rows: [{ role: 'RIDER', status: 'ACTIVE', deleted_at: null }] };
     if (sql.includes('FROM partner_applications')) return { rows: [f.app] };

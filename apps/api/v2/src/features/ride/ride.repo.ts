@@ -123,7 +123,7 @@ export class RideRepository {
           CATEGORY_MESSAGES.UNAVAILABLE,
         );
       const first = calculations[0]!;
-      const id = nextEntityId();
+      const id = await nextEntityId(tx);
       await tx.query(
         `INSERT INTO rides (id,rider_id,status,pickup_address,pickup_latitude,pickup_longitude,
           dropoff_address,dropoff_latitude,dropoff_longitude,rider_note,estimated_distance_m,estimated_duration_s,currency,updated_at)
@@ -147,7 +147,7 @@ export class RideRepository {
         `INSERT INTO ride_routes (id,ride_id,provider,distance_m,duration_s,route_data,updated_at)
         VALUES ($1,$2,$3,$4,$5,$6::jsonb,clock_timestamp())`,
         [
-          nextEntityId(),
+          await nextEntityId(tx),
           id,
           ROUTE_PROVIDER,
           first.distance_m,
@@ -164,7 +164,12 @@ export class RideRepository {
         DEFAULT_CURRENCY,
         expires,
         JSON.stringify(
-          calculations.map((item) => ({ ...item, id: nextEntityId() })),
+          await Promise.all(
+            calculations.map(async (item) => ({
+              ...item,
+              id: await nextEntityId(tx),
+            })),
+          ),
         ),
       ]);
       const ride = await tx.query<RideRow>(
@@ -292,7 +297,7 @@ export class RideRepository {
       const parts = await this.tripParts(tx, ride.id);
       await tx.query(
         "INSERT INTO ride_events (id,ride_id,actor_id,event_type,updated_at) VALUES ($1,$2,$3,'SEARCH_STARTED',clock_timestamp())",
-        [nextEntityId(), ride.id, user],
+        [await nextEntityId(tx), ride.id, user],
       );
       await insertUserLog(tx, {
         actor_id: user,
@@ -415,7 +420,7 @@ export class RideRepository {
         `INSERT INTO reviews (id,ride_id,reviewer_id,reviewee_id,score,comment,updated_at)
           VALUES ($1,$2,$3,$4,$5,$6,clock_timestamp()) RETURNING *`,
         [
-          nextEntityId(),
+          await nextEntityId(tx),
           id,
           user,
           input.reviewee_id,

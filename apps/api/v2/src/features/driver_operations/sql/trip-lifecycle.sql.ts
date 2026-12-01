@@ -37,7 +37,13 @@ export async function recordTripEvent(
   await tx.query(
     `INSERT INTO ride_events (id,ride_id,actor_id,event_type,metadata,updated_at)
     VALUES ($1,$2,$3,$4,$5::jsonb,clock_timestamp())`,
-    [nextEntityId(), rideId, actorId, eventType, JSON.stringify(metadata)],
+    [
+      await nextEntityId(tx),
+      rideId,
+      actorId,
+      eventType,
+      JSON.stringify(metadata),
+    ],
   );
 }
 
@@ -51,6 +57,6 @@ export async function notifyTripParticipant(
   await tx.query(
     `INSERT INTO notifications (id,user_id,type,title,body,data,updated_at)
     VALUES ($1,$2,'RIDE_UPDATE',$3,$4,jsonb_build_object('ride_id',$5::text),clock_timestamp())`,
-    [nextEntityId(), userId, title, body, rideId],
+    [await nextEntityId(tx), userId, title, body, rideId],
   );
 }
