@@ -10,4 +10,6 @@ The Payout settings dialog accepts a cadence and optional next date. A chosen da
 
 For every new scheduled task, add a service method and register it in `CronJobs.run()`. The existing daily route remains the only scheduler entry point.
 
+The dispatcher also calls `EngagementService.refreshLeaderboard()` for rider and driver standings. Each run replaces the live weekly window and refreshes the active month and year. It finalizes any month or year crossed since the last successful run and leaves earlier archives intact. The first run backfills completed-ride history. A failed refresh keeps the last publication, and an advisory lock prevents overlapping refreshes.
+
 Production verification is pending deployment. Set `CRON_SECRET` in the Vercel API project if missing. The 05:00 IST schedule uses Vercel Hobby's hourly delivery precision. [Vercel cron timing](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)

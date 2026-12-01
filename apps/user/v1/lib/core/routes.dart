@@ -23,6 +23,7 @@ import 'package:user/features/driver_vehicles/pages/driver_trip_page.dart';
 import 'package:user/features/partner_program/pages/partner_program_page.dart';
 import 'package:user/features/partner_program/pages/activation_page.dart';
 import 'package:user/features/partner_program/pages/driver_home_page.dart';
+import 'package:user/features/engagement/pages/leaderboard_page.dart';
 
 class AppRoutes {
   static const String login = '/login';
@@ -35,6 +36,7 @@ class AppRoutes {
   static const String rideDetail = '/ride-detail';
   static const String savedPlaces = '/saved-places';
   static const String notifications = '/notifications';
+  static const String leaderboard = '/leaderboard';
   static const String emergencyContacts = '/emergency-contacts';
   static const String support = '/support';
   static const String supportTicket = '/support-ticket';
@@ -65,6 +67,7 @@ class AppRoutes {
     rideDetail: (context) => const RideDetailPage(),
     savedPlaces: (context) => const SavedPlacesPage(),
     notifications: (context) => const NotificationsPage(),
+    leaderboard: (context) => const LeaderboardPage(),
     emergencyContacts: (context) => const EmergencyContactsPage(),
     support: (context) {
       final arguments = ModalRoute.of(context)?.settings.arguments;

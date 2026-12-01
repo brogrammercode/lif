@@ -9,6 +9,7 @@ import type { Request, Response } from 'express';
 import { concatMap } from 'rxjs';
 import {
   AdminAuditService,
+  audit_read_after_response,
   should_audit_admin,
 } from './admin_audit.service.js';
 
@@ -18,7 +19,7 @@ export class AdminAuditInterceptor implements NestInterceptor {
   async intercept(context: ExecutionContext, next: CallHandler) {
     const request = context.switchToHttp().getRequest<Request>();
     const audited = should_audit_admin(request);
-    if (!audited) return next.handle();
+    if (!audited || audit_read_after_response(request)) return next.handle();
     if (
       audited &&
       !is_pending_poll(request.method, request.originalUrl || request.path)

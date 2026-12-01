@@ -1,7 +1,7 @@
 name: user
 description: 1more user app.
 publish_to: "none"
-version: 0.1.26+26
+version: 0.1.27+27
 
 environment:
   sdk: ^3.10.4
@@ -57,6 +57,8 @@ flutter:
     - assets/images/ride_car_marker.png
     - assets/images/ride_map_pin.png
     - assets/images/location_access.png
+    - assets/images/support-mascot.png
+    - assets/images/demo-promotional-banners.jpg
     - assets/videos/driver_search_animation.mp4
     - assets/videos/login-background.mp4
     - assets/videos/splash.mp4

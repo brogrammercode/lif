@@ -179,12 +179,14 @@ class SolidSurface extends StatelessWidget {
 
 class SolidIconButton extends StatelessWidget {
   final IconData icon;
+  final Widget? iconContent;
   final String tooltip;
   final VoidCallback? onPressed;
   final bool dark;
   const SolidIconButton({
     super.key,
     required this.icon,
+    this.iconContent,
     required this.tooltip,
     required this.onPressed,
     this.dark = false,
@@ -199,7 +201,7 @@ class SolidIconButton extends StatelessWidget {
       minimumSize: const Size(44, 44),
       padding: const EdgeInsets.all(10),
     ),
-    icon: Icon(icon, size: 20),
+    icon: iconContent ?? Icon(icon, size: 20),
   );
 }
 

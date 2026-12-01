@@ -1,3 +1,4 @@
+import 'package:user/features/support/widgets/support_mascot.dart';
 import 'package:user/features/rides/widgets/ride_payment_panel.dart';
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/features/rides/widgets/ride_history_layout.dart';
@@ -434,7 +435,7 @@ class _RiderTripState extends State<RideDetailPage>
           IconButton(
             tooltip: 'Safety & help',
             onPressed: _controller.data == null ? null : _safety,
-            icon: const Icon(Icons.health_and_safety_outlined),
+            icon: const SupportMascot(),
           ),
           IconButton(
             tooltip: 'Refresh ride',
@@ -497,7 +498,7 @@ class _RiderTripState extends State<RideDetailPage>
             tooltip: 'Trip support',
             color: Colors.white,
             onPressed: _safety,
-            icon: const Icon(Icons.help_outline, size: 20),
+            icon: const SupportMascot(),
           );
     final summary = data == null
         ? (_controller.error == null
@@ -795,7 +796,11 @@ class _RiderTripState extends State<RideDetailPage>
         onRefresh: _load,
         statusStrip: RideArrivalStrip(
           label: 'Ride payment',
-          value: rideMoney(_controller.trip['final_fare']),
+          value: rideMoney(
+            rideMap(_controller.data?['payment'])['amount'] ??
+                _controller.trip['coupon_payable'] ??
+                _controller.trip['final_fare'],
+          ),
         ),
         panel: Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),

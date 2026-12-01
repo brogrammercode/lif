@@ -1,5 +1,6 @@
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/features/support/controllers/support_contact_controller.dart';
+import 'package:user/features/support/widgets/support_mascot.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:user/components/ui/app_page.dart';
@@ -151,11 +152,7 @@ class _SupportContactCardState extends State<SupportContactCard> {
           children: [
             const Row(
               children: [
-                Icon(
-                  Icons.contact_support_outlined,
-                  size: 21,
-                  color: GlassTokens.accent,
-                ),
+                SupportMascot(size: 26),
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(

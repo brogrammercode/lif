@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:user/features/support/widgets/support_mascot.dart';
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/components/ui/app_page.dart';
 import 'package:user/components/ui/app_skeleton.dart';
@@ -385,11 +386,7 @@ class _SupportTicketPageState extends State<SupportTicketPage> {
                   photo: agent?['agent_avatar_url'] as String?,
                 )
               else
-                const Icon(
-                  Icons.support_agent_rounded,
-                  size: 17,
-                  color: RideTokens.muted,
-                ),
+                const SupportMascot(size: 23),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
@@ -654,17 +651,7 @@ class _SupportMessageBubble extends StatelessWidget {
                     photo: message['agent_avatar_url'] as String?,
                   )
                 else
-                  CircleAvatar(
-                    radius: 11,
-                    backgroundColor: assistant
-                        ? const Color(0xFFECEFFF)
-                        : const Color(0xFFF0F1F3),
-                    child: Icon(
-                      Icons.support_agent_rounded,
-                      size: 14,
-                      color: assistant ? RideTokens.accent : RideTokens.ink,
-                    ),
-                  ),
+                  const SupportMascot(size: 25),
                 const SizedBox(width: 7),
               ],
               Flexible(
@@ -872,7 +859,7 @@ class _SupportAvatar extends StatelessWidget {
           ? NetworkImage(uri.toString())
           : null,
       child: initials.isEmpty
-          ? const Icon(Icons.support_agent_rounded, size: 14)
+          ? const SupportMascot(size: 22)
           : Text(
               initials,
               style: const TextStyle(

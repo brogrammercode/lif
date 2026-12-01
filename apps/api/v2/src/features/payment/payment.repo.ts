@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AppError } from '../../core/error.js';
+import { ridePayable } from '../engagement/sql/ride-coupon.sql.js';
 import {
   PostgresService,
   type SqlClient,
@@ -158,7 +159,7 @@ export class PaymentRepository {
     this.db.transaction(async (tx) => {
       await this.lock(tx, 720044, input.ride_id);
       const rideResult = await tx.query<CheckoutRide>(
-        `SELECT r.id,r.status,r.final_fare,r.currency,
+        `SELECT r.id,r.status,${ridePayable} AS final_fare,r.currency,
           (SELECT category_snapshot FROM fare_quotes WHERE ride_id=r.id AND selected_at IS NOT NULL LIMIT 1) AS snapshot
         FROM rides r WHERE r.id=$1 AND r.rider_id=$2`,
         [input.ride_id, user],

@@ -43,6 +43,9 @@ type Ride = {
   actual_duration_s: number | null;
   estimated_fare: string | null;
   final_fare: string | null;
+  coupon_id?: string | null;
+  coupon_payable?: string | null;
+  discount_amount?: string | null;
   currency: string;
   created_at: Date;
   updated_at: Date;

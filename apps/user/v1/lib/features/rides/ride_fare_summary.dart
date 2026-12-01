@@ -25,6 +25,7 @@ class RideFareSummary {
   double? get quote =>
       _money(trip['estimated_fare'] ?? rideMap(trip['quote'])['total_fare']);
   double? get fare => _money(trip['final_fare']);
+  double? get discountedFare => _money(trip['coupon_payable']);
   double? get recordedCollection => _money(payment['amount']);
   bool get noRideCharge =>
       waived ||
@@ -36,7 +37,7 @@ class RideFareSummary {
       ? 0
       : received || paymentStatus == 'PARTIALLY_REFUNDED'
       ? recordedCollection ?? fare ?? quote
-      : fare ?? quote;
+      : discountedFare ?? fare ?? quote;
   String get primaryLabel => refunded
       ? 'Net ride fare'
       : waived
@@ -45,6 +46,8 @@ class RideFareSummary {
       ? 'Ride fare collected'
       : received
       ? 'Recorded collection'
+      : discountedFare != null
+      ? 'Amount due'
       : fare != null
       ? 'Final ride fare'
       : 'Quoted fare';

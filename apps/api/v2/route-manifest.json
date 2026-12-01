@@ -1,5 +1,85 @@
 [
   {
+    "feature": "admin_leaderboard",
+    "handler": "list",
+    "method": "get",
+    "path": "admin/leaderboard",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "ride_coupon",
+    "handler": "list",
+    "method": "get",
+    "path": "rides/:id/coupons",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "ride_coupon",
+    "handler": "choose",
+    "method": "patch",
+    "path": "rides/:id/coupon",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_promotional_offer",
+    "handler": "accounts",
+    "method": "get",
+    "path": "admin/promotional-offers/:id/accounts",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "engagement",
+    "handler": "home",
+    "method": "get",
+    "path": "engagement/home",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "engagement",
+    "handler": "leaderboard",
+    "method": "get",
+    "path": "engagement/leaderboard",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_promotional_offer",
+    "handler": "list",
+    "method": "get",
+    "path": "admin/promotional-offers",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_promotional_offer",
+    "handler": "create",
+    "method": "post",
+    "path": "admin/promotional-offers",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_promotional_offer",
+    "handler": "update",
+    "method": "patch",
+    "path": "admin/promotional-offers/:id",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_promotional_offer",
+    "handler": "upload",
+    "method": "post",
+    "path": "admin/promotional-offers/:id/images",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
     "feature": "vehicle_catalog",
     "handler": "brands",
     "method": "get",

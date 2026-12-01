@@ -15,6 +15,7 @@ import 'package:user/core/network/api_result.dart';
 import 'package:user/core/routes.dart';
 import 'package:user/features/support/models/support_entry_point.dart';
 import 'package:user/features/support/widgets/context_support_action.dart';
+import 'package:user/features/support/widgets/support_mascot.dart';
 import 'package:user/features/driver_operations/driver_operations.repo.dart';
 import 'package:user/features/driver_operations/widgets/driver_glass.dart';
 import 'package:user/features/driver_operations/pages/trip_start_qr_scanner_page.dart';
@@ -309,6 +310,7 @@ class _TripActionsPanelState extends State<TripActionsPanel> {
                 SolidIconButton(
                   dark: true,
                   icon: Icons.help_outline_rounded,
+                  iconContent: const SupportMascot(size: 20),
                   tooltip: 'Ride support',
                   onPressed: () => _openSupport(driver),
                 ),

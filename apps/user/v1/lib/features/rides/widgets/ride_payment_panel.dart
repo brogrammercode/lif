@@ -8,6 +8,8 @@ import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/core/network/api_result.dart';
 import 'package:user/core/state/data_source_scope.dart';
 import 'package:user/features/driver_operations/driver_operations.repo.dart';
+import 'package:user/features/engagement/widgets/home_engagement.dart';
+import 'package:user/features/rides/controllers/checkout_coupon_controller.dart';
 import 'package:user/features/rides/controllers/ride_payment_controller.dart';
 import 'package:user/features/rides/ride_display.dart';
 import 'package:user/features/rides/widgets/rider_flow_components.dart';
@@ -36,11 +38,28 @@ class RidePaymentPanel extends StatefulWidget {
 }
 
 class _RidePaymentPanelState extends State<RidePaymentPanel> {
+  late final _coupons = CheckoutCouponController(
+    widget.repository,
+    widget.rideId,
+  );
   bool _open = false;
+  String? _visibleCoupon;
   String? _promptedMethod;
   bool get _driver => widget.data['is_driver'] == true;
   Map<String, dynamic> get _payment => rideMap(widget.data['payment']);
   String? get _method => _payment['method'] as String?;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_coupons.load());
+  }
+
+  @override
+  void dispose() {
+    _coupons.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -52,12 +71,26 @@ class _RidePaymentPanelState extends State<RidePaymentPanel> {
   void didUpdateWidget(covariant RidePaymentPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     _promptDriver();
+    if (rideMap(oldWidget.data['trip'])['coupon_id'] !=
+            rideMap(widget.data['trip'])['coupon_id'] ||
+        rideMap(oldWidget.data['payment'])['method'] != _method ||
+        rideMap(oldWidget.data['payment'])['status'] != _payment['status'] ||
+        rideMap(oldWidget.data['payment'])['amount'] != _payment['amount']) {
+      unawaited(_coupons.load());
+    }
   }
 
   void _promptDriver() {
-    if (!_driver || _promptedMethod == (_method ?? '') || _open) return;
+    if (!_driver ||
+        _method == null ||
+        _promptedMethod == _method ||
+        _open ||
+        _coupons.busy) {
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted &&
+          _method != null &&
           !_open &&
           ModalRoute.isCurrentOf(context) == true &&
           _promptedMethod != (_method ?? '')) {
@@ -68,7 +101,7 @@ class _RidePaymentPanelState extends State<RidePaymentPanel> {
   }
 
   Future<void> _show([String? method]) async {
-    if (_open) return;
+    if (_open || _coupons.busy) return;
     _open = true;
     final controller = RidePaymentController(
       repository: widget.repository,
@@ -95,6 +128,7 @@ class _RidePaymentPanelState extends State<RidePaymentPanel> {
         ),
       );
       if (mounted) await widget.onChanged();
+      if (mounted) unawaited(_coupons.load());
     } finally {
       controller.dispose();
       _open = false;
@@ -120,12 +154,85 @@ class _RidePaymentPanelState extends State<RidePaymentPanel> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _coupons,
+    builder: (context, _) => _buildPayment(context),
+  );
+
+  Future<void> _chooseCoupon(String? id) async {
+    try {
+      await _coupons.choose(id);
+      if (mounted) await widget.onChanged();
+    } catch (error) {
+      if (mounted) showAppError(context, ApiResult.errorMessage(error));
+    }
+  }
+
+  Widget _couponCard(Map<String, dynamic> coupon, bool applied) {
+    final images = (coupon['images'] as List? ?? const [])
+        .whereType<String>()
+        .toList();
+    final title = '${coupon['title']}';
+    final discount = rideNumber(coupon['discount_amount']) ?? 0;
+    return SolidSurface(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PromotionImageGallery(images: images, title: title),
+          SwitchListTile.adaptive(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+            title: Text(
+              title,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            ),
+            subtitle: Text('Save ${rideMoney(discount)}'),
+            value: applied,
+            onChanged: _coupons.editable
+                ? (checked) => unawaited(
+                    _chooseCoupon(checked ? '${coupon['id']}' : null),
+                  )
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _browseCoupons(List<Map<String, dynamic>> options) async {
+    final choice = await showSolidActionSheet<String>(
+      context: context,
+      title: 'Ride coupons',
+      actions: [
+        for (final option in options)
+          SolidSheetAction(
+            value: '${option['id']}',
+            label:
+                '${option['title']} · Save ${rideMoney(option['discount_amount'])}',
+            icon: Icons.local_offer_outlined,
+          ),
+      ],
+    );
+    if (choice != null && mounted) setState(() => _visibleCoupon = choice);
+  }
+
+  Widget _buildPayment(BuildContext context) {
+    final appliedCoupon = _coupons.applied;
+    final coupons = [
+      if (appliedCoupon.isNotEmpty) appliedCoupon,
+      for (final offer in _coupons.offers)
+        if (offer['id'] != appliedCoupon['id']) offer,
+    ];
+    final featured =
+        coupons.where((offer) => offer['id'] == _visibleCoupon).firstOrNull ??
+        coupons.firstOrNull;
     final options = rideMap(widget.data['payment_options']);
     final balance = int.tryParse('${options['wallet_available_paise']}');
     final providerManaged = _payment['provider_managed'] == true;
     final currencyAmount =
+        _coupons.payable ??
         rideNumber(_payment['amount']) ??
+        rideNumber(rideMap(widget.data['trip'])['coupon_payable']) ??
         rideNumber(rideMap(widget.data['trip'])['final_fare']) ??
         0;
     final short = balance != null && balance < (currencyAmount * 100).round();
@@ -140,8 +247,23 @@ class _RidePaymentPanelState extends State<RidePaymentPanel> {
       mainAxisSize: MainAxisSize.min,
       spacing: 10,
       children: [
+        if (featured != null)
+          _couponCard(featured, featured['id'] == appliedCoupon['id']),
+        if (coupons.length > 1)
+          TextButton(
+            onPressed: _coupons.busy ? null : () => _browseCoupons(coupons),
+            child: const Text('Browse coupons'),
+          ),
+        if (_coupons.applied.isNotEmpty)
+          Text(
+            'Amount to pay: ${rideMoney(currencyAmount)}',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+          ),
         if (_driver || providerManaged)
-          SolidButton(text: 'View payment progress', onPressed: () => _show())
+          SolidButton(
+            text: 'View payment progress',
+            onPressed: _coupons.busy ? null : () => _show(),
+          )
         else ...[
           const Text(
             'Choose a payment method',
@@ -151,13 +273,15 @@ class _RidePaymentPanelState extends State<RidePaymentPanel> {
             'Cash',
             'Pay your driver directly',
             Icons.payments_outlined,
-            options['cash'] == true ? () => _show('CASH') : null,
+            options['cash'] == true && !_coupons.busy
+                ? () => _show('CASH')
+                : null,
           ),
           _methodTile(
             'UPI',
             'Pay securely with Razorpay',
             Icons.qr_code_2,
-            options['razorpay_upi'] == true && canSelectUpi
+            options['razorpay_upi'] == true && canSelectUpi && !_coupons.busy
                 ? () => _show('UPI')
                 : null,
           ),
@@ -165,7 +289,9 @@ class _RidePaymentPanelState extends State<RidePaymentPanel> {
             'Wallet',
             balance == null ? null : 'Balance ${rideMoney(balance / 100)}',
             Icons.account_balance_wallet_outlined,
-            options['wallet'] == true && !short ? () => _show('WALLET') : null,
+            options['wallet'] == true && !short && !_coupons.busy
+                ? () => _show('WALLET')
+                : null,
           ),
           if (!demo && options['wallet'] == true && short)
             TextButton(

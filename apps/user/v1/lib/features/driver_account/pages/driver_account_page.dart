@@ -1,6 +1,7 @@
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/features/driver_account/controllers/driver_account_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:user/features/support/widgets/support_mascot.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:user/components/ui/app_page.dart';
 import 'package:user/components/ui/glass_chip.dart';
@@ -116,9 +117,11 @@ class _DriverAccountState extends State<DriverAccountPage>
     String title,
     String route, {
     required IconData icon,
+    Widget? leading,
     required String subtitle,
   }) => DriverLinkTile(
     icon: icon,
+    leading: leading,
     title: title,
     subtitle: subtitle,
     onTap: () async {
@@ -532,7 +535,8 @@ class _DriverAccountState extends State<DriverAccountPage>
       _link(
         'Support requests',
         AppRoutes.support,
-        icon: Icons.support_agent_rounded,
+        icon: Icons.chat_bubble_outline,
+        leading: const SupportMascot(size: 38),
         subtitle: 'Configured channels and your persisted requests',
       ),
       const SizedBox(height: 12),

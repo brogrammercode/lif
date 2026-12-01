@@ -58,7 +58,9 @@ class RidePaymentController extends FeatureController {
       data['direct_collection_allowed'] != false &&
       !resolved;
   int get amount =>
+      int.tryParse('${provider['amount_paise']}') ??
       ((rideNumber(payment['amount']) ??
+                  rideNumber(rideMap(data['trip'])['coupon_payable']) ??
                   rideNumber(rideMap(data['trip'])['final_fare']) ??
                   0) *
               100)
@@ -87,8 +89,6 @@ class RidePaymentController extends FeatureController {
   }
 
   Future<void> payWallet() async {
-    final next = await repository.payment(rideId, 'WALLET');
-    update(() => data = next);
     if (resolved) return;
     await repository.payWithWallet(rideId);
     await refresh();

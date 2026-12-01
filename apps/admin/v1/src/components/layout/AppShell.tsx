@@ -35,6 +35,7 @@ import { UsersNavigation } from "../../modules/users/UsersNavigation";
 import { USERS_PATH, personalPath } from "../../modules/users/users.constant";
 import { userName, isDriverAccount } from "../../modules/users/users.type";
 import { ADMIN_ACCESS_PATH } from "../../modules/admin-access/admin-access.constant";
+import { leaderboardPeriods } from "../../modules/engagement/leaderboard.routes";
 
 export function AppShell() {
   const usersSection = Boolean(useMatch("/users/*"));
@@ -51,6 +52,7 @@ function WorkspaceShell() {
   const { user } = useAuth();
   const usersSection = Boolean(useMatch("/users/*"));
   const adminSection = Boolean(useMatch("/admin/*"));
+  const leaderboardSection = Boolean(useMatch("/app/leaderboard/*"));
   const supportSection = Boolean(useMatch("/support/*"));
   const supportConfigure = Boolean(useMatch(SUPPORT_CONFIGURE_PATH + "/*"));
   const supportSectionName = supportConfigure ? "Configure" : "Help Desk";
@@ -284,6 +286,11 @@ function WorkspaceShell() {
               <span>User</span>
               <Icon name="chevronRight" size={14} />
             </PendingNavLink>
+            <NavLink to="/app/leaderboard" className="secondary-nav-item">
+              <Icon name="app" size={19} />
+              <span>Leaderboard</span>
+              <Icon name="chevronRight" size={14} />
+            </NavLink>
           </nav>
         )}
         <div className="secondary-bottom">
@@ -325,7 +332,9 @@ function WorkspaceShell() {
                       : "Requirements"
                     : adminSection
                       ? "Access"
-                      : "User"}
+                      : leaderboardSection
+                        ? "Leaderboard"
+                        : "User"}
             </span>
           </nav>
           <div className="header-account">
@@ -358,7 +367,9 @@ function WorkspaceShell() {
                     : "Requirement settings"
                   : adminSection
                     ? "Access settings"
-                    : "User settings"
+                    : leaderboardSection
+                      ? "Leaderboard periods"
+                      : "User settings"
           }
         >
           {usersSection ? (
@@ -476,6 +487,12 @@ function WorkspaceShell() {
                 Registration emails
               </PendingNavLink>
             </>
+          ) : leaderboardSection ? (
+            leaderboardPeriods.map((period) => (
+              <NavLink key={period} to={`/app/leaderboard/${period}`}>
+                {period.charAt(0).toUpperCase() + period.slice(1)}
+              </NavLink>
+            ))
           ) : (
             <>
               <NavLink to={WORKSPACE_PATH}>Vehicle Categories</NavLink>
@@ -488,6 +505,8 @@ function WorkspaceShell() {
                 Vehicle Models
               </PendingNavLink>
               <NavLink to="/app/user/fare-policy">Fare Policy</NavLink>
+              <NavLink to="/app/user/banner">Banner</NavLink>
+              <NavLink to="/app/user/coupon">Coupon</NavLink>
               <NavLink to="/app/user/payouts">Payouts</NavLink>
               <PendingNavLink
                 to="/app/user/ride-reviews"

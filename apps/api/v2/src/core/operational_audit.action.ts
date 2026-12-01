@@ -164,6 +164,10 @@ export const OPERATIONAL_ACTIONS = [
   ['GET', 'me/notifications', 'View account notifications'],
   ['POST', 'me/notifications/:id/read', 'Notification marked as read'],
   ['GET', 'support/configuration', 'View support contacts'],
+  ['GET', 'engagement/home', 'View home streak and offers'],
+  ['GET', 'engagement/leaderboard', 'View ride streak leaderboard'],
+  ['GET', 'rides/:id/coupons', 'View ride coupons'],
+  ['PATCH', 'rides/:id/coupon', 'Choose a ride coupon'],
   ['GET', 'support/faqs', 'View published support FAQs'],
   [
     'PATCH',

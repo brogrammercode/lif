@@ -12,6 +12,7 @@ export const rideColumns = `r.*,
   trim_scale(r.final_fare)::text AS final_fare`;
 
 export const rideParticipants = `${receiptDriver} AS driver,${receiptVehicle} AS vehicle,
+  coupon.payable_amount::text AS coupon_payable,coupon.discount_amount::text AS discount_amount,
   CASE WHEN p.id IS NOT NULL THEN to_jsonb(p) || jsonb_build_object(
     'amount',trim_scale(p.amount)::text,
     'paid_at',to_char(p.paid_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
@@ -22,6 +23,7 @@ export const rideParticipants = `${receiptDriver} AS driver,${receiptVehicle} AS
   ) END AS payment`;
 
 export const participantJoins = `LEFT JOIN payments p ON p.ride_id=r.id
+  LEFT JOIN ride_coupon_redemptions coupon ON r.status='COMPLETED' AND coupon.ride_id=r.id
   LEFT JOIN driver_profiles d ON d.id=r.driver_id LEFT JOIN users du ON du.id=d.user_id
   LEFT JOIN vehicles v ON v.id=r.vehicle_id LEFT JOIN vehicle_brands b ON b.id=v.brand_id`;
 

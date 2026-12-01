@@ -16,6 +16,8 @@ const person = (alias: 'ru' | 'du') => `jsonb_build_object(
 )`;
 
 export const tripContextSnapshot = `SELECT ${rideColumns},${person('ru')} AS rider,
+  coupon.offer_id AS coupon_id,coupon.payable_amount::text AS coupon_payable,
+  coupon.discount_amount::text AS discount_amount,
   ${receiptVehicle} AS vehicle, to_jsonb(route) || jsonb_build_object(
     'created_at',${iso('route.created_at')},'updated_at',${iso('route.updated_at')}) AS route,
   CASE WHEN d.id IS NOT NULL THEN jsonb_build_object(

@@ -222,6 +222,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(HomePage), findsOneWidget);
+      final banner = find.byKey(const ValueKey('home-banner-carousel'));
+      expect(tester.getSize(banner).width, closeTo(370, 0.1));
+      expect(tester.getSize(banner).height, closeTo(370 * 292 / 764, 0.1));
+      expect(
+        tester.getRect(banner).bottom,
+        lessThanOrEqualTo(
+          tester.getRect(find.byKey(const ValueKey('home-route-panel'))).top,
+        ),
+      );
       expect(tester.takeException(), isNull, reason: 'Home layout');
       final map = find.byKey(const ValueKey('persistent-rider-map'));
       final mountedMap = tester.element(map);
@@ -339,6 +348,18 @@ void main() {
         expect(find.text('Ride payment'), findsOneWidget);
         expect(find.text('Balance ₹500.00'), findsOneWidget);
         expect(find.text("You've arrived"), findsNothing);
+        final coupon = find.widgetWithText(
+          SwitchListTile,
+          'Save ₹25 on this ride',
+        );
+        await tester.ensureVisible(coupon);
+        await tester.tap(coupon);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Amount to pay:'), findsOneWidget);
+        await tester.tap(coupon);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Amount to pay:'), findsNothing);
+        await tester.ensureVisible(find.text(method));
         await tester.tap(find.text(method).hitTestable());
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));

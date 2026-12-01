@@ -5,6 +5,7 @@ import { AppError } from '../../core/error.js';
 import { PayoutTransfer } from '../wallet/payout-transfer.js';
 import { WalletTopUps } from '../wallet/wallet-topups.js';
 import { WalletRepository } from '../wallet/wallet.repo.js';
+import { EngagementService } from '../engagement/engagement.service.js';
 
 @Injectable()
 export class CronJobs {
@@ -16,6 +17,7 @@ export class CronJobs {
     private readonly transfers: PayoutTransfer,
     private readonly topups: WalletTopUps,
     private readonly assistant: SupportAssistantService,
+    private readonly engagement: EngagementService,
   ) {}
 
   async run() {
@@ -34,12 +36,16 @@ export class CronJobs {
     const support = this.run_job('support_ai_recovery', () =>
       this.assistant.drain(deadline),
     );
+    const leaderboard = this.run_job('leaderboard_refresh', () =>
+      this.engagement.refreshLeaderboard(),
+    );
     const results = await Promise.all([
       audit,
       topups,
       cycles,
       transfers,
       support,
+      leaderboard,
     ]);
     const failures = results.filter((result) => result.status === 'failed');
     if (failures.length)

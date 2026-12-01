@@ -224,7 +224,12 @@ class _DriverTripPageState extends State<DriverTripPage>
         : 'Arriving at pickup';
     final summary = trip == null
         ? ''
-        : rideMoney(trip['final_fare'] ?? trip['estimated_fare']);
+        : rideMoney(
+            rideMap(data?['payment'])['amount'] ??
+                trip['coupon_payable'] ??
+                trip['final_fare'] ??
+                trip['estimated_fare'],
+          );
     void openReceipt() {
       if (data == null) return;
       showModalBottomSheet<void>(

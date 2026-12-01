@@ -632,6 +632,9 @@ export class DriverOperationsService {
         dropoff_longitude: trip.dropoff_longitude,
         estimated_fare: trip.estimated_fare,
         final_fare: trip.final_fare,
+        coupon_id: trip.coupon_id ?? null,
+        coupon_payable: trip.coupon_payable ?? null,
+        discount_amount: trip.discount_amount ?? null,
         currency: trip.currency,
         requested_at: trip.requested_at,
         created_at: trip.created_at,
@@ -1137,6 +1140,10 @@ export class DriverOperationsService {
           'Complete this ride before recording payment.',
         );
       if (trip.payment?.status === 'CAPTURED') return;
+      const payable =
+        trip.coupon_payable == null
+          ? trip.final_fare
+          : new Decimal(trip.coupon_payable);
       if (trip.payment?.status === 'CANCELLED')
         throw new AppError(
           409,
@@ -1188,8 +1195,8 @@ export class DriverOperationsService {
           `INSERT INTO payments (id,ride_id,amount,currency,collection_method,status,updated_at)
             VALUES ($1,$2,$3,$4,'WALLET','PENDING',clock_timestamp())
             ON CONFLICT(ride_id) DO UPDATE SET collection_method='WALLET',status='PENDING',
-              recipient_upi=NULL,failed_at=NULL,updated_at=clock_timestamp()`,
-          [nextEntityId(), ride_id, trip.final_fare.toString(), trip.currency],
+              amount=EXCLUDED.amount,recipient_upi=NULL,failed_at=NULL,updated_at=clock_timestamp()`,
+          [nextEntityId(), ride_id, payable.toString(), trip.currency],
         );
         return;
       }
@@ -1213,14 +1220,14 @@ export class DriverOperationsService {
             confirmed_by_id,paid_at,unpaid_reason,updated_at)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,clock_timestamp())
           ON CONFLICT(ride_id) DO UPDATE SET collection_method=EXCLUDED.collection_method,
-            recipient_upi=EXCLUDED.recipient_upi,status=EXCLUDED.status,confirmed_by_id=EXCLUDED.confirmed_by_id,
+            amount=EXCLUDED.amount,recipient_upi=EXCLUDED.recipient_upi,status=EXCLUDED.status,confirmed_by_id=EXCLUDED.confirmed_by_id,
             paid_at=EXCLUDED.paid_at,updated_at=clock_timestamp(),
             unpaid_reason=CASE WHEN $11::boolean THEN EXCLUDED.unpaid_reason ELSE payments.unpaid_reason END
           RETURNING id`,
         [
           nextEntityId(),
           ride_id,
-          trip.final_fare.toString(),
+          payable.toString(),
           trip.currency,
           method,
           upi,
@@ -1236,14 +1243,14 @@ export class DriverOperationsService {
         paid &&
         method === 'CASH' &&
         trip.currency === 'INR' &&
-        trip.final_fare.gt(0)
+        payable.gt(0)
       ) {
         await record_cash_ride(tx, {
           ride_id,
           payment_id: recorded.id,
           rider_id: trip.rider_id,
           driver_user_id: trip.driver.user_id,
-          fare: trip.final_fare,
+          fare: payable,
           snapshot: trip.quotes[0]?.category_snapshot,
         });
       }
@@ -1265,7 +1272,7 @@ export class DriverOperationsService {
             user_id,
             trip.driver_id,
             receipt.reason,
-            trip.final_fare.toString(),
+            payable.toString(),
           ],
         );
       await recordTripEvent(

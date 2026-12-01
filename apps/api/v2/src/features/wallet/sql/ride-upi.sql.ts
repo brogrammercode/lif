@@ -1,9 +1,10 @@
 import type { Payment } from '../../payment/payment.row.js';
 import type { SqlClient } from '../../../database/postgres.service.js';
 import { AppError } from '../../../core/error.js';
+import { ridePayable } from '../../engagement/sql/ride-coupon.sql.js';
 
 export type UpiPayment = Omit<Payment, 'amount'> & { amount: string };
-export const upiCheckoutRide = `SELECT r.status,r.currency,r.final_fare,r.driver_id,d.user_id AS driver_user_id,
+export const upiCheckoutRide = `SELECT r.status,r.currency,${ridePayable} AS final_fare,r.driver_id,d.user_id AS driver_user_id,
    CASE WHEN p.id IS NOT NULL THEN to_jsonb(p)||jsonb_build_object('amount',trim_scale(p.amount)::text) END AS payment,
    EXISTS(SELECT 1 FROM ride_settlement_reviews s WHERE s.ride_id=r.id) AS under_review,
    (SELECT q.category_snapshot FROM fare_quotes q WHERE q.ride_id=r.id AND q.selected_at IS NOT NULL

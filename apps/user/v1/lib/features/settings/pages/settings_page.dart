@@ -4,6 +4,7 @@ import 'package:user/features/settings/controllers/settings_controller.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/features/support/models/support_entry_point.dart';
 import 'package:user/features/support/widgets/context_support_action.dart';
+import 'package:user/features/support/widgets/support_mascot.dart';
 import 'package:user/features/support/pages/faq_page.dart';
 import 'package:user/features/profile/pages/profile_page.dart';
 import 'package:user/features/partner_program/pages/driver_exit_page.dart';
@@ -451,7 +452,12 @@ class _SettingsPageState extends State<SettingsPage> {
               'Emergency Contacts',
               () => _open(AppRoutes.emergencyContacts),
             ),
-            row(Icons.support_agent, 'Help Me', () => _open(AppRoutes.support)),
+            ProfileRow(
+              icon: Icons.chat_bubble_outline,
+              leading: const SupportMascot(size: 20),
+              title: 'Help Me',
+              onTap: () => _open(AppRoutes.support),
+            ),
             row(
               Icons.report_problem_outlined,
               'Report a Complaint',
@@ -519,6 +525,11 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) => SolidPage(
     title: 'Profile',
+    action: IconButton(
+      tooltip: 'Notifications',
+      onPressed: () => _open(AppRoutes.notifications),
+      icon: const Icon(Icons.notifications_none_rounded),
+    ),
     onBack: () async {
       if (!await Navigator.maybePop(context) && mounted) _home();
     },

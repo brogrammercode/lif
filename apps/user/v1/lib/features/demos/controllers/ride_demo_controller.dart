@@ -57,6 +57,33 @@ class RideDemoController extends FeatureController {
   RideDemoStep step = RideDemoStep.home;
   int navigationRevision = 0;
   String status = 'DRAFT', method = 'CASH', category = 'demo-car';
+  bool _couponApplied = false;
+  static const _couponId = 'demo-ride-coupon';
+  double get _checkoutFare =>
+      (receiptFare ?? selectedQuote['total_fare'] as num).toDouble();
+  double get _couponDiscount => _checkoutFare > 26 ? 25 : 0;
+
+  Map<String, dynamic> _demoCoupons() {
+    final coupon = {
+      'id': _couponId,
+      'title': 'Save ₹25 on this ride',
+      'images': ['asset:demo-banner-top'],
+      'discount_amount': _couponDiscount,
+      'payable_amount': _checkoutFare - _couponDiscount,
+    };
+    final editable =
+        status == 'COMPLETED' &&
+        step == RideDemoStep.payment &&
+        _paymentMethod == null;
+    return {
+      'original_amount': _checkoutFare,
+      'payable_amount': _checkoutFare - (_couponApplied ? _couponDiscount : 0),
+      'editable': editable,
+      'applied': _couponApplied ? coupon : null,
+      'offers': editable && _couponDiscount > 0 ? [coupon] : [],
+    };
+  }
+
   String? _paymentMethod;
   String get nextLabel => step == RideDemoStep.payment
       ? switch (_paymentMethod) {
@@ -87,6 +114,8 @@ class RideDemoController extends FeatureController {
       'longitude': 86.9744,
     },
   };
+  String get engagementRole => 'RIDER';
+
   Map<String, dynamic> get profile => {
     'id': riderId,
     'first_name': 'Aarav',
@@ -263,6 +292,11 @@ class RideDemoController extends FeatureController {
       'final_fare': status == 'COMPLETED'
           ? (receiptFare ?? selectedQuote['total_fare'])
           : null,
+      if (_couponApplied) ...{
+        'coupon_id': _couponId,
+        'coupon_payable': _checkoutFare - _couponDiscount,
+        'discount_amount': _couponDiscount,
+      },
       'estimated_distance_m': 2800,
       'estimated_duration_s': 540,
       'actual_distance_m': status == 'COMPLETED' ? 2850 : null,
@@ -294,7 +328,7 @@ class RideDemoController extends FeatureController {
       },
       'payment': {
         'status': step == RideDemoStep.completed ? 'CAPTURED' : 'PENDING',
-        'amount': receiptFare ?? selectedQuote['total_fare'],
+        'amount': _checkoutFare - (_couponApplied ? _couponDiscount : 0),
         'collection_method': _paymentMethod,
         'method': _paymentMethod,
         'provider_managed': _paymentMethod == 'UPI',
@@ -372,6 +406,7 @@ class RideDemoController extends FeatureController {
     category = 'demo-car';
     passengers = 1;
     method = 'CASH';
+    _couponApplied = false;
     rating = null;
     messages.clear();
     _keys.clear();
@@ -393,7 +428,61 @@ class RideDemoController extends FeatureController {
         ? Map<String, dynamic>.from(body)
         : <String, dynamic>{};
     dynamic result;
-    if (methodName == 'GET' && path == '/me') {
+    if (methodName == 'GET' && path == '/rides/$tripId/coupons') {
+      result = _demoCoupons();
+    } else if (methodName == 'PATCH' && path == '/rides/$tripId/coupon') {
+      if (_demoCoupons()['editable'] != true) {
+        throw StateError('Demo payment already started.');
+      }
+      update(() => _couponApplied = data['coupon_id'] == 'demo-ride-coupon');
+      result = _demoCoupons();
+    } else if (methodName == 'GET' &&
+        (path == '/engagement/home' || path == '/engagement/leaderboard')) {
+      final completed = status == 'COMPLETED';
+      result = {
+        'current_streak': completed ? 4 : 3,
+        'total_rides': completed ? 13 : 12,
+        'total_metres': completed ? 53200 : 48600,
+        if (path == '/engagement/home')
+          'offers': const [
+            {
+              'id': 'demo-home-banner',
+              'title': 'Promotional banner preview',
+              'route': 'leaderboard',
+              'images': ['asset:demo-banner-top', 'asset:demo-banner-bottom'],
+            },
+          ],
+        if (path == '/engagement/leaderboard') ...{
+          'role': engagementRole,
+          'my_rank': 1,
+          'my_period_streak': completed ? 4 : 3,
+          'has_more': false,
+          'rows': [
+            {
+              'name': 'You',
+              'rank': 1,
+              'streak': completed ? 4 : 3,
+              'is_me': true,
+              'avatar_url': engagementRole == 'DRIVER'
+                  ? _driverAvatar
+                  : _riderAvatar,
+            },
+            {
+              'name': 'Ananya P.',
+              'rank': 2,
+              'streak': 2,
+              'avatar_url': _riderAvatar,
+            },
+            {
+              'name': 'Dev R.',
+              'rank': 3,
+              'streak': 1,
+              'avatar_url': _driverAvatar,
+            },
+          ],
+        },
+      };
+    } else if (methodName == 'GET' && path == '/me') {
       result = profile;
     } else if (methodName == 'GET' && path == '/me/travel-context') {
       result = {
@@ -469,9 +558,10 @@ class RideDemoController extends FeatureController {
       result = contextData;
     } else if (methodName == 'POST' &&
         path == '/rides/$tripId/payments/wallet') {
-      if (_paymentMethod != 'WALLET' || step != RideDemoStep.payment) {
-        throw StateError('Select Wallet before paying this demo fare.');
+      if (step != RideDemoStep.payment) {
+        throw StateError('Pay with Wallet in the demo payment phase.');
       }
+      _paymentMethod = 'WALLET';
       _completePayment();
       result = contextData['payment'];
     } else if (methodName == 'POST' && path == '/rides/$tripId/payments/upi') {
@@ -540,6 +630,9 @@ class DemoTransport implements DioClient {
     String path, {
     Map<String, dynamic>? queryParameters,
   }) => controller.request('GET', path, query: queryParameters);
+  @override
+  Future<dynamic> patchData(String path, {Object? data}) =>
+      controller.request('PATCH', path, body: data);
   @override
   Future<dynamic> postData(
     String path, {

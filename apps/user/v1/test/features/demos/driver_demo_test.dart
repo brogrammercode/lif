@@ -66,6 +66,10 @@ void main() {
       expect(find.byType(RiderFlowScaffold), findsOneWidget);
       expect(find.text('Go online'), findsWidgets);
       expect(find.text('Slide to go online').hitTestable(), findsOneWidget);
+      final banner = find.byKey(const ValueKey('home-banner-carousel'));
+      expect(banner, findsOneWidget);
+      expect(tester.getSize(banner).width, closeTo(300, 0.1));
+      expect(tester.getSize(banner).height, closeTo(300 * 292 / 764, 0.1));
       final map = find.byKey(const ValueKey('persistent-driver-map'));
       final mountedMap = tester.element(map);
       for (final phase in DriverDemoPhase.values.skip(1)) {

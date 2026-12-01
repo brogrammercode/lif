@@ -14,6 +14,8 @@ enum DriverDemoPhase {
 }
 
 class DriverDemoController extends RideDemoController {
+  @override
+  String get engagementRole => 'DRIVER';
   DriverDemoController() {
     previewDriver(DriverDemoPhase.goOnline);
   }

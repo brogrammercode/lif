@@ -1,4 +1,5 @@
 import { SupportAssistantService } from '../features/support/support-assistant.service.js';
+import { EngagementService } from '../features/engagement/engagement.service.js';
 import { PendingService } from '../features/admin_pending/pending.service.js';
 import { AuditRetentionService } from '../core/audit_retention.service.js';
 import { PayoutTransfer } from '../features/wallet/payout-transfer.js';
@@ -184,6 +185,11 @@ before(async () => {
     },
     complete: (id: string, data: Record<string, unknown>) =>
       fake.adminActivity.update({ where: { id }, data }),
+    recordRead: async (
+      data: Record<string, unknown> & { request_id: string },
+    ) => {
+      activities.set(data.request_id, data);
+    },
   });
   Object.assign(app.get(AccessRepository), {
     account: async (id: string, family?: string) => {
@@ -266,6 +272,11 @@ it('dispatches all daily cron jobs through one protected route and isolates fail
     async () => {},
   );
   mock.method(app.get(SupportAssistantService), 'drain', async () => {});
+  const refresh = mock.method(
+    app.get(EngagementService),
+    'refreshLeaderboard',
+    async () => {},
+  );
   const path = '/api/v2/internal/cron?days=0&cutoff=2100-01-01';
   assert.equal((await request(path)).response.status, 401);
   assert.equal(cleanup.mock.callCount(), 0);
@@ -281,9 +292,11 @@ it('dispatches all daily cron jobs through one protected route and isolates fail
       { job: 'payout_cycle_preparation', status: 'completed' },
       { job: 'payout_transfers', status: 'completed' },
       { job: 'support_ai_recovery', status: 'completed' },
+      { job: 'leaderboard_refresh', status: 'completed' },
     ],
   });
   assert.equal(cleanup.mock.callCount(), 1);
+  assert.equal(refresh.mock.callCount(), 1);
   assert.deepEqual(cleanup.mock.calls[0]!.arguments, []);
   cleanup.mock.mockImplementation(async () => {
     throw new Error('audit fixture');
@@ -707,6 +720,62 @@ it('records administrator browsing outside the admin route prefix as read activi
   assert.equal(audit.action, 'View ride history');
   assert.equal(audit.status_code, 200);
   assert.ok(audit.completed_at instanceof Date);
+});
+
+it('returns the admin leaderboard before recording its read outcome and audits denied requests', async (t) => {
+  const audit = app.get(AdminAuditRepository);
+  const original = audit.recordRead.bind(audit);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const deferred = t.mock.method(
+    audit,
+    'recordRead',
+    async (data: Parameters<typeof original>[0]) => {
+      if (data.status_code === 200) await held;
+      await original(data);
+    },
+  );
+  t.mock.method(app.get(EngagementService), 'adminStandings', async () => ({
+    period_start: null,
+    refreshed_at: null,
+    periods: [],
+    rows: [],
+    has_more: false,
+  }));
+  const path = '/api/v2/admin/leaderboard?period=weekly';
+  try {
+    const result = await request(path, {
+      headers: { Authorization: `Bearer ${token('admin', 'ADMIN')}` },
+    });
+    assert.equal(result.response.status, 200);
+    const id = result.response.headers.get('x-request-id')!;
+    assert.equal(activities.has(id), false);
+    assert.equal(deferred.mock.callCount(), 1);
+    const row = deferred.mock.calls[0]!.arguments[0];
+    assert.equal(row.request_id, id);
+    assert.equal(row.actor_id, 'admin');
+    assert.equal(row.path, '/api/v2/admin/leaderboard');
+    assert.equal(row.action, 'View leaderboard standings');
+    assert.equal(row.status_code, 200);
+    assert.ok(row.started_at <= row.completed_at);
+    release();
+    await deferred.mock.calls[0]!.result;
+    assert.equal(activities.get(id)?.status_code, 200);
+
+    const denied = await request(path, {
+      headers: { Authorization: `Bearer ${token('rider', 'RIDER')}` },
+    });
+    assert.equal(denied.response.status, 403);
+    const rejected = activities.get(
+      denied.response.headers.get('x-request-id')!,
+    );
+    assert.equal(rejected?.status_code, 403);
+    assert.equal(rejected?.actor_id, undefined);
+  } finally {
+    release();
+  }
 });
 
 it('rejects malformed JSON and unsupported charsets with client errors', async () => {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/core/routes.dart';
+import 'package:user/features/engagement/pages/leaderboard_page.dart';
 import 'package:user/core/route_observer.dart';
 import 'package:user/core/state/data_source_scope.dart';
 import 'package:user/features/demos/controllers/ride_demo_controller.dart';
@@ -90,6 +91,7 @@ class _RideDemoHostState extends State<RideDemoHost> {
         mapBuilder: widget.mapBuilder,
       ),
       AppRoutes.tripChat => const TripChatPage(),
+      AppRoutes.leaderboard => const LeaderboardPage(),
       _ => const SolidPage(
         title: 'UI demo',
         child: Center(

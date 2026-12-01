@@ -18,6 +18,7 @@ No historical actions were fabricated, deleted or assigned an inferred success/f
 - Approval business events now include safe previous/new status and version values. No submitted identity documents, selfies, activation codes or bank details are added to request logs.
 - The admin audit page displays the readable action alongside actor, timestamp, method/path, outcome and request ID. Updated 29 October: All activity is the default view so browsing and private-file reads are visible. Changes/session and reads-only filters remain available. The first page refreshes every 30 seconds while visible and avoids overlapping reads; historical pages use manual refresh. Outcome and text filters are combined, and searches can find historical approvals by readable or canonical action names.
 - Request payloads, authorization headers and query strings are excluded from the request audit.
+- Admin leaderboard reads record the request start time, verified actor and delivered status in a single idempotent PostgreSQL write after response finish. Early disconnects retain status 499. The existing Vercel request lifetime hook keeps the audit write alive. Mutation auditing retains its synchronous attempt and outcome handling.
 
 ## Expiry / automatic clearing
 

@@ -47,6 +47,9 @@ class TripReceiptSheet extends StatelessWidget {
       if (policy['commission_percent'] != null)
         'Commission': '${policy['commission_percent']}%',
       'Final fare': rideMoney(trip['final_fare']),
+      if (rideNumber(trip['discount_amount']) case final double discount
+          when discount > 0)
+        'Coupon discount': rideMoney(discount),
       if (money.refunded && money.recordedCollection != null)
         'Original payment': rideMoney(money.recordedCollection),
       money.amountLabel: rideMoney(money.primaryAmount),

@@ -42,6 +42,18 @@ import { VehicleModelsPage } from "../modules/vehicle-models/VehicleModelsPage";
 import { FarePolicyPage } from "../modules/app-configuration/FarePolicyPage";
 import { SupportContactsPage } from "../modules/app-configuration/SupportContactsPage";
 import { RequirementsPage } from "../modules/partner-requirements/RequirementsPage";
+import { leaderboardPeriods } from "../modules/engagement/leaderboard.routes";
+
+const LeaderboardPage = lazy(() =>
+  import("../modules/engagement/LeaderboardPage").then((module) => ({
+    default: module.LeaderboardPage,
+  })),
+);
+const PromotionalOffersPage = lazy(() =>
+  import("../modules/engagement/PromotionalOffersPage").then((module) => ({
+    default: module.PromotionalOffersPage,
+  })),
+);
 const PartnerDocumentPage = lazy(() =>
   import("../modules/partner-program/PartnerDocumentPage").then((module) => ({
     default: module.PartnerDocumentPage,
@@ -111,8 +123,53 @@ export function App() {
         }
       >
         <Route path={WORKSPACE_PATH} element={<VehicleCategoriesPage />} />
+        <Route
+          path="/app/leaderboard"
+          element={<Navigate to="/app/leaderboard/weekly" replace />}
+        />
+        {leaderboardPeriods.map((period) => (
+          <Route
+            key={period}
+            path={`/app/leaderboard/${period}`}
+            element={
+              <Suspense
+                fallback={
+                  <LoadingState variant="table" label="Loading standings" />
+                }
+              >
+                <LeaderboardPage key={period} period={period} />
+              </Suspense>
+            }
+          />
+        ))}
         <Route path="/app/user/ride-reviews" element={<TripReviewsPage />} />
         <Route path="/app/user/fare-policy" element={<FarePolicyPage />} />
+        <Route
+          path="/app/user/banner"
+          element={
+            <Suspense
+              fallback={<LoadingState variant="table" label="Loading offers" />}
+            >
+              <PromotionalOffersPage key="BANNER" />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/app/user/coupon"
+          element={
+            <Suspense
+              fallback={
+                <LoadingState variant="table" label="Loading coupons" />
+              }
+            >
+              <PromotionalOffersPage key="COUPON" kind="COUPON" />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/app/user/offers"
+          element={<Navigate to="/app/user/banner" replace />}
+        />
         <Route path={SUPPORT_HELP_DESK_PATH}>
           <Route index element={<Navigate to={SUPPORT_INBOX_PATH} replace />} />
           <Route path={SUPPORT_INBOX_PATH} element={<SupportInboxPage />} />

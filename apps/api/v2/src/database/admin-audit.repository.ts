@@ -52,4 +52,26 @@ export class AdminAuditRepository {
     if (!result.rowCount)
       throw new Error('Administrator activity was not found');
   }
+
+  async recordRead(data: AuditStart & AuditCompletion & { started_at: Date }) {
+    await this.db.query(
+      `INSERT INTO admin_activity (id,request_id,actor_id,method,path,action,ip_address,user_agent,
+        started_at,status_code,completed_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+      ON CONFLICT (request_id) DO NOTHING`,
+      [
+        nextEntityId(),
+        data.request_id,
+        data.actor_id,
+        data.method,
+        data.path,
+        data.action,
+        data.ip_address,
+        data.user_agent,
+        data.started_at,
+        data.status_code,
+        data.completed_at,
+      ],
+    );
+  }
 }

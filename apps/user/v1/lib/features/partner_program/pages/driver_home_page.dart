@@ -7,6 +7,10 @@ import 'package:user/components/ui/location_access_sheet.dart';
 import 'package:user/core/network/api_result.dart';
 import 'package:user/core/route_observer.dart';
 import 'package:user/core/routes.dart';
+import 'package:user/core/state/data_source_scope.dart';
+import 'package:user/features/engagement/controllers/engagement_controller.dart';
+import 'package:user/features/engagement/repositories/engagement_repository.dart';
+import 'package:user/features/engagement/widgets/home_engagement.dart';
 import 'package:user/features/driver_operations/driver_operations.repo.dart';
 import 'package:user/features/driver_operations/driver_tracking.service.dart';
 import 'package:user/features/driver_operations/widgets/driver_go_online_stage.dart';
@@ -35,6 +39,9 @@ class DriverHomeContent extends StatefulWidget {
 
 class _DriverHomeState extends State<DriverHomeContent>
     with WidgetsBindingObserver, RouteAware {
+  late final _engagement = HomeEngagementController(
+    EngagementRepository(client: DataSourceScope.read(context)?.client),
+  );
   late final _controller = DriverHomeController()
     ..addListener(_controllerChanged);
   Timer? _poll;
@@ -106,11 +113,15 @@ class _DriverHomeState extends State<DriverHomeContent>
   @override
   void initState() {
     super.initState();
+    unawaited(_engagement.refresh());
+    _refreshEngagement(force: false);
+    _tracking.position.addListener(_engagementPositionChanged);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
     _poll = Timer.periodic(const Duration(seconds: 5), (_) {
       if (_foreground && _route?.isCurrent == true && !_busy) {
         unawaited(_load());
+        if (!_rideSheetOpen && _engagement.needsRefresh) _refreshEngagement();
       }
     });
   }
@@ -135,12 +146,45 @@ class _DriverHomeState extends State<DriverHomeContent>
     });
     unawaited(_load());
     unawaited(_controller.loadOwnedVehicles(force: true));
+    _refreshEngagement();
+  }
+
+  void _engagementPositionChanged() {
+    if (_foreground && _route?.isCurrent == true && !_rideSheetOpen) {
+      _refreshEngagement(force: false);
+    }
+  }
+
+  void _refreshEngagement({bool force = true}) {
+    if (DataSourceScope.read(context)?.isDemo == true) {
+      unawaited(_engagement.refresh(force: force));
+      return;
+    }
+    final position = _tracking.position.value;
+    if (position != null &&
+        DateTime.now().difference(position.timestamp) <
+            const Duration(seconds: 45)) {
+      unawaited(
+        _engagement.refresh(
+          force: force,
+          location: (
+            latitude: position.latitude,
+            longitude: position.longitude,
+          ),
+        ),
+      );
+    } else {
+      unawaited(_engagement.refreshFromDevice(force: force));
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (_foreground && _route?.isCurrent == true) unawaited(_load());
+    if (_foreground && _route?.isCurrent == true) {
+      unawaited(_load());
+      _refreshEngagement();
+    }
   }
 
   Future<void> _load() async {
@@ -282,6 +326,8 @@ class _DriverHomeState extends State<DriverHomeContent>
 
   @override
   void dispose() {
+    _tracking.position.removeListener(_engagementPositionChanged);
+    _engagement.dispose();
     _controller.removeListener(_controllerChanged);
     _controller.dispose();
     _poll?.cancel();
@@ -293,26 +339,33 @@ class _DriverHomeState extends State<DriverHomeContent>
   @override
   Widget build(BuildContext context) {
     final online = _data?['availability'] == 'AVAILABLE';
-    return DriverGoOnlineStage(
-      mapOnly: _rideSheetOpen,
-      mapBuilder: (map) => _rideSheetMap ?? map,
-      vehicles: _controller.ownedVehicles,
-      selectedVehicleId: _controller.selectedVehicleId,
-      loading: _data == null || _controller.vehiclesLoading,
-      busy: _busy,
-      canGoOnline: _data?['exited'] != true && _controller.canGoOnline,
-      isOnline: online,
-      error: _controller.vehiclesError ?? _controller.error,
-      position: _tracking.position,
-      avatarUrl: _controller.avatarUrl,
-      onProfile: () => Navigator.pushNamed(context, AppRoutes.settings),
-      onSelectVehicle: _controller.selectVehicle,
-      onGoOnline: _goOnline,
-      onGoOffline: _goOffline,
-      onRetry: () {
-        unawaited(_controller.loadOwnedVehicles(force: true));
-        unawaited(_load());
-      },
+    return ListenableBuilder(
+      listenable: _engagement,
+      builder: (context, _) => DriverGoOnlineStage(
+        mapOnly: _rideSheetOpen,
+        mapBuilder: (map) => _rideSheetMap ?? map,
+        vehicles: _controller.ownedVehicles,
+        selectedVehicleId: _controller.selectedVehicleId,
+        loading: _data == null || _controller.vehiclesLoading,
+        busy: _busy,
+        canGoOnline: _data?['exited'] != true && _controller.canGoOnline,
+        isOnline: online,
+        error: _controller.vehiclesError ?? _controller.error,
+        position: _tracking.position,
+        avatarUrl: _controller.avatarUrl,
+        streakButton: HomeStreakButton(_engagement),
+        offerBanner: _engagement.offers.isEmpty
+            ? null
+            : HomeOfferStrip(_engagement, driver: true),
+        onProfile: () => Navigator.pushNamed(context, AppRoutes.settings),
+        onSelectVehicle: _controller.selectVehicle,
+        onGoOnline: _goOnline,
+        onGoOffline: _goOffline,
+        onRetry: () {
+          unawaited(_controller.loadOwnedVehicles(force: true));
+          unawaited(_load());
+        },
+      ),
     );
   }
 }

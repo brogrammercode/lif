@@ -31,6 +31,17 @@ class DriverOperationsRepository {
       _map(await _client.getData('/driver/operations'));
   Future<Map<String, dynamic>> context(String id) async =>
       _map(await _client.getData('${_trip(id)}/context'));
+  Future<Map<String, dynamic>> rideCoupons(String id) async =>
+      _map(await _client.getData('/rides/${Uri.encodeComponent(id)}/coupons'));
+  Future<Map<String, dynamic>> chooseRideCoupon(
+    String id,
+    String? couponId,
+  ) async => _map(
+    await _client.patchData(
+      '/rides/${Uri.encodeComponent(id)}/coupon',
+      data: {'coupon_id': couponId},
+    ),
+  );
   Future<String?> checkoutPhone() => checkout.checkoutPhone(_client);
   Future<Map<String, dynamic>> riderRoute(String id) async =>
       _map(await _client.getData('${_trip(id)}/rider-route'));

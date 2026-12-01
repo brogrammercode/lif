@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/core/routes.dart';
 import 'package:user/core/state/data_source_scope.dart';
+import 'package:user/features/engagement/controllers/engagement_controller.dart';
+import 'package:user/features/engagement/pages/leaderboard_page.dart';
+import 'package:user/features/engagement/repositories/engagement_repository.dart';
+import 'package:user/features/engagement/widgets/home_engagement.dart';
 import 'package:user/features/demos/controllers/driver_demo_controller.dart';
 import 'package:user/features/demos/controllers/ride_demo_controller.dart';
 import 'package:user/features/driver_operations/driver_operations.repo.dart';
@@ -33,10 +37,14 @@ class _DriverDemoHostState extends State<DriverDemoHost> {
   }
 
   late final _repo = DriverOperationsRepository(client: _controller.transport);
+  late final _engagement = HomeEngagementController(
+    EngagementRepository(client: _controller.transport),
+  );
   @override
   void initState() {
     super.initState();
     _controller.addListener(_changed);
+    _engagement.refresh();
   }
 
   void _changed() {
@@ -87,6 +95,8 @@ class _DriverDemoHostState extends State<DriverDemoHost> {
                 busy: false,
                 canGoOnline: true,
                 position: _controller.tracking.position,
+                streakButton: HomeStreakButton(_engagement),
+                offerBanner: HomeOfferStrip(_engagement, driver: true),
                 onSelectVehicle: _controller.selectVehicle,
                 onGoOnline: _goOnline,
                 mapOnly: covered,
@@ -117,6 +127,11 @@ class _DriverDemoHostState extends State<DriverDemoHost> {
             mapBuilder: _reportMap,
           ),
         );
+      case AppRoutes.leaderboard:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => const LeaderboardPage(),
+        );
       default:
         return MaterialPageRoute(
           settings: settings,
@@ -137,6 +152,7 @@ class _DriverDemoHostState extends State<DriverDemoHost> {
   @override
   void dispose() {
     _controller.removeListener(_changed);
+    _engagement.dispose();
     _controller.dispose();
     _stageMap.dispose();
     super.dispose();

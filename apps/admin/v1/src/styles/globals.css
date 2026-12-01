@@ -1576,6 +1576,15 @@ tbody tr:hover {
     8px -8px,
     -8px 0;
 }
+.image-dropzone.image-dropzone-compact {
+  min-height: 80px;
+  padding: 12px;
+  gap: 12px;
+}
+.image-dropzone-compact .image-upload-preview {
+  width: 44px;
+  height: 44px;
+}
 .image-upload-preview img {
   width: 100%;
   height: 100%;

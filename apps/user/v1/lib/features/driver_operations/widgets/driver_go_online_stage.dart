@@ -1,12 +1,12 @@
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:user/features/engagement/widgets/home_engagement.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/features/driver_operations/widgets/driver_map.dart';
 import 'package:user/features/rides/ride_display.dart';
 import 'package:user/features/rides/widgets/rider_flow_components.dart';
-import 'package:user/core/routes.dart';
 
 /// Shared pre-request stage used by the live driver account and the UI demo.
 class DriverGoOnlineStage extends StatefulWidget {
@@ -22,6 +22,7 @@ class DriverGoOnlineStage extends StatefulWidget {
   final VoidCallback? onRetry;
   final Widget Function(Widget)? mapBuilder;
   final bool mapOnly;
+  final Widget? streakButton, offerBanner;
 
   const DriverGoOnlineStage({
     super.key,
@@ -41,6 +42,8 @@ class DriverGoOnlineStage extends StatefulWidget {
     this.error,
     this.mapBuilder,
     this.mapOnly = false,
+    this.streakButton,
+    this.offerBanner,
   });
 
   @override
@@ -191,7 +194,7 @@ class _DriverGoOnlineStageState extends State<DriverGoOnlineStage> {
   }
 
   Widget _panel() => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+    padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -262,20 +265,23 @@ class _DriverGoOnlineStageState extends State<DriverGoOnlineStage> {
             style: TextStyle(fontSize: 12, color: RideTokens.muted),
           ),
         ],
-        const SizedBox(height: 18),
-        RideSwipeButton(
-          label: widget.isOnline ? 'Slide to go offline' : 'Slide to go online',
-          accent: widget.isOnline ? const Color(0xFFE53935) : RideTokens.accent,
-          trackColor: widget.isOnline ? const Color(0xFFFFE6E6) : null,
-          thumbColor: widget.isOnline ? const Color(0xFFE53935) : null,
-          labelColor: widget.isOnline ? const Color(0xFFB42318) : null,
-          enabled: widget.isOnline || (widget.canGoOnline && !widget.loading),
-          busy: widget.busy,
-          onSwipe: widget.isOnline
-              ? (widget.onGoOffline ?? () {})
-              : widget.onGoOnline,
-        ),
       ],
+    ),
+  );
+
+  Widget _footer() => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+    child: RideSwipeButton(
+      label: widget.isOnline ? 'Slide to go offline' : 'Slide to go online',
+      accent: widget.isOnline ? const Color(0xFFE53935) : RideTokens.accent,
+      trackColor: widget.isOnline ? const Color(0xFFFFE6E6) : null,
+      thumbColor: widget.isOnline ? const Color(0xFFE53935) : null,
+      labelColor: widget.isOnline ? const Color(0xFFB42318) : null,
+      enabled: widget.isOnline || (widget.canGoOnline && !widget.loading),
+      busy: widget.busy,
+      onSwipe: widget.isOnline
+          ? (widget.onGoOffline ?? () {})
+          : widget.onGoOnline,
     ),
   );
 
@@ -301,6 +307,7 @@ class _DriverGoOnlineStageState extends State<DriverGoOnlineStage> {
         ),
         map: widget.mapBuilder?.call(map) ?? map,
         panel: _panel(),
+        footer: _footer(),
         showBackButton: false,
         topLeading: GestureDetector(
           onTap: widget.onProfile,
@@ -336,12 +343,10 @@ class _DriverGoOnlineStageState extends State<DriverGoOnlineStage> {
                   ),
           ),
         ),
-        topTrailing: SolidIconButton(
-          icon: Icons.notifications_none_rounded,
-          tooltip: 'Notifications',
-          onPressed: () =>
-              Navigator.pushNamed(context, AppRoutes.notifications),
-        ),
+        topTrailing: widget.streakButton,
+        abovePanel: widget.offerBanner,
+        abovePanelHeight: HomeOfferStrip.preferredHeight,
+        recenterTooltip: 'Current location',
         onRecenter: () => setState(() {
           _follow = true;
           _recenter++;

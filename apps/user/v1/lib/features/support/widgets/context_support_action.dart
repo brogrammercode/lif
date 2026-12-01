@@ -1,3 +1,4 @@
+import 'package:user/features/support/widgets/support_mascot.dart';
 import 'package:flutter/material.dart';
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/core/state/data_source_scope.dart';
@@ -62,6 +63,6 @@ class ContextSupportAction extends StatelessWidget {
             rideId: rideId,
           )
         : null,
-    icon: const Icon(Icons.support_agent_outlined),
+    icon: const SupportMascot(),
   );
 }

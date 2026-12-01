@@ -2,8 +2,9 @@ import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/core/state/data_source_scope.dart';
 import 'package:user/features/demos/widgets/demo_launcher.dart';
 import 'package:user/features/home/controllers/home_controller.dart';
-import 'package:user/features/support/models/support_entry_point.dart';
-import 'package:user/features/support/widgets/context_support_action.dart';
+import 'package:user/features/engagement/controllers/engagement_controller.dart';
+import 'package:user/features/engagement/repositories/engagement_repository.dart';
+import 'package:user/features/engagement/widgets/home_engagement.dart';
 import 'package:user/features/user_app/location_search.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/components/ui/location_access_sheet.dart';
@@ -25,7 +26,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:iconsax/iconsax.dart';
 import 'package:user/features/home/constants/home.constant.dart';
 import 'package:user/core/routes.dart';
 import 'package:user/core/network/api_result.dart';
@@ -50,6 +50,19 @@ class HomePage extends StatefulWidget {
 
 class HomePageState extends State<HomePage>
     with WidgetsBindingObserver, RouteAware {
+  late final _engagement = HomeEngagementController(
+    EngagementRepository(client: DataSourceScope.read(context)?.client),
+  );
+
+  void _refreshEngagement() {
+    if (widget.locationSelection) return;
+    if (DataSourceScope.read(context)?.isDemo == true) {
+      unawaited(_engagement.refresh(force: true));
+    } else {
+      unawaited(_engagement.refreshFromDevice(force: true));
+    }
+  }
+
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   LatLng get _fromLocation => _controller.fromLocation;
   set _fromLocation(LatLng value) => _controller.fromLocation = value;
@@ -161,6 +174,7 @@ class HomePageState extends State<HomePage>
   @override
   void initState() {
     super.initState();
+    if (!widget.locationSelection) unawaited(_engagement.refresh());
     _routeObserver = RideRouteObserverScope.of(context);
     final source = DataSourceScope.read(context);
     _controller = HomeController(
@@ -197,6 +211,11 @@ class HomePageState extends State<HomePage>
       if (_homeRoute?.isCurrent == true &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         unawaited(_checkTravel());
+        if (!_rideSheetOpen &&
+            !_isLocationSelection &&
+            _engagement.needsRefresh) {
+          _refreshEngagement();
+        }
       }
     });
     if (widget.locationSelection) {
@@ -243,6 +262,7 @@ class HomePageState extends State<HomePage>
 
   @override
   void dispose() {
+    _engagement.dispose();
     _controller.removeListener(_controllerChanged);
     _controller.dispose();
     _travelTimer?.cancel();
@@ -262,6 +282,7 @@ class HomePageState extends State<HomePage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _homeRoute?.isCurrent == true) {
       unawaited(_checkTravel());
+      _refreshEngagement();
     }
     if (state != AppLifecycleState.resumed ||
         !_waitingForLocationSettingsReturn) {
@@ -306,6 +327,7 @@ class HomePageState extends State<HomePage>
     }
     unawaited(_checkTravel());
     unawaited(_loadSavedPlaces());
+    _refreshEngagement();
   }
 
   Future<void> _checkTravel() async {
@@ -451,6 +473,16 @@ class HomePageState extends State<HomePage>
       return false;
     }
     final location = result.point!;
+    if (!widget.locationSelection) {
+      unawaited(
+        _engagement.refresh(
+          location: (
+            latitude: location.latitude,
+            longitude: location.longitude,
+          ),
+        ),
+      );
+    }
     setState(() {
       if (!_pickupChosenManually) {
         _invalidateRouteChoice();
@@ -1487,32 +1519,6 @@ class HomePageState extends State<HomePage>
                       ),
                     ),
 
-                  // Refresh Location Button (Layer 0 actions)
-                  if (!_isLoading)
-                    Positioned(
-                      top: MediaQuery.paddingOf(context).top + 80.r,
-                      right: 20.r,
-                      child: GestureDetector(
-                        onTap: _refreshLocation,
-                        child: _buildMapControl(
-                          child: _isRefreshing
-                              ? const AppSkeleton(
-                                  label: 'Refreshing location',
-                                  child: SkeletonBox(
-                                    width: 20,
-                                    height: 20,
-                                    circle: true,
-                                  ),
-                                )
-                              : Icon(
-                                  Iconsax.gps,
-                                  color: Colors.black87,
-                                  size: 22.r,
-                                ),
-                        ),
-                      ),
-                    ),
-
                   // Layer 2: Bottom Sheet
                   _buildLayer2(context),
                 ],
@@ -1525,30 +1531,14 @@ class HomePageState extends State<HomePage>
   }
 
   Widget _buildLayer1(BuildContext context) {
-    final help = SolidIconButton(
-      icon: Icons.support_agent_outlined,
-      tooltip: 'Get booking help',
-      onPressed: () => openSupportRequest(
-        context,
-        entryPoint: SupportEntryPoint.booking,
-        repository: _controller.repository,
-      ),
-    );
     if (_isLocationSelection) {
       return Positioned(
         top: MediaQuery.paddingOf(context).top + 10.r,
         left: 20.r,
-        right: 20.r,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            SolidIconButton(
-              icon: Icons.chevron_left,
-              tooltip: 'Back to ride planning',
-              onPressed: () => Navigator.maybePop(context),
-            ),
-            help,
-          ],
+        child: SolidIconButton(
+          icon: Icons.chevron_left,
+          tooltip: 'Back to ride planning',
+          onPressed: () => Navigator.maybePop(context),
         ),
       );
     }
@@ -1587,23 +1577,7 @@ class HomePageState extends State<HomePage>
                     ),
             ),
           ),
-          Row(
-            children: [
-              help,
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () =>
-                    Navigator.pushNamed(context, AppRoutes.notifications),
-                child: _buildMapControl(
-                  child: Icon(
-                    Iconsax.notification,
-                    color: Colors.black87,
-                    size: 24.r,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          HomeStreakButton(_engagement),
         ],
       ),
     );
@@ -1661,10 +1635,37 @@ class HomePageState extends State<HomePage>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (!_isLoading && keyboard == 0)
+                Padding(
+                  padding: const EdgeInsets.only(
+                    right: HomeOfferStrip.horizontalInset,
+                    bottom: HomeOfferStrip.gap,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: SolidIconButton(
+                      icon: Icons.my_location,
+                      tooltip: 'Current location',
+                      onPressed: _isRefreshing ? null : _refreshLocation,
+                      iconContent: _isRefreshing
+                          ? const AppSkeleton(
+                              label: 'Refreshing location',
+                              child: SkeletonBox(
+                                width: 20,
+                                height: 20,
+                                circle: true,
+                              ),
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
               if (!_isLocationSelection && _homeSavedPlaces.isNotEmpty) ...[
                 _buildPlaceStrip(context),
-                const SizedBox(height: 12),
+                const SizedBox(height: HomeOfferStrip.gap),
               ],
+              if (!_isLocationSelection && _activeRide == null && keyboard == 0)
+                HomeOfferStrip(_engagement),
               RideStagePanel(
                 key: const ValueKey('home-route-panel'),
                 header: RideArrivalStrip(

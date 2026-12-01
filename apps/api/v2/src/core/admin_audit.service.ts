@@ -9,6 +9,11 @@ export const is_admin_auth_path = (path: string) =>
   /^\/api\/v[12]\/admin\/auth\/(google|refresh|logout)\/?$/i.test(path);
 export const is_admin_path = (path: string) =>
   /^\/api\/v[12]\/admin(?:\/|$)/i.test(path.split('?')[0]!);
+export const audit_read_after_response = (request: Request) =>
+  request.method === 'GET' &&
+  /^\/api\/v[12]\/admin\/leaderboard\/?$/i.test(
+    (request.originalUrl || request.path).split('?')[0]!,
+  );
 export const should_audit_admin = (request: Request) =>
   Boolean(
     request.admin_actor_id ||
@@ -26,13 +31,9 @@ export class AdminAuditService {
     { source: CompletionSource; status_code: number }
   >();
   constructor(private readonly repository: AdminAuditRepository) {}
-  async start(request: Request) {
-    if (request.admin_activity_id) return;
-    const existing = this.starts.get(request);
-    if (existing) return existing;
-    const request_id = (request.request_id ??= randomUUID());
-    const data = {
-      request_id,
+  private requestDetails(request: Request) {
+    return {
+      request_id: (request.request_id ??= randomUUID()),
       actor_id: request.admin_actor_id,
       method: request.method,
       path: (request.originalUrl || request.path).split('?')[0]!.slice(0, 1000),
@@ -43,9 +44,26 @@ export class AdminAuditService {
       ip_address: request.ip?.slice(0, 100),
       user_agent: request.get('user-agent')?.slice(0, 1000),
     };
-    const pending = this.repository.start(data).then((id) => {
-      request.admin_activity_id = id;
+  }
+
+  async recordRead(request: Request, status_code: number, started_at: Date) {
+    await this.repository.recordRead({
+      ...this.requestDetails(request),
+      status_code,
+      started_at,
+      completed_at: new Date(),
     });
+  }
+
+  async start(request: Request) {
+    if (request.admin_activity_id) return;
+    const existing = this.starts.get(request);
+    if (existing) return existing;
+    const pending = this.repository
+      .start(this.requestDetails(request))
+      .then((id) => {
+        request.admin_activity_id = id;
+      });
     this.starts.set(request, pending);
     try {
       await pending;

@@ -232,12 +232,14 @@ class ProfileSection extends StatelessWidget {
 
 class ProfileRow extends StatelessWidget {
   final IconData icon;
+  final Widget? leading;
   final String title;
   final VoidCallback? onTap;
   final bool busy;
   const ProfileRow({
     super.key,
     required this.icon,
+    this.leading,
     required this.title,
     this.onTap,
     this.busy = false,
@@ -249,7 +251,7 @@ class ProfileRow extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       minLeadingWidth: 20,
       horizontalTitleGap: 12,
-      leading: Icon(icon, size: 20, color: _profileIconColor(icon)),
+      leading: leading ?? Icon(icon, size: 20, color: _profileIconColor(icon)),
       title: Text(
         title,
         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),

@@ -18,6 +18,7 @@ type ImageScope =
   | 'places'
   | 'vehicle-brands'
   | 'vehicle-models'
+  | 'promotional-offers'
   | 'partner-documents';
 @Injectable()
 export class CloudinaryService {

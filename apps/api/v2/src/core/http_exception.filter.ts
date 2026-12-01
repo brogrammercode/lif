@@ -7,7 +7,10 @@ import {
 import { ZodError } from 'zod';
 import type { Request, Response } from 'express';
 import { is_app_error } from './error.js';
-import { AdminAuditService } from './admin_audit.service.js';
+import {
+  AdminAuditService,
+  audit_read_after_response,
+} from './admin_audit.service.js';
 import {
   UNKNOWN_ERROR_MESSAGE,
   VALIDATION_ERROR_MESSAGE,
@@ -97,9 +100,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
       });
     if (status_code === 503 && !response.headersSent)
       response.setHeader('Retry-After', '3');
-    await this.audit
-      .complete(request, response, { status_code })
-      .catch((auditError) => this.audit.report_failure(request, auditError));
+    if (!audit_read_after_response(request))
+      await this.audit
+        .complete(request, response, { status_code })
+        .catch((auditError) => this.audit.report_failure(request, auditError));
     if (!response.headersSent)
       response.status(status_code).json({
         status: 'error',

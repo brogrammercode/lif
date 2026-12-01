@@ -24,6 +24,7 @@ import { PaymentModule } from './features/payment/payment.module.js';
 import { WalletModule } from './features/wallet/wallet.module.js';
 import { RideModule } from './features/ride/ride.module.js';
 import { SupportModule } from './features/support/support.module.js';
+import { EngagementModule } from './features/engagement/engagement.module.js';
 import { UserModule } from './features/user/user.module.js';
 import { VehicleCategoryModule } from './features/vehicle_category/vehicle_category.module.js';
 @Module({
@@ -53,6 +54,7 @@ import { VehicleCategoryModule } from './features/vehicle_category/vehicle_categ
     WalletModule,
     RideModule,
     SupportModule,
+    EngagementModule,
     UserModule,
     VehicleCategoryModule,
   ],

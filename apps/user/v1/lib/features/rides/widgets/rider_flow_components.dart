@@ -11,7 +11,9 @@ class RiderFlowScaffold extends StatefulWidget {
   final Widget map, panel;
   final Widget? statusStrip, completionHeader, footer;
   final Widget? topLeading;
-  final Widget? topTrailing;
+  final Widget? topTrailing, abovePanel;
+  final double Function(double width)? abovePanelHeight;
+  final String recenterTooltip;
   final String title;
   final VoidCallback? onBack, onRecenter, onRefresh;
   final Object? phase;
@@ -27,6 +29,9 @@ class RiderFlowScaffold extends StatefulWidget {
     this.footer,
     this.topLeading,
     this.topTrailing,
+    this.abovePanel,
+    this.abovePanelHeight,
+    this.recenterTooltip = 'Show route',
     this.onBack,
     this.onRecenter,
     this.onRefresh,
@@ -95,10 +100,17 @@ class _RiderFlowScaffoldState extends State<RiderFlowScaffold> {
           0.0,
           bounds.maxHeight,
         );
-        final maxHeight = (viewport - safe.top - 12).clamp(0.0, viewport);
         final chromeHeight =
             (completion == null ? stripHeight + handleHeight + 22 : 72) +
             safe.bottom;
+        final normalMaxHeight = (viewport - safe.top - 12).clamp(0.0, viewport);
+        final bannerHeight = widget.abovePanelHeight?.call(bounds.maxWidth);
+        final maxHeight = bannerHeight == null || widget.abovePanel == null
+            ? normalMaxHeight
+            : (viewport - safe.top - 56 - 58 - bannerHeight).clamp(
+                (chromeHeight + 155).clamp(0.0, normalMaxHeight),
+                normalMaxHeight,
+              );
         final footer = widget.footer;
         final footerHeight = footer == null ? 0.0 : _footerHeight ?? 74.0;
         final pinFooter =
@@ -116,6 +128,9 @@ class _RiderFlowScaffoldState extends State<RiderFlowScaffold> {
             : 0.0;
         final visibleHeight =
             viewport * (_dragExtent ?? extent).clamp(0, extent);
+        final showAbovePanel =
+            widget.abovePanel != null &&
+            visibleHeight + safe.top + 116 < viewport;
         final header =
             widget.statusStrip ??
             RideArrivalStrip(label: widget.title, value: '');
@@ -163,15 +178,48 @@ class _RiderFlowScaffoldState extends State<RiderFlowScaffold> {
                     onPressed: widget.onRefresh!,
                   ),
                 ),
-              if (widget.onRecenter != null &&
+              if (!showAbovePanel &&
+                  widget.onRecenter != null &&
                   visibleHeight + safe.top + 60 < viewport)
                 Positioned(
                   right: 16,
                   bottom: keyboard + visibleHeight + 10,
                   child: SolidIconButton(
                     icon: Icons.my_location,
-                    tooltip: 'Show route',
+                    tooltip: widget.recenterTooltip,
                     onPressed: widget.onRecenter!,
+                  ),
+                ),
+              if (showAbovePanel)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: keyboard + visibleHeight,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: viewport - visibleHeight - safe.top - 56,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.onRecenter != null)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              right: 10,
+                              bottom: 10,
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: SolidIconButton(
+                                icon: Icons.my_location,
+                                tooltip: widget.recenterTooltip,
+                                onPressed: widget.onRecenter!,
+                              ),
+                            ),
+                          ),
+                        Flexible(child: widget.abovePanel!),
+                      ],
+                    ),
                   ),
                 ),
               if (height > chromeHeight)
