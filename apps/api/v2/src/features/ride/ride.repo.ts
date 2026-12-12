@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { CityCatalogueRepository } from '../city_catalogue/city-catalogue.repository.js';
+import { catalogueReference } from '../city_catalogue/dto/catalogue.dto.js';
 import { DEFAULT_CURRENCY } from '../../core/constants.js';
 import { AppError } from '../../core/error.js';
 import { requireActiveAccount } from '../../database/account-locks.js';
@@ -63,7 +65,10 @@ const rideLock = (tx: SqlClient, scope: number, key: string) =>
 
 @Injectable()
 export class RideRepository {
-  constructor(private readonly db: PostgresService) {}
+  constructor(
+    private readonly db: PostgresService,
+    @Optional() private readonly catalogue?: CityCatalogueRepository,
+  ) {}
 
   private async tripParts(tx: SqlClient, id: string) {
     const quotes = await tx.query<StoredQuote>(quoteRows, [id]);
@@ -193,13 +198,35 @@ export class RideRepository {
       await rideLock(tx, 720054, user);
       await tx.query('SELECT pg_advisory_xact_lock_shared(720041)');
       await rideLock(tx, 720044, input.draft_ride_id);
-      const draft = await tx.query<RideRow>(
-        'SELECT id,status,rider_note FROM rides WHERE id=$1 AND rider_id=$2',
+      const draft = await tx.query<
+        RideRow & { pickup_catalogue?: unknown; dropoff_catalogue?: unknown }
+      >(
+        `SELECT id,status,rider_note,
+          (SELECT route_data->'pickup'->'catalogue' FROM ride_routes WHERE ride_id=rides.id) AS pickup_catalogue,
+          (SELECT route_data->'dropoff'->'catalogue' FROM ride_routes WHERE ride_id=rides.id) AS dropoff_catalogue
+          FROM rides WHERE id=$1 AND rider_id=$2`,
         [input.draft_ride_id, user],
       );
       const ride = draft.rows[0];
       if (!ride) return { kind: 'ride_not_found' as const };
       if (ride.status !== 'DRAFT') return { kind: 'invalid_state' as const };
+      if (ride.pickup_catalogue || ride.dropoff_catalogue) {
+        if (!this.catalogue)
+          throw new AppError(
+            503,
+            'CATALOGUE_UNAVAILABLE',
+            'Try selecting the location again.',
+          );
+        const pickup = ride.pickup_catalogue
+          ? catalogueReference.parse(ride.pickup_catalogue)
+          : null;
+        const dropoff = ride.dropoff_catalogue
+          ? catalogueReference.parse(ride.dropoff_catalogue)
+          : null;
+        await this.catalogue.lockEndpoints(tx, [pickup, dropoff]);
+        if (pickup) await this.catalogue.endpoint(pickup, 'PICKUP', tx);
+        if (dropoff) await this.catalogue.endpoint(dropoff, 'DROPOFF', tx);
+      }
       const other = await tx.query(
         `SELECT 1 FROM rides r LEFT JOIN driver_profiles d ON d.id=r.driver_id
         WHERE (r.rider_id=$1 OR d.user_id=$1) AND r.id<>$2 AND r.status=ANY($3::"RideStatus"[]) LIMIT 1`,

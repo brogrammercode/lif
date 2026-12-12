@@ -1,6 +1,73 @@
 // Administrators can also use rider/driver features. Their audited requests
 // deserve domain labels instead of falling through to an HTTP method headline.
 export const OPERATIONAL_ACTIONS = [
+  ['GET', 'city-catalogue/resolve-city', 'Resolve catalogue city'],
+  ['GET', 'city-catalogue/search', 'Search city places'],
+  ['GET', 'city-catalogue/viewport', 'Browse city map'],
+  ['GET', 'city-catalogue/places/:id', 'View catalogue place'],
+  ['POST', 'city-catalogue/corrections', 'Report place correction'],
+  ['GET', 'admin/city-catalogue/cities', 'List catalogue cities'],
+  ['POST', 'admin/city-catalogue/cities', 'Create catalogue city'],
+  ['GET', 'admin/city-catalogue/cities/:city', 'View catalogue city'],
+  ['GET', 'admin/city-catalogue/cities/:city/places', 'List draft places'],
+  [
+    'GET',
+    'admin/city-catalogue/cities/:city/imports',
+    'List catalogue imports',
+  ],
+  ['GET', 'admin/city-catalogue/cities/:city/releases', 'List city releases'],
+  [
+    'GET',
+    'admin/city-catalogue/cities/:city/corrections',
+    'List place corrections',
+  ],
+  ['POST', 'admin/city-catalogue/cities/:city/places', 'Create draft place'],
+  ['PATCH', 'admin/city-catalogue/cities/:city/places/:id', 'Edit draft place'],
+  [
+    'POST',
+    'admin/city-catalogue/cities/:city/places/:id/review',
+    'Review draft place',
+  ],
+  [
+    'POST',
+    'admin/city-catalogue/cities/:city/places/:id/suppress',
+    'Suppress catalogue place',
+  ],
+  [
+    'POST',
+    'admin/city-catalogue/cities/:city/imports',
+    'Stage catalogue import',
+  ],
+  [
+    'GET',
+    'admin/city-catalogue/cities/:city/imports/:id',
+    'Preview catalogue import',
+  ],
+  [
+    'POST',
+    'admin/city-catalogue/cities/:city/imports/:id/apply',
+    'Apply catalogue import',
+  ],
+  [
+    'GET',
+    'admin/city-catalogue/cities/:city/release-preview',
+    'Preview city release',
+  ],
+  [
+    'POST',
+    'admin/city-catalogue/cities/:city/releases',
+    'Publish city release',
+  ],
+  [
+    'POST',
+    'admin/city-catalogue/cities/:city/releases/:id/rollback',
+    'Roll back city release',
+  ],
+  [
+    'POST',
+    'admin/city-catalogue/cities/:city/corrections/:id',
+    'Resolve place correction',
+  ],
   ['GET', 'wallet', 'View wallet ledger'],
   ['GET', 'admin/users/:id/wallet-ledger', 'View user wallet ledger'],
   ['GET', 'admin/payouts/settings', 'View payout settings'],

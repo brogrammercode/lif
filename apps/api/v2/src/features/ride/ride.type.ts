@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { catalogueReference } from '../city_catalogue/dto/catalogue.dto.js';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../core/constants.js';
 export const ride_list_schema = z
   .object({
@@ -15,6 +16,7 @@ const location_schema = z.object({
   address: z.string().trim().min(1).max(300),
   latitude: z.number().gte(-90).lte(90),
   longitude: z.number().gte(-180).lte(180),
+  catalogue: catalogueReference.optional(),
 });
 export const quote_schema = z.object({
   pickup: location_schema,

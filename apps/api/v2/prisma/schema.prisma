@@ -131,6 +131,7 @@ enum TicketPriority {
 }
 
 model User {
+  catalogue_corrections CatalogueCorrection[]
   wallets                  Wallet[]
   payout_methods           DriverPayoutMethod[]
   payout_block             PayoutDriverBlock?
@@ -1738,4 +1739,111 @@ model SupportAiCall {
 
   @@index([created_at])
   @@map("support_ai_calls")
+}
+// City catalogue geometry checks are managed in SQL.
+model CatalogueCity {
+  id                  String   @id @default(dbgenerated("next_entity_id()"))
+  slug                String   @unique
+  name                String
+  timezone            String   @default("Asia/Kolkata")
+  boundary            Unsupported("geometry(MultiPolygon,4326)")
+  version             Int      @default(1)
+  publication_version Int      @default(0)
+  active_release_id   String?
+  active_release      CatalogueRelease? @relation("ActiveCatalogueRelease", fields: [id, active_release_id], references: [city_id, id], onDelete: NoAction, onUpdate: Cascade, map: "catalogue_active_release_fkey")
+  places              CataloguePlace[]
+  releases            CatalogueRelease[]
+  imports             CatalogueImport[]
+
+  @@unique([id, active_release_id], map: "catalogue_active_city_identity")
+  @@index([boundary(ops: raw("gist_geometry_ops_2d"))], type: Gist, map: "catalogue_city_boundary_idx")
+  @@map("catalogue_cities")
+}
+
+model CataloguePlace {
+  id           String   @id @default(dbgenerated("next_entity_id()"))
+  city_id      String
+  version      Int      @default(1)
+  data         Json
+  geom         Unsupported("geometry(Point,4326)")
+  search_name  String
+  approved     Boolean @default(false)
+  city         CatalogueCity @relation(fields: [city_id], references: [id], onDelete: NoAction, onUpdate: Cascade)
+  releases     CatalogueReleasePlace[]
+  suppression  CatalogueSuppression?
+  corrections  CatalogueCorrection[]
+
+  @@unique([city_id, id], map: "catalogue_places_city_identity")
+  @@index([city_id, approved, id], map: "catalogue_places_city_idx")
+  @@map("catalogue_places")
+}
+
+model CatalogueRelease {
+  id            String @id @default(dbgenerated("next_entity_id()"))
+  city_id       String
+  draft_version Int
+  place_count   Int
+  reason        String
+  created_at    DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  city          CatalogueCity @relation(fields: [city_id], references: [id], onDelete: NoAction, onUpdate: Cascade)
+  active_city   CatalogueCity? @relation("ActiveCatalogueRelease")
+  places        CatalogueReleasePlace[]
+
+  @@unique([city_id, id], map: "catalogue_release_city_identity")
+  @@map("catalogue_releases")
+}
+
+model CatalogueReleasePlace {
+  city_id     String
+  release_id  String
+  place_id    String
+  geom        Unsupported("geometry(Point,4326)")
+  search_name String
+  data        Json
+  release     CatalogueRelease @relation(fields: [city_id, release_id], references: [city_id, id], onDelete: NoAction, onUpdate: Cascade)
+  place       CataloguePlace @relation(fields: [city_id, place_id], references: [city_id, id], onDelete: NoAction, onUpdate: Cascade)
+
+  @@id([release_id, place_id])
+  @@index([geom(ops: raw("gist_geometry_ops_2d"))], type: Gist, map: "catalogue_release_geom_idx")
+  @@index([search_name(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalogue_release_name_trgm_idx")
+  @@map("catalogue_release_places")
+}
+
+model CatalogueImport {
+  id         String @id @default(dbgenerated("next_entity_id()"))
+  city_id    String
+  digest     String
+  source     Json
+  candidates Json
+  applied_at DateTime? @db.Timestamptz(6)
+  created_at DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  city       CatalogueCity @relation(fields: [city_id], references: [id], onDelete: NoAction, onUpdate: Cascade)
+
+  @@unique([city_id, digest])
+  @@map("catalogue_imports")
+}
+
+model CatalogueSuppression {
+  place_id   String @id
+  reason     String
+  created_at DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  place      CataloguePlace @relation(fields: [place_id], references: [id], onDelete: NoAction, onUpdate: Cascade)
+
+  @@map("catalogue_suppressions")
+}
+
+model CatalogueCorrection {
+  id          String @id @default(dbgenerated("next_entity_id()"))
+  place_id    String
+  reporter_id String?
+  request_key String @db.Uuid
+  message     String
+  decision    String?
+  created_at  DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  place       CataloguePlace @relation(fields: [place_id], references: [id], onDelete: NoAction, onUpdate: Cascade)
+  reporter    User? @relation(fields: [reporter_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@unique([reporter_id, request_key])
+  @@index([place_id, created_at], map: "catalogue_corrections_place_idx")
+  @@map("catalogue_corrections")
 }

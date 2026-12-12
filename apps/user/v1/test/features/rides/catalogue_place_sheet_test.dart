@@ -1,0 +1,107 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:user/components/ui/solid_ui.dart';
+import 'package:user/core/network/dio_client.dart';
+import 'package:user/features/city_catalogue/catalogue_place_sheet.dart';
+import 'package:user/features/city_catalogue/city_catalogue_repository.dart';
+
+void main() {
+  testWidgets('a pickup only offers applicable gates and keeps the reference', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 500);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetViewInsets);
+    final dio = Dio();
+    addTearDown(() => dio.close());
+    final repository = CityCatalogueRepository(
+      DioClient.forTesting(client: dio, createRefreshClient: Dio.new),
+    );
+    Map<String, dynamic>? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                selected = await showCataloguePlaceSheet(
+                  context,
+                  repository: repository,
+                  pickup: true,
+                  place: {
+                    'id': '1797000000001',
+                    'release_id': '1797000000002',
+                    'name': 'Railway station',
+                    'address': 'Station Road',
+                    'latitude': 25.21,
+                    'longitude': 86.91,
+                    'meeting_points': [
+                      {
+                        'id': '1797000000003',
+                        'name': 'East Gate',
+                        'use': 'PICKUP',
+                        'latitude': 25.211,
+                        'longitude': 86.911,
+                        'note': 'Passenger bay',
+                      },
+                      {'name': 'West Gate', 'use': 'DROPOFF'},
+                    ],
+                  },
+                );
+              },
+              child: const Text('Choose location'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Choose location'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use the place pin'), findsOneWidget);
+    expect(find.text('West Gate'), findsNothing);
+    expect(find.text('Passenger bay'), findsOneWidget);
+    await tester.tap(find.text('Report a correction'));
+    await tester.pumpAndSettle();
+    final reportField = find.byType(SolidTextFormField);
+    expect(reportField, findsOneWidget);
+    expect(find.text('East Gate'), findsNothing);
+    expect(
+      tester.widget<SolidButton>(find.byType(SolidButton)).onPressed,
+      isNull,
+    );
+    await tester.enterText(
+      find.descendant(of: reportField, matching: find.byType(TextFormField)),
+      'The gate has moved.',
+    );
+    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.widget<SolidButton>(find.byType(SolidButton)).onPressed,
+      isNotNull,
+    );
+    await tester.ensureVisible(find.text('Cancel'));
+    await tester.tap(find.text('Cancel'));
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('East Gate'));
+    await tester.pumpAndSettle();
+    expect(selected?['lat'], 25.211);
+    expect(selected?['lon'], 86.911);
+    expect(selected?['catalogue'], {
+      'place_id': '1797000000001',
+      'release_id': '1797000000002',
+      'meeting_point_id': '1797000000003',
+    });
+    expect(tester.takeException(), isNull);
+  });
+}

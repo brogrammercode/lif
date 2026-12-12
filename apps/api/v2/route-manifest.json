@@ -1,5 +1,189 @@
 [
   {
+    "feature": "city_catalogue",
+    "handler": "resolveCity",
+    "method": "get",
+    "path": "city-catalogue/resolve-city",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "city_catalogue",
+    "handler": "search",
+    "method": "get",
+    "path": "city-catalogue/search",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "city_catalogue",
+    "handler": "viewport",
+    "method": "get",
+    "path": "city-catalogue/viewport",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "city_catalogue",
+    "handler": "detail",
+    "method": "get",
+    "path": "city-catalogue/places/:id",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "city_catalogue",
+    "handler": "correct",
+    "method": "post",
+    "path": "city-catalogue/corrections",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "cities",
+    "method": "get",
+    "path": "admin/city-catalogue/cities",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "createCity",
+    "method": "post",
+    "path": "admin/city-catalogue/cities",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "city",
+    "method": "get",
+    "path": "admin/city-catalogue/cities/:city",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "places",
+    "method": "get",
+    "path": "admin/city-catalogue/cities/:city/places",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "imports",
+    "method": "get",
+    "path": "admin/city-catalogue/cities/:city/imports",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "releases",
+    "method": "get",
+    "path": "admin/city-catalogue/cities/:city/releases",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "corrections",
+    "method": "get",
+    "path": "admin/city-catalogue/cities/:city/corrections",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "createPlace",
+    "method": "post",
+    "path": "admin/city-catalogue/cities/:city/places",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "editPlace",
+    "method": "patch",
+    "path": "admin/city-catalogue/cities/:city/places/:id",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "review",
+    "method": "post",
+    "path": "admin/city-catalogue/cities/:city/places/:id/review",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "suppress",
+    "method": "post",
+    "path": "admin/city-catalogue/cities/:city/places/:id/suppress",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "stage",
+    "method": "post",
+    "path": "admin/city-catalogue/cities/:city/imports",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "previewImport",
+    "method": "get",
+    "path": "admin/city-catalogue/cities/:city/imports/:id",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "applyImport",
+    "method": "post",
+    "path": "admin/city-catalogue/cities/:city/imports/:id/apply",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "previewRelease",
+    "method": "get",
+    "path": "admin/city-catalogue/cities/:city/release-preview",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "publish",
+    "method": "post",
+    "path": "admin/city-catalogue/cities/:city/releases",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "rollback",
+    "method": "post",
+    "path": "admin/city-catalogue/cities/:city/releases/:id/rollback",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "admin_city_catalogue",
+    "handler": "decide",
+    "method": "post",
+    "path": "admin/city-catalogue/cities/:city/corrections/:id",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
     "feature": "admin_leaderboard",
     "handler": "list",
     "method": "get",

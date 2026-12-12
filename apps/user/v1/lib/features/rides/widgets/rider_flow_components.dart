@@ -706,18 +706,20 @@ class RideRouteUpdate extends StatelessWidget {
 class RideArrivalStrip extends StatelessWidget {
   static double heightFor(BuildContext context) => 54;
   final String label, value;
+  final IconData icon;
   final VoidCallback? onValueTap;
   const RideArrivalStrip({
     super.key,
     required this.label,
     required this.value,
+    this.icon = Icons.hourglass_top,
     this.onValueTap,
   });
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) => Row(
       children: [
-        const Icon(Icons.hourglass_top, size: 17, color: Colors.white),
+        Icon(icon, size: 17, color: Colors.white),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -1374,6 +1376,17 @@ class RideRouteTimeline extends StatelessWidget {
                       height: 1.25,
                     ),
                   ),
+                  if (catalogueApproachNote(trip, 'pickup') case final note?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text(
+                        note,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: RideTokens.muted,
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 22),
                   const Text(
                     'Your Destination',
@@ -1388,6 +1401,17 @@ class RideRouteTimeline extends StatelessWidget {
                       height: 1.25,
                     ),
                   ),
+                  if (catalogueApproachNote(trip, 'dropoff') case final note?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text(
+                        note,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: RideTokens.muted,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),

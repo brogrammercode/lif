@@ -1,5 +1,6 @@
 import { DriverOperationsService } from '../driver_operations/driver_operations.service.js';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { CityCatalogueRepository } from '../city_catalogue/city-catalogue.repository.js';
 import { VehicleCategoryRepository } from '../vehicle_category/vehicle_category.repo.js';
 import { GeocodeService } from '../geocode/geocode.service.js';
 import { AppConfigurationService } from '../app_configuration/app_configuration.service.js';
@@ -35,8 +36,26 @@ export class RideService {
     private readonly rideRepository: RideRepository,
     private readonly appConfiguration: AppConfigurationService,
     private readonly operations: DriverOperationsService,
+    @Optional() private readonly catalogue?: CityCatalogueRepository,
   ) {}
   readonly build_quote = async (user_id: string, input: QuoteInput) => {
+    if (input.pickup.catalogue || input.dropoff.catalogue) {
+      if (!this.catalogue)
+        throw new AppError(
+          503,
+          'CATALOGUE_UNAVAILABLE',
+          'Try selecting the pickup point again.',
+        );
+      const [pickup, dropoff] = await Promise.all([
+        input.pickup.catalogue
+          ? this.catalogue.endpoint(input.pickup.catalogue, 'PICKUP')
+          : input.pickup,
+        input.dropoff.catalogue
+          ? this.catalogue.endpoint(input.dropoff.catalogue, 'DROPOFF')
+          : input.dropoff,
+      ]);
+      input = { ...input, pickup, dropoff };
+    }
     const fare_policy = await this.appConfiguration.fare_snapshot();
     const route = await this.geocodeService.driving_route({
       from_latitude: input.pickup.latitude,

@@ -6,6 +6,7 @@ import 'package:user/features/home/constants/home.constant.dart';
 import 'package:user/features/rides/ride_display.dart';
 import 'package:user/features/saved_places/places.repo.dart';
 import 'package:user/features/user_app/user_app.repo.dart';
+import 'package:user/features/city_catalogue/city_catalogue_repository.dart';
 
 enum SearchField { none, from, to }
 
@@ -13,11 +14,13 @@ class RideEndpointSelection {
   final SearchField field;
   final LatLng point;
   final String address;
+  final Map<String, dynamic>? catalogue;
 
   const RideEndpointSelection({
     required this.field,
     required this.point,
     required this.address,
+    this.catalogue,
   });
 }
 
@@ -31,6 +34,9 @@ class LocationResult {
 class HomeController extends FeatureController {
   final DioClient client;
   late final UserAppRepository repository = UserAppRepository(client: client);
+  late final CityCatalogueRepository catalogue = CityCatalogueRepository(
+    client,
+  );
   late final PlacesRepository places = PlacesRepository(client: client);
   final bool simulated;
   final Map<String, dynamic> Function()? initialEndpoints;
@@ -65,16 +71,19 @@ class HomeController extends FeatureController {
       isMapDragging = false,
       isFetchingRoute = false;
   String pickupAddress = '', dropoffAddress = '';
+  Map<String, dynamic>? pickupCatalogue, dropoffCatalogue;
   Map<String, dynamic> get endpoints => {
     'pickup': {
       'address': pickupAddress,
       'latitude': fromLocation.latitude,
       'longitude': fromLocation.longitude,
+      if (pickupCatalogue != null) 'catalogue': pickupCatalogue,
     },
     'dropoff': {
       'address': dropoffAddress,
       'latitude': toLocation?.latitude,
       'longitude': toLocation?.longitude,
+      if (dropoffCatalogue != null) 'catalogue': dropoffCatalogue,
     },
   };
   Future<void> loadPlaces() async {
@@ -122,8 +131,24 @@ class HomeController extends FeatureController {
     }
   }
 
-  Future<List<Map<String, dynamic>>> search(String value) =>
-      repository.searchPlaces(value);
+  Future<List<Map<String, dynamic>>> search(
+    String value, {
+    LatLng? anchor,
+  }) async {
+    if (!simulated) {
+      try {
+        final results = await catalogue.search(
+          value,
+          anchor ?? currentDeviceLocation ?? fromLocation,
+        );
+        if (results.isNotEmpty) return results;
+      } catch (_) {
+        // Location search remains available when the catalogue cannot load.
+      }
+    }
+    return repository.searchPlaces(value);
+  }
+
   Future<Map<String, dynamic>> reverse(LatLng value) =>
       repository.reversePlace(value.latitude, value.longitude);
   Future<Map<String, dynamic>> route() => repository.drivingRoute(

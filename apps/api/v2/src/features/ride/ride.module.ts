@@ -7,6 +7,7 @@ import { RideRepository } from './ride.repo.js';
 import { RideService } from './ride.service.js';
 import { VehicleCategoryModule } from '../vehicle_category/vehicle_category.module.js';
 import { GeocodeModule } from '../geocode/geocode.module.js';
+import { CityCatalogueModule } from '../city_catalogue/city-catalogue.module.js';
 @Module({
   imports: [
     DatabaseModule,
@@ -14,6 +15,7 @@ import { GeocodeModule } from '../geocode/geocode.module.js';
     AppConfigurationModule,
     VehicleCategoryModule,
     GeocodeModule,
+    CityCatalogueModule,
   ],
   controllers: [RideController],
   providers: [RideRepository, RideService],

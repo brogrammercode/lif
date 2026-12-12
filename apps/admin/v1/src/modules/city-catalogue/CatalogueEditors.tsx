@@ -1,0 +1,576 @@
+import { useId, useState, type ReactNode } from "react";
+import { InlineError } from "../../components/feedback/StateCard";
+import { Button } from "../../components/ui/Button";
+import { Dialog } from "../../components/ui/Dialog";
+import { EditorSection } from "../../components/ui/EditorSection";
+import { Field } from "../../components/ui/Field";
+import { Icon } from "../../components/ui/Icon";
+import { useAdminSave } from "../../lib/useAdminResource";
+import {
+  categories,
+  emptySource,
+  readPlacesCsv,
+  writeCatalogue,
+  type BatchPreview,
+  type Draft,
+  type Place,
+  type Point,
+  type Source,
+} from "./catalogue.api";
+
+export function TextField({
+  label,
+  value,
+  change,
+  required = true,
+  type = "text",
+  min,
+  max,
+  step,
+}: {
+  label: string;
+  value: string;
+  change: (value: string) => void;
+  required?: boolean;
+  type?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+}) {
+  const id = useId();
+  return (
+    <Field id={id} label={label}>
+      <input
+        id={id}
+        className="field"
+        type={type}
+        step={type === "number" ? (step ?? "any") : undefined}
+        min={min}
+        max={max}
+        value={value}
+        required={required}
+        onChange={(event) => change(event.target.value)}
+      />
+    </Field>
+  );
+}
+
+function SourceFields({
+  value,
+  change,
+}: {
+  value: Source;
+  change: (s: Source) => void;
+}) {
+  const fields = {
+    name: "Source name",
+    reference: "Source URL or survey reference",
+    license: "License or permission",
+    attribution: "Public attribution",
+  } as const;
+  return (
+    <EditorSection title="Source and permission">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {Object.entries(fields).map(([name, label]) => {
+          const key = name as keyof typeof fields;
+          return (
+            <TextField
+              key={key}
+              label={label}
+              value={value[key]}
+              change={(text) => change({ ...value, [key]: text })}
+            />
+          );
+        })}
+        <label className="col-span-full flex min-h-8 items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="accent-brand"
+            checked={value.reuse_approved}
+            onChange={(event) =>
+              change({ ...value, reuse_approved: event.target.checked })
+            }
+          />
+          1More has permission to store and publish this data
+        </label>
+      </div>
+    </EditorSection>
+  );
+}
+
+function Editor({
+  title,
+  description,
+  onClose,
+  submit,
+  button = "Save",
+  children,
+}: {
+  title: string;
+  description?: string;
+  onClose: () => void;
+  submit: () => Promise<unknown>;
+  button?: string;
+  children: ReactNode;
+}) {
+  const save = useAdminSave();
+  return (
+    <Dialog
+      title={title}
+      description={description}
+      onClose={onClose}
+      busy={save.busy}
+      compact
+    >
+      <form
+        className="flex min-h-0 flex-col"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save.run(submit, () => {});
+        }}
+      >
+        <div className="trip-dialog-body">
+          {save.error && <InlineError message={save.error} />}
+          {children}
+        </div>
+        <div className="dialog-footer">
+          <Button variant="secondary" onClick={onClose} disabled={save.busy}>
+            Cancel
+          </Button>
+          <Button type="submit" busy={save.busy}>
+            {button}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+export function CityEditor({
+  close,
+  saved,
+}: {
+  close: () => void;
+  saved: (id: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [boundary, setBoundary] = useState("");
+  const [timezone, setTimezone] = useState("Asia/Kolkata");
+  const id = useId();
+  return (
+    <Editor
+      title="Add city"
+      description="Use the approved service-area boundary."
+      onClose={close}
+      submit={async () => {
+        let geometry: unknown;
+        try {
+          geometry = JSON.parse(boundary);
+        } catch {
+          throw new Error("Enter valid GeoJSON.");
+        }
+        const result = await writeCatalogue<{ id: string }>("/cities", {
+          name,
+          slug,
+          boundary: geometry,
+          timezone,
+        });
+        saved(result.id);
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField label="City name" value={name} change={setName} />
+        <TextField label="City slug" value={slug} change={setSlug} />
+        <TextField label="Time zone" value={timezone} change={setTimezone} />
+      </div>
+      <Field
+        label="City boundary (GeoJSON)"
+        id={id}
+        hint="Polygon or MultiPolygon with longitude first."
+      >
+        <textarea
+          className="field min-h-24"
+          id={id}
+          value={boundary}
+          onChange={(event) => setBoundary(event.target.value)}
+          required
+        />
+      </Field>
+    </Editor>
+  );
+}
+
+type PointForm = Omit<Point, "latitude" | "longitude"> & {
+  latitude: string;
+  longitude: string;
+  key: number;
+};
+const defaultPlace: Place = {
+  name: "",
+  locality: "",
+  address: "",
+  aliases: [],
+  category: "landmark",
+  latitude: 0,
+  longitude: 0,
+  min_zoom: 16,
+  priority: 50,
+  precision: "UNKNOWN",
+  source: emptySource,
+  meeting_points: [],
+};
+export function PlaceEditor({
+  cityPath,
+  row,
+  close,
+  saved,
+}: {
+  cityPath: string;
+  row: Draft | null;
+  close: () => void;
+  saved: () => void;
+}) {
+  const [data, setData] = useState(row?.data ?? defaultPlace);
+  const [lat, setLat] = useState(row ? String(row.data.latitude) : "");
+  const [lon, setLon] = useState(row ? String(row.data.longitude) : "");
+  const [alias, setAlias] = useState(data.aliases.join(" | "));
+  const [points, setPoints] = useState<PointForm[]>(
+    data.meeting_points.map((p, i) => ({
+      ...p,
+      key: i,
+      latitude: String(p.latitude),
+      longitude: String(p.longitude),
+    })),
+  );
+  const [nextKey, setNextKey] = useState(points.length);
+  const id = useId();
+  const set = <K extends keyof Place>(key: K, value: Place[K]) =>
+    setData((previous) => ({ ...previous, [key]: value }));
+  const pointSet = (key: number, patch: Partial<PointForm>) =>
+    setPoints((previous) =>
+      previous.map((p) => (p.key === key ? { ...p, ...patch } : p)),
+    );
+  return (
+    <Editor
+      title={row ? "Edit place" : "Add place"}
+      description="Save as a draft for review."
+      onClose={close}
+      submit={async () => {
+        const payload = {
+          ...data,
+          latitude: Number(lat),
+          longitude: Number(lon),
+          aliases: alias
+            .split("|")
+            .map((name) => name.trim())
+            .filter(Boolean),
+          meeting_points: points.map(({ key: _key, ...p }) => ({
+            ...p,
+            latitude: Number(p.latitude),
+            longitude: Number(p.longitude),
+          })),
+        };
+        await writeCatalogue(
+          cityPath + "/places" + (row ? `/${row.id}` : ""),
+          row ? { version: row.version, place: payload } : payload,
+          row ? "PATCH" : "POST",
+        );
+        saved();
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField
+          label="Name"
+          value={data.name}
+          change={(text) => set("name", text)}
+        />
+        <Field id={id + "-category"} label="Category">
+          <select
+            id={id + "-category"}
+            className="field capitalize"
+            value={data.category}
+            onChange={(event) => set("category", event.target.value)}
+          >
+            {categories.map((category) => (
+              <option key={category}>{category}</option>
+            ))}
+          </select>
+        </Field>
+        <TextField
+          label="Locality"
+          value={data.locality}
+          change={(text) => set("locality", text)}
+          required={false}
+        />
+        <TextField
+          label="Address"
+          value={data.address}
+          change={(text) => set("address", text)}
+        />
+        <TextField
+          label="Latitude"
+          value={lat}
+          change={setLat}
+          type="number"
+          min={-90}
+          max={90}
+        />
+        <TextField
+          label="Longitude"
+          value={lon}
+          change={setLon}
+          type="number"
+          min={-180}
+          max={180}
+        />
+        <TextField
+          label="Alternate names (separate with |)"
+          value={alias}
+          change={setAlias}
+          required={false}
+        />
+        <Field id={id + "-precision"} label="Map pin precision">
+          <select
+            id={id + "-precision"}
+            className="field"
+            value={data.precision}
+            onChange={(event) => set("precision", event.target.value)}
+          >
+            {["UNKNOWN", "REPRESENTATIVE", "ROOFTOP", "STREET", "LOCALITY"].map(
+              (p) => (
+                <option key={p} value={p}>
+                  {p.charAt(0) + p.slice(1).toLowerCase()}
+                </option>
+              ),
+            )}
+          </select>
+        </Field>
+      </div>
+      <details
+        className="border-t border-line pt-3"
+        onInvalid={(event) => {
+          event.currentTarget.open = true;
+        }}
+      >
+        <summary className="cursor-pointer font-medium">Map display</summary>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <TextField
+            label="Minimum map zoom"
+            type="number"
+            min={12}
+            max={20}
+            step={1}
+            value={String(data.min_zoom)}
+            change={(text) =>
+              set("min_zoom", Number(text || defaultPlace.min_zoom))
+            }
+          />
+          <TextField
+            label="Map priority"
+            type="number"
+            min={0}
+            max={100}
+            step={1}
+            value={String(data.priority)}
+            change={(text) =>
+              set("priority", Number(text || defaultPlace.priority))
+            }
+          />
+        </div>
+      </details>
+      <div className="border-t border-line pt-3">
+        <SourceFields
+          value={data.source}
+          change={(source) => set("source", source)}
+        />
+      </div>
+      <div className="border-t border-line pt-3">
+        <EditorSection title="Meeting points">
+          <div className="grid gap-3">
+            {points.map((p, i) => (
+              <div
+                key={p.key}
+                className="grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-2"
+              >
+                <TextField
+                  label={`Gate ${i + 1} name`}
+                  value={p.name}
+                  change={(name) => pointSet(p.key, { name })}
+                />
+                <Field id={id + `-use-${p.key}`} label="Use">
+                  <select
+                    id={id + `-use-${p.key}`}
+                    className="field"
+                    value={p.use}
+                    onChange={(event) =>
+                      pointSet(p.key, {
+                        use: event.target.value as Point["use"],
+                      })
+                    }
+                  >
+                    <option value="BOTH">Pickup and drop-off</option>
+                    <option value="PICKUP">Pickup</option>
+                    <option value="DROPOFF">Drop-off</option>
+                  </select>
+                </Field>
+                <TextField
+                  label="Gate latitude"
+                  type="number"
+                  min={-90}
+                  max={90}
+                  value={p.latitude}
+                  change={(latitude) => pointSet(p.key, { latitude })}
+                />
+                <TextField
+                  label="Gate longitude"
+                  type="number"
+                  min={-180}
+                  max={180}
+                  value={p.longitude}
+                  change={(longitude) => pointSet(p.key, { longitude })}
+                />
+                <TextField
+                  label="Approach note"
+                  value={p.note}
+                  change={(note) => pointSet(p.key, { note })}
+                  required={false}
+                />
+                <TextField
+                  label="Verification reference"
+                  value={p.evidence}
+                  change={(evidence) => pointSet(p.key, { evidence })}
+                  required={p.verified}
+                />
+                <label className="flex min-h-8 items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="accent-brand"
+                    checked={p.verified}
+                    onChange={(event) =>
+                      pointSet(p.key, { verified: event.target.checked })
+                    }
+                  />{" "}
+                  Field verified
+                </label>
+                <Button
+                  variant="ghost"
+                  className="justify-self-start sm:justify-self-end"
+                  aria-label={`Remove meeting point ${i + 1}`}
+                  onClick={() =>
+                    setPoints((current) =>
+                      current.filter((point) => point.key !== p.key),
+                    )
+                  }
+                >
+                  Remove point
+                </Button>
+              </div>
+            ))}
+            <Button
+              className="justify-self-start"
+              variant="secondary"
+              disabled={points.length >= 12}
+              onClick={() => {
+                setPoints((current) => [
+                  ...current,
+                  {
+                    key: nextKey,
+                    name: "",
+                    latitude: lat,
+                    longitude: lon,
+                    use: "BOTH",
+                    note: "",
+                    verified: false,
+                    evidence: "",
+                  },
+                ]);
+                setNextKey((key) => key + 1);
+              }}
+            >
+              <Icon name="plus" size={16} />
+              Add meeting point
+            </Button>
+          </div>
+        </EditorSection>
+      </div>
+    </Editor>
+  );
+}
+
+export function ImportEditor({
+  cityPath,
+  close,
+  preview,
+}: {
+  cityPath: string;
+  close: () => void;
+  preview: (batch: BatchPreview) => void;
+}) {
+  const [source, setSource] = useState(emptySource);
+  const [file, setFile] = useState<File | null>(null);
+  const id = useId();
+  return (
+    <Editor
+      title="Stage place import"
+      description="Review up to 250 rows per CSV before creating drafts."
+      onClose={close}
+      button="Preview import"
+      submit={async () => {
+        if (!file || file.size > 512000)
+          throw new Error("Choose a CSV smaller than 500 KB.");
+        preview(
+          await writeCatalogue<BatchPreview>(cityPath + "/imports", {
+            source,
+            rows: readPlacesCsv(await file.text()),
+          }),
+        );
+      }}
+    >
+      <SourceFields value={source} change={setSource} />
+      <Field
+        id={id}
+        label="Places CSV"
+        hint="Max. 500 KB. Include name, category, address, latitude and longitude."
+      >
+        <input
+          id={id}
+          className="field"
+          type="file"
+          accept=".csv,text/csv"
+          required
+          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+        />
+      </Field>
+    </Editor>
+  );
+}
+
+export function CatalogueDecision({
+  title,
+  description,
+  close,
+  submit,
+}: {
+  title: string;
+  description: string;
+  close: () => void;
+  submit: (reason: string) => Promise<unknown>;
+}) {
+  const [reason, setReason] = useState("");
+  return (
+    <Editor
+      title={title}
+      description={description}
+      onClose={close}
+      button="Confirm"
+      submit={async () => {
+        if (reason.trim().length < 3)
+          throw new Error("Enter a short reason for the audit record.");
+        return submit(reason.trim());
+      }}
+    >
+      <TextField label="Reason" value={reason} change={setReason} />
+    </Editor>
+  );
+}

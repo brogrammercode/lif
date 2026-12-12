@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:user/core/network/api_result.dart';
 import 'package:user/core/network/dio_client.dart';
+import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:user/features/city_catalogue/city_catalogue_repository.dart';
 import 'package:user/features/user_app/location_search.dart';
 import 'package:user/features/user_app/user_app.repo.dart';
 
@@ -111,6 +113,20 @@ class PlacesRepository {
       const LocationSearch().resolve(text, reverse: reverse);
   Future<List<Map<String, dynamic>>> search(String query) =>
       UserAppRepository(client: _client).searchPlaces(query);
+
+  Future<List<Map<String, dynamic>>> searchNearby(
+    String query, {
+    required LatLng anchor,
+  }) async {
+    try {
+      final results = await CityCatalogueRepository(
+        _client,
+      ).search(query, anchor);
+      if (results.isNotEmpty) return results;
+    } catch (_) {}
+    return search(query);
+  }
+
   Future<Map<String, dynamic>> reverse(
     double latitude,
     double longitude,

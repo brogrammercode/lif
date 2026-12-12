@@ -2,6 +2,9 @@ import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/core/state/data_source_scope.dart';
 import 'package:user/features/demos/widgets/demo_launcher.dart';
 import 'package:user/features/home/controllers/home_controller.dart';
+import 'package:user/features/city_catalogue/catalogue_map_layer.dart';
+import 'package:user/features/city_catalogue/catalogue_map_credit.dart';
+import 'package:user/features/city_catalogue/catalogue_place_sheet.dart';
 import 'package:user/features/engagement/controllers/engagement_controller.dart';
 import 'package:user/features/engagement/repositories/engagement_repository.dart';
 import 'package:user/features/engagement/widgets/home_engagement.dart';
@@ -65,8 +68,13 @@ class HomePageState extends State<HomePage>
   }
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  CatalogueMapLayer? _catalogueLayer;
   LatLng get _fromLocation => _controller.fromLocation;
-  set _fromLocation(LatLng value) => _controller.fromLocation = value;
+  set _fromLocation(LatLng value) {
+    if (_controller.fromLocation != value) _controller.pickupCatalogue = null;
+    _controller.fromLocation = value;
+  }
+
   bool get _hasPickupLocation => _controller.hasPickupLocation;
   set _hasPickupLocation(bool value) => _controller.hasPickupLocation = value;
   bool get _pickupChosenManually => _controller.pickupChosenManually;
@@ -83,7 +91,10 @@ class HomePageState extends State<HomePage>
   set _currentDeviceLocation(LatLng? value) =>
       _controller.currentDeviceLocation = value;
   LatLng? get _toLocation => _controller.toLocation;
-  set _toLocation(LatLng? value) => _controller.toLocation = value;
+  set _toLocation(LatLng? value) {
+    if (_controller.toLocation != value) _controller.dropoffCatalogue = null;
+    _controller.toLocation = value;
+  }
 
   bool get _isLoading => _controller.isLoading;
   set _isLoading(bool value) => _controller.isLoading = value;
@@ -103,7 +114,13 @@ class HomePageState extends State<HomePage>
   LatLng? _pendingMapCenter;
   CameraPosition? _lastMapCameraPosition;
   SearchField? _inlineSelectionField;
-  ({LatLng? point, String address, bool manual})? _endpointBeforeSelection;
+  ({
+    LatLng? point,
+    String address,
+    bool manual,
+    Map<String, dynamic>? catalogue,
+  })?
+  _endpointBeforeSelection;
 
   bool get _isLocationSelection =>
       widget.locationSelection || _inlineSelectionField != null;
@@ -266,6 +283,7 @@ class HomePageState extends State<HomePage>
     _engagement.dispose();
     _controller.removeListener(_controllerChanged);
     _controller.dispose();
+    _catalogueLayer?.dispose();
     _travelTimer?.cancel();
     _routeObserver.unsubscribe(this);
     WidgetsBinding.instance.removeObserver(this);
@@ -310,6 +328,7 @@ class HomePageState extends State<HomePage>
     // Settings, Partner Program, a picker or the camera is in front.
     setState(() {
       _mapMounted = false;
+      _catalogueLayer?.detach();
       _mapController = null;
       _mapStyleReady = false;
       _isProgrammaticMapMove = false;
@@ -602,6 +621,11 @@ class HomePageState extends State<HomePage>
     if (_activeField == SearchField.none) return;
     final field = _activeField;
     final query = _searchControllerFor(field).text.trim();
+    if (field == SearchField.from) {
+      _controller.pickupCatalogue = null;
+    } else {
+      _controller.dropoffCatalogue = null;
+    }
     final generation = ++_searchGeneration;
 
     if (_debounce?.isActive ?? false) _debounce!.cancel();
@@ -653,7 +677,10 @@ class HomePageState extends State<HomePage>
       );
       final place = pasted?.place;
       final data = place == null
-          ? await _controller.search(pasted?.query ?? query)
+          ? await _controller.search(
+              pasted?.query ?? query,
+              anchor: _lastMapCameraPosition?.target,
+            )
           : const <Map<String, dynamic>>[];
       if (!mounted ||
           generation != _searchGeneration ||
@@ -835,6 +862,9 @@ class HomePageState extends State<HomePage>
       point: pickup ? (_hasPickupLocation ? _fromLocation : null) : _toLocation,
       address: _searchControllerFor(field).text,
       manual: _pickupChosenManually,
+      catalogue: pickup
+          ? _controller.pickupCatalogue
+          : _controller.dropoffCatalogue,
     );
     final override = selectionOverride;
     final overridePoint = override == null
@@ -898,7 +928,14 @@ class HomePageState extends State<HomePage>
     }
     Navigator.pop(
       context,
-      RideEndpointSelection(field: field, point: point, address: address),
+      RideEndpointSelection(
+        field: field,
+        point: point,
+        address: address,
+        catalogue: field == SearchField.from
+            ? _controller.pickupCatalogue
+            : _controller.dropoffCatalogue,
+      ),
     );
   }
 
@@ -924,8 +961,10 @@ class HomePageState extends State<HomePage>
           if (previous.point != null) _fromLocation = previous.point!;
           _hasPickupLocation = previous.point != null;
           _pickupChosenManually = previous.manual;
+          _controller.pickupCatalogue = previous.catalogue;
         } else {
           _toLocation = previous.point;
+          _controller.dropoffCatalogue = previous.catalogue;
         }
       }
     });
@@ -1075,7 +1114,45 @@ class HomePageState extends State<HomePage>
     }
   }
 
+  Future<void> _onCatalogueMapClick(math.Point<double> screen, LatLng _) async {
+    if (_activeRide != null || _rideSheetOpen || _locationSheetOpen) return;
+    final id = await _catalogueLayer?.placeAt(screen);
+    if (mounted && id != null) await _selectCataloguePlace(id);
+  }
+
+  Future<void> _selectCataloguePlace(String id) async {
+    if (_locationSheetOpen) return;
+    final field = _isLocationSelection
+        ? (_selectionEditsPickup ? SearchField.from : SearchField.to)
+        : (_activeField == SearchField.none ? SearchField.to : _activeField);
+    final generation = _searchGeneration;
+    _locationSheetOpen = true;
+    try {
+      final place = await _controller.catalogue.detail(id);
+      if (!mounted || generation != _searchGeneration) return;
+      FocusScope.of(context).unfocus();
+      if (!mounted) return;
+      final result = await showCataloguePlaceSheet(
+        context,
+        place: place,
+        repository: _controller.catalogue,
+        pickup: field == SearchField.from,
+      );
+      if (!mounted || result == null || generation != _searchGeneration) return;
+      if (!_isLocationSelection) _activeField = field;
+      _onSuggestionSelected(result, exact: true);
+    } catch (error) {
+      if (mounted) showAppError(context, ApiResult.errorMessage(error));
+    } finally {
+      _locationSheetOpen = false;
+    }
+  }
+
   void _onSuggestionSelected(dynamic suggestion, {bool exact = false}) {
+    if (suggestion['catalogue_place_id'] case final String id) {
+      unawaited(_selectCataloguePlace(id));
+      return;
+    }
     _debounce?.cancel();
     _routeSettleTimer?.cancel();
     _routeRequestGeneration++;
@@ -1112,12 +1189,16 @@ class HomePageState extends State<HomePage>
       if (field == SearchField.from) {
         _setSearchText(_fromController, shortName);
         _fromLocation = newLoc;
+        _controller.pickupCatalogue =
+            suggestion['catalogue'] as Map<String, dynamic>?;
         _hasPickupLocation = true;
         _pickupChosenManually = true;
         _fromFocus.unfocus();
       } else if (field == SearchField.to) {
         _setSearchText(_toController, shortName);
         _toLocation = newLoc;
+        _controller.dropoffCatalogue =
+            suggestion['catalogue'] as Map<String, dynamic>?;
         _toFocus.unfocus();
       }
       _activeField = _isLocationSelection ? field : SearchField.none;
@@ -1176,6 +1257,12 @@ class HomePageState extends State<HomePage>
     final controller = _mapController;
     if (controller == null) return;
     try {
+      if (!_controller.simulated) {
+        _catalogueLayer ??= CatalogueMapLayer(_controller.catalogue);
+        final layer = _catalogueLayer!;
+        // Install the place layers before ride layers keep their drawing order.
+        await layer.attach(controller, load: false);
+      }
       _mapMarkerIconScale = .125;
       await controller.addGeoJsonSource('home-route', _emptyFeatureCollection);
       await controller.addLineLayer(
@@ -1210,6 +1297,8 @@ class HomePageState extends State<HomePage>
       });
       await _syncMapData();
       await _syncUserLocationPuck();
+      final layer = _catalogueLayer;
+      if (layer != null) unawaited(layer.refresh());
       final ride = _rideSheetMap;
       if (ride != null) _frameRideSheet(ride);
     } catch (error) {
@@ -1247,9 +1336,11 @@ class HomePageState extends State<HomePage>
         _isFetchingSuggestions = false;
         _invalidateRouteChoice();
         if (pickField == SearchField.from) {
+          _controller.pickupCatalogue = null;
           _hasPickupLocation = false;
           _pickupChosenManually = true;
         }
+        if (pickField == SearchField.to) _controller.dropoffCatalogue = null;
         _suggestions = [];
       });
       _scheduleMapDataSync();
@@ -1429,6 +1520,11 @@ class HomePageState extends State<HomePage>
                         onMapCreated: _onMapCreated,
                         onStyleLoadedCallback: _onMapStyleLoaded,
                         onCameraMove: _onMapCameraMove,
+                        onCameraIdle: () {
+                          final layer = _catalogueLayer;
+                          if (layer != null) unawaited(layer.refresh());
+                        },
+                        onMapClick: _onCatalogueMapClick,
                         trackCameraPosition: true,
                         tiltGesturesEnabled: true,
                         attributionButtonPosition:
@@ -1448,6 +1544,16 @@ class HomePageState extends State<HomePage>
                     right: 0,
                     height: mapHeight,
                     child: const ColoredBox(color: Colors.white),
+                  ),
+
+                if (_catalogueLayer case final catalogue?)
+                  Positioned(
+                    right: 12,
+                    top: MediaQuery.paddingOf(context).top + 54,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 210),
+                      child: CatalogueMapCredit(layer: catalogue),
+                    ),
                   ),
 
                 if (_isLocationSelection && _mapPickField != null)
@@ -1875,6 +1981,13 @@ class HomePageState extends State<HomePage>
 
   Widget _buildSuggestionRow(dynamic raw) {
     final item = rideMap(raw);
+    if (item['catalogue_place_id'] is String) {
+      return _buildLocationSuggestion(
+        title: '${item['name']}',
+        subtitle: '${item['address']}',
+        onTap: () => _onSuggestionSelected(item),
+      );
+    }
     final fullName = '${item['display_name'] ?? ''}'.trim();
     final parts = fullName.split(',').map((part) => part.trim()).toList();
     final title = parts.isEmpty || parts.first.isEmpty

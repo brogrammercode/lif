@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:user/features/rides/ride_display.dart';
 import 'package:user/features/user_app/location_search.dart';
+import 'package:user/features/home/constants/home.constant.dart';
 
 /// Owns feature records, query state and asynchronous loading independently of its view.
 class PlacePickerController extends FeatureController {
@@ -53,7 +54,10 @@ class PlacePickerController extends FeatureController {
             choose(place);
             return;
           }
-          final rows = await repository.search(pasted?.query ?? value.trim());
+          final rows = await repository.searchNearby(
+            pasted?.query ?? value.trim(),
+            anchor: point ?? HomeConstants.DEFAULT_LOCATION,
+          );
           if (!isDisposed && generation == searchGeneration) {
             update(
               () => results = rows

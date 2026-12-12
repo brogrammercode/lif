@@ -1,0 +1,235 @@
+// Run against an explicitly named test database, for example:
+// node --env-file=.env scripts/smoke-city-catalogue.mjs lif_test
+// All fixtures, schema changes, and allocator calls are isolated and rolled back.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import pg from 'pg';
+import { CityCatalogueRepository } from '../dist/src/features/city_catalogue/city-catalogue.repository.js';
+import {
+  cityInput,
+  importInput,
+  placeInput,
+  searchQuery,
+  viewportQuery,
+} from '../dist/src/features/city_catalogue/dto/catalogue.dto.js';
+
+const expected = process.argv[2];
+const target = process.env.DB_DIRECT_STRING || process.env.DB_STRING;
+if (
+  !expected?.includes('test') ||
+  !target ||
+  new URL(target).pathname !== `/${expected}`
+)
+  throw new Error('Supply the matching test database name.');
+const pool = new pg.Pool({ connectionString: target, max: 1 });
+const client = await pool.connect();
+try {
+  await client.query('BEGIN');
+  await client.query("SET LOCAL lock_timeout = '5s'");
+  await client.query("SET LOCAL statement_timeout = '15s'");
+  assert.equal(
+    (await client.query('SELECT current_database() AS name')).rows[0].name,
+    expected,
+  );
+  await client.query(
+    'CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA public',
+  );
+  await client.query(
+    'CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public',
+  );
+  await client.query(`
+    CREATE SCHEMA city_catalogue_smoke;
+    SET LOCAL search_path TO city_catalogue_smoke,public;
+    CREATE TABLE users(id text PRIMARY KEY,status text,role text,deleted_at timestamptz);
+    INSERT INTO users VALUES ('fixture-admin','ACTIVE','ADMIN',NULL), ('fixture-rider','ACTIVE','RIDER',NULL);
+    CREATE TABLE user_logs(id text PRIMARY KEY,actor_id text,entity_type text,entity_id text,
+      action text,before_data jsonb,after_data jsonb,updated_at timestamptz);
+    CREATE SEQUENCE fixture_ids START 1797000000000;
+    CREATE FUNCTION city_catalogue_smoke.next_entity_id() RETURNS text LANGUAGE SQL
+      AS $$SELECT nextval('city_catalogue_smoke.fixture_ids')::text$$;
+  `);
+  const migration = await readFile(
+    new URL(
+      '../prisma/migrations/202612120001_city_catalogue/migration.sql',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  await client.query(
+    migration.replace(/^BEGIN;\s*/, '').replace(/COMMIT;\s*$/, ''),
+  );
+  const db = {
+    query: client.query.bind(client),
+    transaction: (work) => work(db),
+  };
+  const repo = new CityCatalogueRepository(db);
+  const actor = 'fixture-admin';
+  const source = {
+    name: 'Field survey',
+    reference: 'fixture',
+    license: 'First-party',
+    attribution: '1More',
+    reuse_approved: true,
+  };
+  const city = await repo.createCity(
+    actor,
+    cityInput.parse({
+      slug: 'fixture-city',
+      name: 'Fixture City',
+      boundary: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [86.8, 25.1],
+            [87.1, 25.1],
+            [87.1, 25.4],
+            [86.8, 25.4],
+            [86.8, 25.1],
+          ],
+        ],
+      },
+    }),
+  );
+  const draft = await repo.writePlace(
+    actor,
+    city.id,
+    placeInput.parse({
+      name: 'Fixture Station',
+      aliases: ['स्टेशन'],
+      category: 'station',
+      address: 'Main Road',
+      latitude: 25.2,
+      longitude: 86.9,
+      source,
+      meeting_points: [
+        {
+          name: 'East Gate',
+          latitude: 25.201,
+          longitude: 86.901,
+          use: 'PICKUP',
+          note: 'Passenger bay',
+          verified: true,
+          evidence: 'Field check',
+        },
+      ],
+    }),
+  );
+  assert.match(draft.id, /^\d{13}$/);
+  assert.equal((await repo.city(city.id)).name, 'Fixture City');
+  const search = searchQuery.parse({
+    q: 'स्टेशन',
+    latitude: 25.2,
+    longitude: 86.9,
+  });
+  assert.equal((await repo.search(search)).length, 0);
+  const staged = await repo.stage(
+    actor,
+    city.id,
+    importInput.parse({
+      source,
+      rows: [
+        {
+          name: 'Fixture Clinic',
+          category: 'hospital',
+          address: 'Market Road',
+          latitude: 25.21,
+          longitude: 86.91,
+        },
+        {
+          name: 'Outside city',
+          category: 'landmark',
+          address: 'Outside',
+          latitude: 20,
+          longitude: 85,
+        },
+      ],
+    }),
+  );
+  assert.deepEqual(
+    staged.checks.map((row) => row.status),
+    ['READY', 'OUTSIDE_CITY'],
+  );
+  assert.equal((await repo.applyImport(actor, city.id, staged.id)).created, 1);
+  assert.equal(
+    (await repo.applyImport(actor, city.id, staged.id)).replayed,
+    true,
+  );
+  await repo.review(
+    actor,
+    city.id,
+    draft.id,
+    draft.version,
+    true,
+    'Verified survey',
+  );
+  const preview = await repo.releasePreview(city.id);
+  const first = await repo.publish(actor, city.id, {
+    version: preview.version,
+    publication_version: 0,
+    reason: 'Pilot',
+  });
+  assert.equal((await repo.search(search))[0]?.id, draft.id);
+  assert.equal((await repo.resolveCity(25.2, 86.9))?.id, city.id);
+  assert.equal(await repo.resolveCity(20, 85), null);
+  const viewport = viewportQuery.parse({
+    west: 86.89,
+    south: 25.19,
+    east: 86.92,
+    north: 25.23,
+    zoom: 16,
+  });
+  assert.equal((await repo.viewport(viewport)).features[0]?.id, draft.id);
+  const detail = await repo.detail(draft.id);
+  assert.equal(detail.meeting_points[0].evidence, undefined);
+  const reference = {
+    place_id: draft.id,
+    release_id: first.id,
+    meeting_point_id: detail.meeting_points[0].id,
+  };
+  const pickup = await repo.endpoint(reference, 'PICKUP');
+  assert.equal(pickup.latitude, 25.201);
+  assert.equal(pickup.catalogue_snapshot.note, 'Passenger bay');
+  await assert.rejects(repo.endpoint(reference, 'DROPOFF'), {
+    error_code: 'CATALOGUE_POINT_CHANGED',
+  });
+  const correction = await repo.correct('fixture-rider', {
+    place_id: draft.id,
+    message: 'Check east gate',
+    request_key: '861dca65-a4c3-4d57-abb8-cf1e2bd19847',
+  });
+  await repo.decide(
+    actor,
+    city.id,
+    correction.id,
+    'RESOLVED',
+    'Survey verified',
+  );
+  const second = await repo.publish(actor, city.id, {
+    version: preview.version,
+    publication_version: 1,
+    reason: 'Second release',
+  });
+  assert.notEqual(second.id, first.id);
+  await assert.rejects(repo.endpoint(reference, 'PICKUP'), {
+    error_code: 'CATALOGUE_POINT_CHANGED',
+  });
+  await repo.rollback(actor, city.id, first.id, {
+    publication_version: 2,
+    reason: 'Restore first release',
+  });
+  assert.equal((await repo.endpoint(reference, 'PICKUP')).latitude, 25.201);
+  await repo.suppress(actor, city.id, draft.id, 'Gate closed');
+  assert.equal((await repo.search(search)).length, 0);
+  assert.equal((await repo.viewport(viewport)).features.length, 0);
+  assert.equal((await repo.releasePreview(city.id)).published_count, 0);
+  await assert.rejects(repo.endpoint(reference, 'PICKUP'), {
+    error_code: 'CATALOGUE_POINT_CHANGED',
+  });
+  console.log(
+    'City catalogue PostgreSQL smoke passed: draft, import, review, publish, search, map, gate, correction, rollback and suppression.',
+  );
+} finally {
+  await client.query('ROLLBACK');
+  client.release();
+  await pool.end();
+}

@@ -43,6 +43,12 @@ import { FarePolicyPage } from "../modules/app-configuration/FarePolicyPage";
 import { SupportContactsPage } from "../modules/app-configuration/SupportContactsPage";
 import { RequirementsPage } from "../modules/partner-requirements/RequirementsPage";
 import { leaderboardPeriods } from "../modules/engagement/leaderboard.routes";
+import { catalogueTabs } from "../modules/city-catalogue/catalogue.api";
+const CityCataloguePage = lazy(() =>
+  import("../modules/city-catalogue/CityCataloguePage").then(
+    ({ CityCataloguePage }) => ({ default: CityCataloguePage }),
+  ),
+);
 
 const LeaderboardPage = lazy(() =>
   import("../modules/engagement/LeaderboardPage").then((module) => ({
@@ -123,6 +129,25 @@ export function App() {
         }
       >
         <Route path={WORKSPACE_PATH} element={<VehicleCategoriesPage />} />
+        <Route
+          path="/app/places"
+          element={<Navigate to="/app/places/catalogue" replace />}
+        />
+        {catalogueTabs.map((tab) => (
+          <Route
+            key={tab}
+            path={`/app/places/${tab.toLowerCase()}`}
+            element={
+              <Suspense
+                fallback={
+                  <LoadingState variant="table" label="Loading city places" />
+                }
+              >
+                <CityCataloguePage key={tab} tab={tab} />
+              </Suspense>
+            }
+          />
+        ))}
         <Route
           path="/app/leaderboard"
           element={<Navigate to="/app/leaderboard/weekly" replace />}

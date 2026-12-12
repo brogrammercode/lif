@@ -2,6 +2,7 @@ import { PendingModule } from './features/admin_pending/pending.module.js';
 import { DriverOperationsModule } from './features/driver_operations/driver_operations.module.js';
 import { Module } from '@nestjs/common';
 import { PlacesModule } from './features/places/places.module.js';
+import { CityCatalogueModule } from './features/city_catalogue/city-catalogue.module.js';
 import { DriverAccountModule } from './features/driver_account/driver_account.module.js';
 import { AppConfigurationModule } from './features/app_configuration/app_configuration.module.js';
 import { TravelContextModule } from './features/travel_context/travel_context.module.js';
@@ -30,6 +31,7 @@ import { VehicleCategoryModule } from './features/vehicle_category/vehicle_categ
 @Module({
   imports: [
     PlacesModule,
+    CityCatalogueModule,
     PendingModule,
     DriverAccountModule,
     DriverOperationsModule,

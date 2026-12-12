@@ -117,3 +117,10 @@ String staticTripSummary(Map<String, dynamic> trip) {
       : 'Not assigned';
   return '1More trip ${trip['id']}\n${riderStatusLabel('${trip['status']}')}\nPickup: ${trip['pickup_address']}\nDrop-off: ${trip['dropoff_address']}\nDriver: ${name.isEmpty ? missing : name}\nVehicle: ${car.isEmpty ? missing : car}\nShared summary only; this is not live tracking.';
 }
+
+String? catalogueApproachNote(Map<String, dynamic> trip, String direction) {
+  final route = rideMap(rideMap(trip['route'])['route_data']);
+  final point = rideMap(rideMap(route[direction])['catalogue_snapshot']);
+  final note = '${point['note'] ?? ''}'.trim();
+  return note.isEmpty ? null : note;
+}

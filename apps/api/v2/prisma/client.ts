@@ -18,58 +18,39 @@ export const prisma = prisma_base.$extends(
     client.$extends({
       query: {
         $allModels: {
-          async create({ model, args, query }) {
-            await prepare_entity_data(model, args.data, true, allocateEntityId);
-            return query(args);
-          },
-          async createMany({ model, args, query }) {
-            await prepare_entity_data(model, args.data, true, allocateEntityId);
-            return query(args);
-          },
-          async upsert({ model, args, query }) {
-            await prepare_entity_data(
-              model,
-              args.create,
-              true,
-              allocateEntityId,
-            );
-            await prepare_entity_data(
-              model,
-              args.update,
-              false,
-              allocateEntityId,
-            );
-            return query(args);
-          },
-          async createManyAndReturn({ model, args, query }) {
-            await prepare_entity_data(model, args.data, true, allocateEntityId);
-            return query(args);
-          },
-          async update({ model, args, query }) {
-            await prepare_entity_data(
-              model,
-              args.data,
-              false,
-              allocateEntityId,
-            );
-            return query(args);
-          },
-          async updateMany({ model, args, query }) {
-            await prepare_entity_data(
-              model,
-              args.data,
-              false,
-              allocateEntityId,
-            );
-            return query(args);
-          },
-          async updateManyAndReturn({ model, args, query }) {
-            await prepare_entity_data(
-              model,
-              args.data,
-              false,
-              allocateEntityId,
-            );
+          async $allOperations({ model, operation, args, query }) {
+            // Prisma types this hook to operations common to every model.
+            // Runtime calls also include writes on models without geometry.
+            const fields = args as Record<string, unknown>;
+            switch (String(operation)) {
+              case 'create':
+              case 'createMany':
+              case 'createManyAndReturn':
+              case 'update':
+              case 'updateMany':
+              case 'updateManyAndReturn':
+                await prepare_entity_data(
+                  model,
+                  fields.data,
+                  operation.startsWith('create'),
+                  allocateEntityId,
+                );
+                break;
+              case 'upsert':
+                await prepare_entity_data(
+                  model,
+                  fields.create,
+                  true,
+                  allocateEntityId,
+                );
+                await prepare_entity_data(
+                  model,
+                  fields.update,
+                  false,
+                  allocateEntityId,
+                );
+                break;
+            }
             return query(args);
           },
         },
