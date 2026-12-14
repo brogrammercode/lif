@@ -1,0 +1,48 @@
+# 1More verification report
+
+Status words are `PASSED`, `FAILED`, `NOT RUN` and `BLOCKED`. Record the task, date, working directory, exact command, result and scope. A compilation, mock contract, isolated database, physical device and production check each prove different things.
+
+## Available commands
+
+| Area / working directory | Routine checks | Integration or special checks |
+| --- | --- | --- |
+| `apps/api/v2` | `npm run build:compile`, `npm run type-check`, `npm run format:check`, `npm run check:postgres-runtime`, `npm run test:unit`. Build and unit tests run sequentially because both prepare the vendor dependency file. | `npm run test:integration`, `npm run test:identity`, guarded SQL pilot and scoped smoke scripts. `npm run prisma:validate` is schema validation. Use isolated approved DB setup before integration flags. `prisma:generate` is separate. See [API README](apps/api/v2/README.md#checks). |
+| `apps/admin/v1` | `npm run build` (TypeScript and Vite), `npm run type-check`, `npm run format:check`. | `npm run test:e2e -- tests/<feature>.spec.ts` or the full mocked Chromium suite. [Playwright config](apps/admin/v1/playwright.config.ts) uses port 5173. Verify keyboard actions, reflow, errors, retry and working back navigation. |
+| `apps/user/v1` | `flutter analyze`, `flutter test test/<target>`. Use `dart format --output=none --set-exit-if-changed <paths>` on the intended files. Run `flutter pub get` after dependency changes. | Targeted native diagnostics for native issues. Test real devices for both modes, keyboard/insets, GPS/MapLibre, scanner, camera, payment/provider flows and installed build behavior. APK generation belongs to authorized release work. See [mobile README](apps/user/v1/README.md). |
+| Repo root | `git diff --check`, `git status --short --branch`, verify local links and intended changes. | For permission/session/payment changes exercise denial, revocation, stale and duplicate paths. Repository suite structure and lockfiles are the authoritative command inventory. |
+
+API SQL tests require the correct opt-in (`LIF_RUN_SQL_PILOT` or `LIF_RUN_DB_TESTS`) and a verified test target as documented by the test. Some fixtures perform writes and cleanup. Never exercise live user mutations to check code. For constraints/jobs, test isolated retries and idempotency. For performance, compare cold and warm latencies, SQL plans, pool time and pagination with the same workload after scope approval. Historical measurements in the [loading investigation](context/LOADING_PERFORMANCE_AUDIT_AND_PLAN.md) are not a fresh baseline.
+
+The Node packages expose no standalone lint script. TypeScript, Prettier, the runtime-import guard, auth/ownership tests and Flutter's analyzer cover the configured local static checks. This report does not attest to a live security audit.
+
+## Initialization baseline · 2026-12-14
+
+Code checkpoint `7263817`. Local toolchain Node 24.22.1, npm 11.19.1, Flutter 3.47.7 and Dart 3.13.5. No production API requests, database writes, provider actions or release commands are part of the baseline.
+
+| Task | Area | Command or procedure | Status | Scope / limitation |
+| --- | --- | --- | --- | --- |
+| ENG-01 | Repo | `git status --short --branch`, `git log -14 --oneline`, `git worktree list`, tracked-file/config/source inventory | PASSED | Initially clean `main`, one worktree. Manifests, current implementation and historical discrepancies reflected in canonical docs. |
+| ENG-02 | Canonical workflow | Link, anchor and task-reference validator via `node --input-type=module`, plus `git -c core.safecrlf=false diff --check` and `git status --short --branch` | PASSED | Seven canonical documents with six links from AGENTS, 215 relative links/anchors, 12 requirements, 19 task IDs and dependency references. Verified Markdown-only changes and zero removals. |
+| API-01 | API | `npm run build:compile`, `npm run type-check`, `npm run format:check` | PASSED | Build also ran the PostgreSQL runtime import check. |
+| API-01 | API | `npm run test:unit`, `npm run prisma:validate` | PASSED | 265 passed, none failed or skipped. Prisma validated the schema without deploying it. |
+| UI-01 | Admin | `npm run build`, `npm run type-check`, `npm run format:check` | PASSED | Vite reports a main bundle chunk larger than 500 kB after minification. |
+| UI-01, CITY-01 | Admin | `npm run test:e2e -- --workers=2` | FAILED | 73 passed and 10 failed on unchanged application source. The city catalogue approval/publication and narrow dialog case passed. |
+| UI-01 | Admin rendered layout | Local Vite on 5174 with `node --input-type=module` Playwright fixture probe. All API routes stubbed and other origins blocked. | PASSED | Inspected 1360×820 catalogue and 390×650 editor captures. Header 76px, tabs 44px, workspace rails 88px and 260px. Narrow dialog rendered at 352px with 12px corners, scrollable form and visible Save/Cancel. External font rendering was outside the probe. An earlier diagnostic assumed the dialog would be exactly 366px, and one repeat timed out on page load. The final check used viewport bounds and the actual interaction requirements. |
+| UI-01 | Mobile | `flutter analyze --no-pub` | PASSED | No analyzer issues. |
+| UI-01 | Mobile | `flutter test --no-pub --reporter expanded` | FAILED | 175 passed and 69 failed on unchanged application source. Flutter widget/mock tests only. |
+| CITY-01 | Mobile | `flutter test --no-pub test/features/rides/catalogue_place_sheet_test.dart test/features/rides/location_search_test.dart test/features/rides/rider_booking_controller_test.dart --reporter expanded` | PASSED | Six focused tests for gate selection, location input and booking recovery. |
+| API-02, CITY-02 | PostgreSQL | `npm run test:integration`, `npm run test:identity`, hosted city acceptance or migration/sync | NOT RUN | No dedicated database approved for fresh DB-backed validation in this initialization. |
+| OPS-01, PAYOUT-01, SUPPORT-01 | Hosting / integrations | Real Google, Cloudflare, payment and SMTP, payout transfer, cron dispatch, release/devices | NOT RUN | Requires separate authorization and environments. No provider or database secrets read for publishing. |
+
+## Baseline failures and historical evidence
+
+- **Current admin baseline.** Failures occurred in activity filters/refresh, stale edit recovery, old driver-account redirects at two widths, loading skeleton queries, partner review viewport/recovery and pending directory navigation. Observed locator/visibility/text expectations and page timeout. Root causes remain unverified.
+- **Current mobile baseline.** Failures span auth and legacy visual assertions, driver operations/vehicles, partner onboarding, ride UI and payment, saved places and settings. Observed legacy glass expectations, overflow, missing finder targets, and `pumpAndSettle` timeouts. These results were from the preexisting application and test code. Diagnosis/fixes were outside this documentation task.
+
+- **CITY-01** · The [catalogue verification record](context/CITY_PLACES_AND_PICKUP_POINTS_ARCHITECTURE.md#verification) records a prior PostgreSQL smoke with rollback, 265 API tests, admin Chromium review/publication and scoped Flutter tests. Test database migration and production publication were distinct. The latest UI check in that session covered a phone-width editor and mobile keyboard/text scaling.
+- **PLACE-01** · Six Saved Places widget failures were reproduced on a clean pre-catalogue baseline. Treat failures as historical until reproduced on the current source. Earlier wallet and admin records also mention differing test outcomes across scopes.
+- **RIDE-01 / PART-01 / OPS-01** · [Phase audit](context/PHASE_ABCD_AUDIT.md), [partner delivery](context/PARTNER_ONBOARDING_IMPLEMENTATION.md) and [Android release evidence](context/ANDROID_RELEASE_0_1_5_BUILD5.md) document their original checks and outstanding hardware acceptance. Older release evidence does not prove the currently installed build.
+
+## UI verification scope
+
+Use the [admin design](ARCHITECTURE.md#admin-design-system) and [mobile design](ARCHITECTURE.md#flutter-design-system) sections. Browser tests validate layout and interactions through fixtures. Flutter widget tests cover representative structures, scaling and input constraints. No committed screenshot-golden suite was found in the initial test inventory. For significant changes check narrow/desktop widths, focus and action states, loading/empty/error transitions, preserved inputs, text scale and safe areas. A physical MapLibre view and camera/checkout integration still require hardware.

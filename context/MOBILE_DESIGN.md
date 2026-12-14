@@ -1,5 +1,7 @@
 # 1More mobile design system
 
+The [root architecture](../ARCHITECTURE.md#flutter-design-system) records current Flutter standards and source components. This reference retains the approved flow and visual details. Use the live solid components for exact rendered values and scope.
+
 Current authority: 8 November 2026. This specification replaces the previous liquid-glass specification in full.
 
 ## App icon and startup

@@ -1,5 +1,7 @@
 # Lif Project Overview
 
+> Historical overview. For the current application inventory, implementation and standards, use [ARCHITECTURE.md](ARCHITECTURE.md). For approved requirements and acceptance, use [MASTER_PLAN.md](MASTER_PLAN.md).
+
 This document describes the repository as it exists now: its applications, runtime flows, API, database, configuration, local setup, and the parts that are still only planned. It is based on the checked-in source and project documentation, rather than treating the product blueprint as implemented code.
 
 ## 1. What Lif is

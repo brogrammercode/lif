@@ -1,5 +1,7 @@
 # Feature Development Standard Workflow
 
+> Historical reference. The active workflow is [AGENTS.md](../AGENTS.md) and application-specific coding standards are in [ARCHITECTURE.md](../ARCHITECTURE.md). The original examples below retain their historical context.
+
 This document outlines the sequential steps for creating, updating, or fixing any module or feature within the project.
 
 ## 1. Core Principles

@@ -1,128 +1,36 @@
-# Lif / 1More repository instructions
+# Lif / 1More engineering instructions
 
-## Project and scope
+The active applications are `apps/user/v1` (one Flutter rider and driver app), `apps/admin/v1` (React admin) and `apps/api/v2` (NestJS API). The current API also serves compatibility routes under `/api/v1`. Use the [application map](ARCHITECTURE.md#repository-and-runtime) to locate ownership.
 
-This repository contains the 1More ride platform: one Flutter application with rider and driver modes, a React admin workspace, and a NestJS API. The Git repository is called Lif; user-facing branding is 1More / 1More Admin.
+## Start and resume
 
-| Directory | Purpose | Default treatment |
-| --- | --- | --- |
-| `apps/user/v1` | Flutter rider and driver application | Active development; retain one role-based binary. |
-| `apps/admin/v1` | Vite, React, TypeScript and Tailwind admin | Active development; reuse its common components and design system. |
-| `apps/api/v2` | NestJS, TypeScript, Prisma and PostgreSQL backend | The only backend to change by default. |
-| `apps/api/v1` | Legacy Express backend | Read-only reference; change only when the user separately requests it. |
-| `context` | Designs, decisions, implementation trackers and investigations | Read documents relevant to the task and update affected behavior records. |
+1. Identify the user's current objective. Check `git status --short --branch` and inspect relevant source and diffs. For continuation, read [HANDOFF.md](HANDOFF.md) and the matching [TASKS.md](TASKS.md) rows. Check branches and worktrees if work may be in flight. Preserve valid partial work.
+2. Read relevant requirements in [MASTER_PLAN.md](MASTER_PLAN.md) and the matching application section of [ARCHITECTURE.md](ARCHITECTURE.md). For UI work, also open the relevant [admin](ARCHITECTURE.md#admin-design-system) or [mobile](ARCHITECTURE.md#flutter-design-system) design section and inspect equivalent code. Use `rg` and selective reads. Repeat a full audit only when the scope warrants it.
+3. Identify affected clients, API, data, dependencies, reuse and acceptance. Track substantial approved work in [TASKS.md](TASKS.md) with an ID, requirement, dependencies, status, acceptance and evidence. Before risky or long work and at meaningful checkpoints, record the next resumable action in [HANDOFF.md](HANDOFF.md).
 
-Treat explicit current user instructions as the scope of the task. Plans describe intent; inspect running code and tests before claiming an item is implemented. Preserve unrelated user changes, existing data and account identities.
+## Work within the existing project
 
-## Working approach
+- Latest explicit user direction defines scope. Approved requirements define expected behavior, source and executable checks define current behavior, and token/component code defines rendered UI. Investigate conflicts and record unresolved ones. Historical context and runbooks support these decisions. They have no authority to silently reopen work.
+- Follow the affected application's conventions and feature boundaries. Reuse its controllers, repositories, services and shared UI. Keep edits focused, including normal entry points, older records, retry and concurrency behavior where applicable. Avoid new dependencies, unrelated refactors and architecture changes without explicit approval. Raise evidence of unsafe patterns and fix within the authorized scope.
+- PostgreSQL API runtime uses parameterized SQL through `PostgresService`. Keep route paths, Nest guards, DTO validation, the response envelope and route manifest aligned. Preserve URI aliases, role/ownership checks, auditable atomic writes, opaque string IDs and idempotency. Page and bound lists. Keep one daily Vercel cron in API v2 and register jobs with its dispatcher.
+- Preserve one Flutter binary, existing route and role restoration, account-scoped state and active-trip recovery. Keep production/demos scoped via `DataSourceScope`. Keep map attribution, coordinate-anchored pins and current gestures. Reuse admin/Flutter session clients and distinguish expired/revoked sessions from transient failures.
+- Parallelize only independent work. Use separate worktrees for concurrent edits that need isolation. Record owners, branches and integration points in the handoff. Coordinate shared schema, contract and configuration edits in sequence. Use subagents only when authorized and materially useful.
 
-- Investigate the actual failing path, then implement the complete affected flow across clients, API, validation, storage and feedback. Do not stop after hiding an error or changing a label.
-- Inspect Git status, nearby code and applicable context before editing. Search with `rg`; use the existing implementation as the starting point.
-- For substantial features, maintain a task checklist in the relevant `context/` plan. Mark a task complete only when its behavior and appropriate verification are complete. Keep device/provider-dependent work explicitly outstanding.
-- Resolve ordinary implementation choices independently. Ask only for missing product decisions, credentials or approval that genuinely blocks the authorized work. Continue independent work while awaiting an answer.
-- When investigating crashes, distinguish a native process crash, a Flutter exception, a failed API request and an authentication redirect. Capture useful evidence; do not describe an unobserved cause as proven.
-- Keep fixes focused. Do not perform unrelated rewrites, dependency upgrades, formatting sweeps or broad renames during a bug fix.
-- Report the outcome, verification and remaining limitations plainly. Do not claim that analysis proves a real-device workflow works, or that a push proves deployment succeeded.
+## UI consistency
 
-## Design rules
+- Identify the application, check its live components and use its own typography, layout, spacing, colors, borders, shadows, sizes, icons, motion and interaction states. Reuse components and tokens before adding a primitive. Derive missing components from that application and document approved additions.
+- Admin uses the amber Space Grotesk workspace, shared panels, fields, badges, document previews, action menus and skeletons. Use names and useful context ahead of IDs. Preserve same-query results during refresh and clear stale results for new filters. Keep busy control size stable.
+- Mobile uses solid white surfaces, black controls, blue route accents and existing `SolidScope` primitives. Legacy glass names are compatibility surfaces. Use established safe areas, keyboard and text scaling behavior. Keep the existing back stack and navigation. Follow the reusable error, loading, upload, live selfie and validation patterns.
+- Preserve accessibility, responsive behavior, applicable themes and reduced-motion behavior. Cover loading, empty, error, success, disabled and focus states. Use existing visual/layout tests for significant changes and check representative screen sizes. UI libraries, new design systems and redesigns require explicit approval.
 
-### Admin workspace
+## Security, data and Git
 
-Read `context/WEB_DESIGN.md` before UI work. The admin design comes from the Gym reference, adapted to this workspace: amber brand, Space Grotesk, pale gray canvas, white bordered panels, restrained shadows and consistent spacing. Preserve the existing 1More logo and branding.
+- Keep secrets and private records out of source, output, tests and documentation. Never print real environment values, tokens, private media, signing files or credentials. Keep private attachments scoped, sanitize rich content and preserve safe URL handling. Environment examples carry placeholders. Never use bundled mobile or browser configuration for server secrets.
+- Verify the target and use isolated fixtures before database tests. Keep migrations additive where feasible and inspect generated SQL. For schema changes, follow the authorization and direct-connection deploy, safe sync, and generate procedure in [ARCHITECTURE.md](ARCHITECTURE.md#postgresql-and-data). Stop on potential data loss. Preserve lock ordering and audit. Never replay an entered write or ambiguous commit without an operation-specific guarantee.
+- Preserve branch history and unrelated work. Only commit, push, alter production configuration, apply shared migrations, publish release artifacts or use real providers within authorization. Obtain approval for destructive cleanup. Exclude secrets, build output and local SDK paths. Use the existing release identity. Check Java locally before changing Android build tooling. Preserve the documented dependency pins.
 
-- Reuse components under `apps/admin/v1/src/components`, especially `CatalogPanel`, `PanelNote`, `ActionMenu`, `Skeleton`, `Dialog`, shared fields, badges, vehicle identities and trip review components. Extend a shared component when several pages need the same behavior.
-- Use matching page widths, section spacing, header sizes, field heights and compact metadata. Avoid oversized cards, tiny secondary text, duplicate headers and uncontrolled nested scrolling.
-- Use skeletons matching the destination layout for loading. Keep loaded data visible during refresh of the same query; do not show previous-filter data as if it matches a new query. Busy controls must retain their size.
-- Put entity actions in the shared menu. Keep primary form submission and important review decisions explicit where the existing design does so.
-- Show actual names and useful context; keep raw IDs as supporting references. Vehicles use the common circular logo/avatar with appropriate fallback, registration, category and status.
-- Use inline attachment previews and separate explicit downloads. Retain safe rich-document rendering and private-asset authorization.
-- Cover keyboard focus, labels, disabled/busy states, error/retry/empty states, small viewports and reduced motion.
+## Verify and close
 
-### Flutter application
-
-Read `context/MOBILE_DESIGN.md` before all new mobile UI or future mobile UI reworks. The 8 November 2026 reference supersedes the former glass design: use solid white sheets/cards, black controls, compact neutral platform typography and blue route/category accents. Reuse `lib/components/ui/solid_ui.dart` and the shared rider flow components. Do not introduce blur, translucent fills, reflective rims or pastel backdrops in reworked flows. Legacy glass components remain for existing unconverted modules and render solid when hosted inside `SolidTheme`. The admin amber theme remains separate.
-
-- Preserve rider/driver routing, account-scoped preferences, session restoration and active-trip recovery.
-- Reuse upload/capture components, permission handling and progress/error feedback. Keep camera-only live selfie behavior where required.
-- Preserve map attribution, coordinate-anchored markers, consistent marker sizes and existing route/gesture behavior. Keep MapLibre; do not introduce a paid map dependency without an explicit decision.
-- Handle safe areas, keyboards, text scaling and variable screen heights without layout overflows.
-- Do not introduce bottom navigation. Keep the existing back, session, role and active-trip recovery behavior.
-
-## Architecture and contracts
-
-- Flutter feature records, query/filter state, selected-file collections and real/demo snapshots belong in feature controllers. Views retain navigation and presentation handles. Reuse production pages in demo flows via scoped sources; keep fixtures under demo controllers and never toggle the real global API client. See `context/MOBILE_CONTROLLERS_AND_DEMO_FLOWS_PLAN.md`.
-
-- Preserve module structure and naming conventions in the area being changed. Admin features belong in `src/modules`; API features use Nest modules/controllers/services/repositories; Flutter features use the existing pages/models/repositories pattern.
-- Keep transport concerns, business rules and persistence separated. Validate untrusted input on the server even when the client validates it.
-- Reuse centralized admin API/session code and Flutter Dio/token refresh code. Handle transient failures separately from expired or revoked sessions; do not log out a valid shared session because a request timed out.
-- Keep API V2 routes, response envelopes, error codes and `route-manifest.json` consistent. Preserve existing compatibility routes unless the user requests their removal.
-- API V2 has exactly one scheduled trigger, `GET /api/v2/internal/cron` at 05:00 IST. Implement every new scheduled job as a service method and register it in `apps/api/v2/src/features/cron/cron.jobs.ts`. Keep a single Vercel cron entry and route all scheduled work through this dispatcher. See `context/DAILY_CRON_PLAN.md`.
-- Treat IDs as opaque values using existing ID validation helpers. Do not coerce them through lossy numeric conversions. Handle case-insensitive matching deliberately for emails, catalog names and CSV dependencies while preserving display text.
-- Return paginated, bounded lists; counts endpoints return counts rather than loading complete records. Use database counts/aggregations for totals.
-- Avoid duplicate polling, hidden-tab requests and serial optional work on critical loading paths. Do not introduce caching that bypasses current account/role/ownership checks or serves another user's data.
-
-## Business invariants to preserve
-
-Read the specific implementation document before changing one of these flows. Explicit new product decisions can replace these defaults; update code, tests and documentation together.
-
-- **Fare policy:** configured per actual vehicle category/subcategory, including newly added categories. Physical vehicle families and parent categories do not supply inherited prices. Preserve quote expiry, policy snapshots and server-calculated fares.
-- **Payments:** cash/direct UPI to the driver, recorded receipt confirmation, currently zero commission/platform fee. Opening a UPI app is not proof of payment. Reviewed cancellation/no-show obligations remain separate from later rides and other drivers' collections.
-- **Trip start:** rider confirmation and per-trip code both apply; partner activation codes are a separate mechanism. Availability, GPS freshness, verified arrival and trip transitions remain server-enforced. Active-trip offers are view-only until queuing is explicitly designed.
-- **Partner onboarding:** dynamic details/documents, per-field review/rejection reasons, policy and confirmation snapshots, final PDF, then first-login one-time driver activation. Activation codes have no time expiry by the accepted requirement and do not become a requirement for every subsequent login.
-- **Vehicles:** activated drivers must satisfy vehicle registration/verification gates. Support several vehicles, requested brands/models, front/back images and the required vehicle documents. Do not bypass field reviews because an application is approved.
-- **Deletion:** ordinary user removal deactivates and retains history. Partner application deletion is allowed only before driver activation, with a scoped deletion preview, revision/identity confirmation and audit. Preserve the user, vehicles and ride history. Never broaden a cascade without checking every relation.
-- **Audit:** preserve verified administrator actions and browsing, readable action titles, request context, correct actor identity and seven-day retention. Do not turn rider/driver requests into administrator activity unless the actor actually has verified admin access. Keep cleanup bounded and separate from business-data deletion.
-- **Email/media:** use the existing SMTP and retry/delivery mechanisms. Manual WhatsApp sharing uses the established web/share flow; do not add WhatsApp Cloud API. Images go through centralized API WebP conversion before cloud upload. Preview local selections without uploading until the intended submission step; preserve private-document controls.
-
-## Data, secrets and external effects
-
-- Do not commit or print `.env` contents, access/refresh tokens, SMTP/Cloudinary secrets, private documents, signing passwords, `key.properties` or keystores. `.env.example` contains placeholders and documentation only. Mobile bundled environment values are public client configuration, never server secrets.
-- Use existing schema/migration conventions. Inspect generated SQL for destructive operations. Do not run `prisma migrate reset`, destructive seeds or `db push --accept-data-loss` against shared data as a verification shortcut.
-- After a Prisma schema change, verify the target database, apply the committed migrations first with `npm run prisma:deploy`, then run `npm run prisma:push` to sync the schema and `npm run prisma:generate` to refresh the client. Use the direct database connection for hosted Prisma CLI commands. If the push reports potential data loss, stop and investigate.
-- Keep multi-record changes and the required business audit atomic. Preserve lifecycle/lock ordering and version checks. Do not retry an entered write transaction or an ambiguous commit in a way that can duplicate side effects.
-- Use isolated fixtures for tests. Do not delete users, grant admin privileges or send real notifications just to check a code change. When cleanup is requested, identify exact fixtures and preserve real accounts.
-- Keep private assets private, preserve ownership checks, sanitize document HTML, and avoid embedding user-supplied URLs in unsafe contexts.
-- Keep machine-specific SDK/JDK paths in local configuration. Do not edit a global package cache or SDK source to fix the project; use a maintained compatible dependency/configuration change.
-- Fix local Java selection before considering Android toolchain changes. Do not change Gradle, AGP, Kotlin, package versions or add wrapper checksum changes merely to silence unrelated warnings. Coordinate intentional toolchain migrations separately; preserve other projects' and teammates' existing setups.
-
-## Verification commands
-
-Use the package's own scripts and lockfiles. Run relevant checks for the changed area, with focused regressions for meaningful failures. Do not run checks for unaffected applications automatically.
-
-| Area | Working directory | Checks |
-| --- | --- | --- |
-| Flutter | `apps/user/v1` | `flutter analyze`; relevant `flutter test` targets, or the suite when shared flows change. Run `flutter pub get` after dependency changes. |
-| Admin | `apps/admin/v1` | `npm run build`; `npm run format:check`; relevant `npm run test:e2e -- ...` Playwright tests. Broaden for shared UI/session changes. |
-| API | `apps/api/v2` | `npm run build:compile`; `npm run test:unit`; `npm run format:check`. Validate/regenerate Prisma when its schema changes. |
-| Working tree | repository root | `git diff --check`; inspect intended changes and ignored sensitive/generated files before committing. |
-
-- **Do not build an APK for ordinary analysis or routine bug checks.** For Android build configuration/native failures, use targeted Gradle configuration/compilation tasks. Build release artifacts only when the task calls for them.
-- **API builds generate Prisma Client and compile code.** Apply committed migrations separately with `npm run prisma:deploy` against the intended database before releasing code that needs them. Database-backed integration tests must target an explicitly verified isolated test database or their documented isolated tables.
-- Run API `test:unit` and `build:compile` sequentially: both generate a shared dependency file and can race on Windows.
-- Preserve deliberate dependency constraints, notably the documented `html` compatibility pin. A newer-version notice is not evidence that a package must be upgraded.
-- For native changes, report which targeted tasks passed and which device/release checks remain. Do not hide warnings with validation-skip flags.
-
-## Git, release and deployment
-
-- Commit/push when requested. Include intended source, tests, migrations and documentation; exclude local secrets, logs, generated builds and test artifacts. Check the complete diff and final status.
-- Preserve existing branch history and unrelated work. Do not force-push, hard-reset or discard changes to make a push easier. After pushing, report the commit and branch and verify the remote head.
-- A version/build bump happens when requested or required by an authorized new base release. Read `pubspec.yaml` instead of relying on version numbers from old documents.
-- Use the registered Shorebird app and existing signing identity; never reinitialize or replace them. Follow `apps/user/v1/README.md` for release/patch commands and the installed base's exact Flutter/build settings.
-- Native code, plugins, Gradle, permissions or bundled asset changes require a new base release; do not force an incompatible Dart patch. Publishing a Shorebird release does not distribute/install its APK or publish to Google Play.
-- Keep Vercel roots and rewrites in `apps/api/v2/vercel.json` and `apps/admin/v1/vercel.json` aligned. Preserve same-origin admin API/cookie behavior. Deployment secrets belong in the hosting environment; a repository `.env` file must not be required in production.
-
-## Context to consult when relevant
-
-| Change | Starting documents |
-| --- | --- |
-| Admin UI | `context/WEB_DESIGN.md`, `context/ADMIN_SKELETON_AND_AUDIT_VISIBILITY_FIX.md`, `context/ADMIN_RIDE_VEHICLE_UI_REWORK.md` |
-| Mobile UI | `context/MOBILE_DESIGN.md`, `context/LIQUID_GLASS_MOBILE_REWORK.md` |
-| Rider/driver screens | `context/USER_DRIVER_SCREEN_CATALOG.md`, relevant `PHASE_*_IMPLEMENTATION.md` |
-| Onboarding/submission | `context/PARTNER_ONBOARDING_IMPLEMENTATION.md`, `context/PARTNER_APPLICATION_SUBMISSION_FIX.md` |
-| Vehicle verification | `context/VEHICLE_VERIFICATION_PLAN.md` |
-| Fare calculation | `context/CATEGORY_FARE_POLICY_IMPLEMENTATION.md` |
-| Sessions/audit/deletion | `context/ADMIN_SESSION_RECOVERY_FIX.md`, `context/ADMIN_AUDIT_RELIABILITY.md`, `context/ADMIN_ENTITY_ACTIONS_AND_AUDIT_RETENTION.md` |
-| Loading/database | `context/LOADING_PERFORMANCE_AUDIT_AND_PLAN.md`, `context/DATABASE_POOL_AUTH_FIX.md` |
-| Deployment/release | `context/VERCEL_DEPLOYMENT.md`, each application's README |
-
-Use these as navigational references. Code, verified current behavior and explicit current user decisions resolve stale documentation; repair affected documentation rather than repeating an old claim.
+1. Review the complete affected behavior. Use the scoped commands and safety boundaries in [TEST_REPORT.md](TEST_REPORT.md). Run API build and unit tests sequentially. Use focused examples or regression tests for the actual change. Keep device, provider and deployment checks distinct from mocks and compilation.
+2. Update [TASKS.md](TASKS.md) using its status definitions. Record dated commands, results, baseline failures and skipped checks in [TEST_REPORT.md](TEST_REPORT.md). Add material milestones to [PROGRESS.md](PROGRESS.md). Update [HANDOFF.md](HANDOFF.md) before ending or changing milestones. Update architecture or requirements only for meaningful established or approved changes.
+3. Review `git diff --check`, intended files and pending acceptance. Completion requires the requested deliverables, appropriate evidence and a clear account of remaining gaps. Treat implementation, verification and deployment as distinct facts.

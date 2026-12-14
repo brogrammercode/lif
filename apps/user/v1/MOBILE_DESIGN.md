@@ -1,5 +1,7 @@
 # 1More mobile design system
 
+Current engineering and source guidance is in [ARCHITECTURE.md](../../../ARCHITECTURE.md#flutter-design-system). The [detailed mobile reference](../../../context/MOBILE_DESIGN.md) includes later flow-specific notes.
+
 Ride action slider update (11 November 2026): rider Home and driver payment use the shared blue pill slider from `C:/Users/harsh/Downloads/image 193.png`: 40 px blue pill, 48 px touch area, light blue chevron thumb and white inline text. Labels differ by action. The destination progress bar remains separate. See `context/MOBILE_DESIGN.md` for the current specification.
 
 Canonical source: [context/MOBILE_DESIGN.md](../../../context/MOBILE_DESIGN.md).

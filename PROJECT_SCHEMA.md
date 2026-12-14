@@ -1,5 +1,7 @@
 # Lif — Product, Database, and Backend Schema
 
+> Historical blueprint. See [MASTER_PLAN.md](MASTER_PLAN.md) for the status of product requirements and [ARCHITECTURE.md](ARCHITECTURE.md#postgresql-and-data) for the current schema and persistence standards.
+
 This document is the implementation blueprint for completing Lif as a ride-booking platform with a Flutter rider app, a driver app, an admin/support surface, a Node.js/TypeScript API, Prisma ORM, and PostgreSQL.
 
 The current Flutter app is an early MVP. It already contains:

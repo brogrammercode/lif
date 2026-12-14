@@ -1,5 +1,7 @@
 # 1More Admin web design system
 
+The [root architecture](../ARCHITECTURE.md#admin-design-system) records current admin standards and source components. This reference retains the design rationale and detailed requirements. Use the live stylesheet to verify exact rendered values and overrides.
+
 ## Design authority and extraction sources
 
 The user requested Gym Flutter's visual design, translated to a desktop admin workspace. This document is the reusable component specification for every component introduced in `apps/admin/v1`.

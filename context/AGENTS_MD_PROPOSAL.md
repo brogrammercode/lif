@@ -1,5 +1,7 @@
 # Proposed root AGENTS.md for Lif / 1More
 
+> Historical proposal. Follow the current [root AGENTS.md](../AGENTS.md) and its linked canonical documents.
+
 Status: **adopted**, 30 October 2026. Following user approval, the reviewed instructions were copied to the repository root [AGENTS.md](../AGENTS.md). That root file is now the authoritative instruction source; this document retains the proposal and review notes for reference.
 
 The conventional filename is **`AGENTS.md`**, with an S. Codex discovers repository instructions using that name; `AGENT.md` would require custom fallback configuration. Keep durable rules here and detailed specifications in `context/`, so every small task does not load the entire project history. [Official OpenAI documentation](https://learn.chatgpt.com/docs/agent-configuration/agents-md).

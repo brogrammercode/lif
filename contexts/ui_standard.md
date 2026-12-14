@@ -1,5 +1,7 @@
 # User App — UI Standard
 
+> Historical template. Current 1More UI is documented in [ARCHITECTURE.md](../ARCHITECTURE.md#flutter-design-system) and the [admin design section](../ARCHITECTURE.md#admin-design-system).
+
 > This document is the single source of truth for every visual and structural decision made across
 > the User App (`apps/user`). A coding agent that reads this document must be able to build a
 > brand-new page that is **pixel-accurate** and **fully consistent** with every existing screen
