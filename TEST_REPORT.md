@@ -1,5 +1,12 @@
 # 1More verification report
 
+## Location search fallback · 2026-12-17
+
+- **MAP-DATA-02 · PASSED** — API `npm run build` copied the GeoNames snapshot alongside the compiled lookup. A direct call through the compiled module returned `Barari, Bhagalpur, Bihar, India`. `npm run test:unit` passed 270 cases, including real bundled coordinates with the provider offline and a signed-in prefix search over HTTP.
+- **MAP-DATA-02 · PASSED** — Admin `npm run type-check` and `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts --workers=1 --timeout=60000` passed. Chromium exercised automatic results, GeoNames credit and selecting the returned coordinate.
+- **MAP-DATA-02 · PASSED** — `flutter analyze --no-pub` and `flutter test --no-pub --reporter expanded test/features/rides/location_search_test.dart` passed, including the one-second idle delay.
+- **MAP-DATA-02 · NOT RUN** — Hosted Vercel and physical device checks. The snapshot covers named places and selected landmarks. General street-level autocomplete still depends on a suitable provider or published 1More data.
+
 ## Published map data · 2026-12-17
 
 - **MAP-DATA-01 · PASSED** — Consolidated provider URLs under `config.geocode` in the common API config. API `npm run build` and `node --import tsx --import ./src/tests/setup.ts --test ./src/tests/config.test.ts ./src/tests/geocode.test.ts` passed all 23 focused cases.

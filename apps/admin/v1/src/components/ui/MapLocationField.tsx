@@ -8,7 +8,12 @@ import { Dialog } from "./Dialog";
 import { Field } from "./Field";
 import { Skeleton } from "./Skeleton";
 
-type SearchResult = { lat: string; lon: string; display_name: string };
+type SearchResult = {
+  lat: string;
+  lon: string;
+  display_name: string;
+  attribution?: string;
+};
 
 export function MapLocationField({
   label,
@@ -155,7 +160,7 @@ function LocationDialog({
                   <li key={index}>
                     <button
                       type="button"
-                      className="block w-full px-3 py-2 text-left text-[13px] hover:bg-canvas focus-visible:-outline-offset-2"
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] hover:bg-canvas focus-visible:-outline-offset-2"
                       onClick={() => {
                         setView({
                           latitude: Number(result.lat),
@@ -167,14 +172,20 @@ function LocationDialog({
                         setRequest(null);
                       }}
                     >
-                      {result.display_name}
+                      <span>{result.display_name}</span>
+                      {result.attribution === "GeoNames" && (
+                        <span className="shrink-0 text-xs text-muted">
+                          GeoNames
+                        </span>
+                      )}
                     </button>
                   </li>
                 ))}
               </ul>
             ) : (
               <p className="field-hint">
-                No matching places. Move the map to pick a point.
+                No matching places. Press Enter to search for an address or move
+                the map to pick a point.
               </p>
             )}
           </div>

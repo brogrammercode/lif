@@ -210,6 +210,9 @@ class _PickerState extends State<PlacePickerPage> {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
+                            subtitle: result['attribution'] == 'GeoNames'
+                                ? const Text('GeoNames')
+                                : null,
                             onTap: () => _choose(result),
                           ),
                       ],

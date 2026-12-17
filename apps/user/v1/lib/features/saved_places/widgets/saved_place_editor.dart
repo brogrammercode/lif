@@ -201,6 +201,9 @@ class _PlaceEditorState extends State<SavedPlaceEditor> {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
+                          subtitle: place['attribution'] == 'GeoNames'
+                              ? const Text('GeoNames')
+                              : null,
                           onTap: () => _choose(place),
                         ),
                       ),

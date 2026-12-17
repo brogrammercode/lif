@@ -35,6 +35,7 @@ import { AppError } from '../core/error.js';
 import { config } from '../core/config.js';
 import { ADMIN_COOKIE } from '../features/admin_auth/admin_auth.constant.js';
 import { GeocodeService } from '../features/geocode/geocode.service.js';
+import { CityCatalogueRepository } from '../features/city_catalogue/city-catalogue.repository.js';
 import { PartnerProgramService } from '../features/partner_program/partner_program.service.js';
 
 type Cached = {
@@ -861,6 +862,43 @@ it('rejects unbounded ride pagination before querying and accepts validated defa
     200,
   );
   assert.deepEqual(query.mock.calls[0]?.arguments, ['rider', 1, 20]);
+});
+
+it('serves bundled place suggestions over the signed-in search route', async () => {
+  mock.method(
+    app.get(CityCatalogueRepository),
+    'searchLocations',
+    async () => [],
+  );
+  const upstream = mock.method(
+    app.get(GeocodeService),
+    'provider_request',
+    async () => {
+      throw new Error('offline');
+    },
+  );
+  const query = new URLSearchParams({
+    q: 'Bhag',
+    latitude: '25.24',
+    longitude: '86.97',
+    suggest: 'true',
+  });
+  const result = await request(`/api/v2/geocode/search?${query}`, {
+    headers: { Authorization: `Bearer ${token()}` },
+  });
+  assert.equal(result.response.status, 200);
+  const places = result.body.data as {
+    display_name: string;
+    attribution: string;
+  }[];
+  assert.ok(
+    places.some(
+      (place) =>
+        place.display_name.includes('Bhagalpur') &&
+        place.attribution === 'GeoNames',
+    ),
+  );
+  assert.equal(upstream.mock.callCount(), 0);
 });
 
 it('rejects blank coordinate queries before contacting geocoding providers', async () => {

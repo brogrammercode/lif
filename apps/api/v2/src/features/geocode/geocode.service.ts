@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { z } from 'zod';
 import { AppError } from '../../core/error.js';
 import { config } from '../../core/config.js';
+import { searchIndiaPlaces } from './india-place-index.js';
 import {
   GEOCODE_PROVIDER_ERROR,
   GEOCODE_USER_AGENT,
@@ -96,6 +97,8 @@ export class GeocodeService {
   };
 
   readonly search_places = async (input: SearchInput) => {
+    const bundled = searchIndiaPlaces(input);
+    if (bundled.length) return bundled;
     const params = {
       q: input.q,
       format: 'jsonv2',

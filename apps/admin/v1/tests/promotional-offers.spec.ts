@@ -57,7 +57,12 @@ test("creates a targeted offer with multiple images and updates its destination"
       expect(new URL(request.url()).searchParams.get("q")).toBe("Bhagalpur");
       expect(new URL(request.url()).searchParams.get("suggest")).toBe("true");
       return respond([
-        { lat: "25.25", lon: "87.01", display_name: "Bhagalpur, Bihar" },
+        {
+          lat: "25.25",
+          lon: "87.01",
+          display_name: "Bhagalpur, Bihar",
+          attribution: "GeoNames",
+        },
       ]);
     }
     if (pathname.endsWith("/city-catalogue/viewport")) {
@@ -150,7 +155,10 @@ test("creates a targeted offer with multiple images and updates its destination"
   await dialog.getByRole("button", { name: /Pick from map/ }).click();
   const picker = page.getByRole("dialog", { name: "Coverage area 1 centre" });
   await picker.getByRole("searchbox").fill("Bhagalpur");
-  await picker.getByRole("button", { name: "Bhagalpur, Bihar" }).click();
+  await expect(picker.getByText("GeoNames", { exact: true })).toBeVisible();
+  await picker
+    .getByRole("button", { name: "Bhagalpur, Bihar GeoNames" })
+    .click();
   await expect(
     picker.getByText("Published Barari gate", { exact: true }),
   ).toBeVisible();

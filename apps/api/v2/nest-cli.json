@@ -3,7 +3,10 @@
   "collection": "@nestjs/schematics",
   "sourceRoot": "src",
   "compilerOptions": {
-    "assets": [{ "include": "infra/vendor/*.mjs", "watchAssets": true }],
+    "assets": [
+      { "include": "infra/vendor/*.mjs", "watchAssets": true },
+      { "include": "features/geocode/data/*.json.gz", "watchAssets": true }
+    ],
     "deleteOutDir": true,
     "tsConfigPath": "tsconfig.build.json"
   }

@@ -1,6 +1,6 @@
 # Vercel deployment
 
-Geocoding and routing provider URLs are in the [common API config](../apps/api/v2/src/core/config.ts). Vercel needs no environment entries for them. Reverse lookups are cached per running API instance. Use an approved source-configured provider if autocomplete should cover addresses outside the published 1More catalogue. [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/)
+Geocoding and routing provider URLs are in the [common API config](../apps/api/v2/src/core/config.ts). Vercel needs no environment entries for them. The API build ships the GeoNames India snapshot alongside the compiled geocode module and searches it when the 1More catalogue has no match. Reverse lookups are cached per running API instance. General street-address autocomplete needs an approved provider for coverage beyond the catalogue and snapshot. [Snapshot source and refresh](../apps/api/v2/src/features/geocode/data/README.md) · [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/)
 
 ## Projects
 

@@ -94,16 +94,20 @@ it('skips public autocomplete and keeps search usable when the provider rejects 
   );
   const controller = new GeocodeController(new GeocodeService(), catalogue);
   assert.deepEqual(
-    (await controller.search({ q: 'Barari', limit: 5, suggest: true }, account))
-      .data,
+    (
+      await controller.search(
+        { q: 'Zqx Fixture', limit: 5, suggest: true },
+        account,
+      )
+    ).data,
     [],
   );
   assert.equal(upstream.mock.callCount(), 0);
   assert.deepEqual(
-    (await controller.search({ q: 'Barari', limit: 5 }, account)).data,
+    (await controller.search({ q: 'Zqx Fixture', limit: 5 }, account)).data,
     [],
   );
-  await controller.search({ q: 'Bhagalpur', limit: 5 }, account);
+  await controller.search({ q: 'Zqx Other Fixture', limit: 5 }, account);
   assert.equal(upstream.mock.callCount(), 1);
 });
 
@@ -119,9 +123,40 @@ it('tries the configured fallback for submitted address search', async (t) => {
       : new Response(null, { status: 403 }),
   );
   assert.deepEqual(
-    await new GeocodeService().search_places({ q: 'Barari', limit: 5 }),
+    await new GeocodeService().search_places({ q: 'Zqx Fixture', limit: 5 }),
     [place],
   );
+});
+
+it('finds Barari and Bhagalpur from bundled data when catalogue and upstream are unavailable', async () => {
+  const catalogue = {
+    searchLocations: async () => [],
+  } as unknown as CityCatalogueRepository;
+  const upstream = mock.method(globalThis, 'fetch', async () => {
+    throw new Error('offline');
+  });
+  const controller = new GeocodeController(new GeocodeService(), catalogue);
+  const input = { limit: 5, latitude: 25.26, longitude: 87.02, suggest: true };
+  const barari = await controller.search(
+    { ...input, q: 'Barari Bhagalpur' },
+    account,
+  );
+  assert.match(barari.data[0]?.display_name ?? '', /^Barari, Bhagalpur, Bihar/);
+  const station = barari.data.find((place) =>
+    place.display_name.includes('Railroad Station'),
+  );
+  assert.equal(station?.attribution, 'GeoNames');
+  assert.match(
+    station?.display_name ?? '',
+    /Barari Railroad Station, Bhagalpur, Bihar/,
+  );
+  assert.equal(station?.lat, '25.26931');
+  assert.equal(station?.lon, '87.02717');
+  const city = await controller.search({ ...input, q: 'Bhagalpur' }, account);
+  assert.ok(
+    city.data.some((result) => /Bhagalpur, Bihar/.test(result.display_name)),
+  );
+  assert.equal(upstream.mock.callCount(), 0);
 });
 
 it('rejects blank and nonnumeric coordinate inputs while preserving zero coordinates', () => {

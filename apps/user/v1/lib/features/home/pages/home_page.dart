@@ -1995,7 +1995,11 @@ class HomePageState extends State<HomePage>
     final title = parts.isEmpty || parts.first.isEmpty
         ? 'Suggested location'
         : parts.first;
-    final subtitle = parts.skip(1).where((part) => part.isNotEmpty).join(', ');
+    final address = parts.skip(1).where((part) => part.isNotEmpty).join(', ');
+    final subtitle = [
+      if (address.isNotEmpty) address,
+      if (item['attribution'] == 'GeoNames') 'GeoNames',
+    ].join(' · ');
     final distance = item['distance'] ?? item['distance_text'];
     return _buildLocationSuggestion(
       title: title,
