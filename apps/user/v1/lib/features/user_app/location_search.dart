@@ -5,6 +5,7 @@ typedef LocationSearchResult = ({Map<String, dynamic>? place, String? query});
 
 class LocationSearch {
   const LocationSearch({this.redirect});
+  static const typingDelay = Duration(seconds: 1);
   final Future<Uri?> Function(Uri)? redirect;
 
   static final _url = RegExp(

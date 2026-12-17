@@ -97,12 +97,6 @@ const CONFIG_SCHEMA = z.object({
       ? PRODUCTION_ADMIN_WEB_ORIGIN
       : DEVELOPMENT_ADMIN_WEB_ORIGINS,
   ),
-  GEOCODE_BASE_URL: z
-    .string()
-    .url()
-    .default('https://nominatim.openstreetmap.org'),
-  GEOCODE_FALLBACK_BASE_URL: z.string().url().optional(),
-  ROUTING_BASE_URL: z.string().url().default('https://router.project-osrm.org'),
   PAYMENT_WEBHOOK_SECRET: z
     .string()
     .min(16)
@@ -130,7 +124,17 @@ if (!parsed_config.success) {
     `Invalid environment configuration: ${parsed_config.error.message}\n${configuration_help}`,
   );
 }
-export const config = parsed_config.data;
+const geocode: {
+  primary: string;
+  routing: string;
+  fallback?: string;
+  autocomplete?: string;
+} = {
+  primary: 'https://nominatim.openstreetmap.org',
+  routing: 'https://router.project-osrm.org',
+};
+
+export const config = { ...parsed_config.data, geocode };
 
 if (config.NODE_ENV === 'production') {
   const example_secret_variables: string[] = [];

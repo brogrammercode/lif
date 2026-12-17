@@ -3,6 +3,8 @@ import { afterEach, it, mock } from 'node:test';
 import { AppError } from '../core/error.js';
 import { config } from '../core/config.js';
 import { GeocodeService } from '../features/geocode/geocode.service.js';
+import { GeocodeController } from '../features/geocode/geocode.controller.js';
+import type { CityCatalogueRepository } from '../features/city_catalogue/city-catalogue.repository.js';
 import {
   reverse_schema,
   route_schema,
@@ -41,6 +43,86 @@ const respond = (value: unknown) =>
 const hasCode = (code: string) => (error: unknown) =>
   error instanceof AppError && error.error_code === code;
 afterEach(() => mock.restoreAll());
+const account = {
+  auth: { user_id: 'fixture', role: 'RIDER', token_type: 'access' as const },
+};
+
+it('serves a published place ahead of the provider and keeps its booking reference', async () => {
+  const curated = {
+    ...place,
+    catalogue_place_id: 'place-1',
+    release_id: 'release-1',
+  };
+  const catalogue = {
+    searchLocations: async () => [curated],
+  } as unknown as CityCatalogueRepository;
+  const upstream = mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response(null, { status: 403 }),
+  );
+  const controller = new GeocodeController(new GeocodeService(), catalogue);
+  const result = await controller.search(
+    { q: 'Barari', limit: 5, suggest: true },
+    account,
+  );
+  assert.deepEqual(result.data, [curated]);
+  assert.deepEqual(
+    (await controller.search({ q: 'Barari', limit: 5, suggest: true }, {}))
+      .data,
+    [],
+  );
+  assert.equal(upstream.mock.callCount(), 0);
+});
+
+it('skips public autocomplete and keeps search usable when the provider rejects a request', async (t) => {
+  const original = config.geocode.autocomplete;
+  const fallback = config.geocode.fallback;
+  config.geocode.autocomplete = 'https://nominatim.openstreetmap.org';
+  config.geocode.fallback = undefined;
+  t.after(() => {
+    config.geocode.autocomplete = original;
+    config.geocode.fallback = fallback;
+  });
+  const catalogue = {
+    searchLocations: async () => [],
+  } as unknown as CityCatalogueRepository;
+  const upstream = mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response(null, { status: 403 }),
+  );
+  const controller = new GeocodeController(new GeocodeService(), catalogue);
+  assert.deepEqual(
+    (await controller.search({ q: 'Barari', limit: 5, suggest: true }, account))
+      .data,
+    [],
+  );
+  assert.equal(upstream.mock.callCount(), 0);
+  assert.deepEqual(
+    (await controller.search({ q: 'Barari', limit: 5 }, account)).data,
+    [],
+  );
+  await controller.search({ q: 'Bhagalpur', limit: 5 }, account);
+  assert.equal(upstream.mock.callCount(), 1);
+});
+
+it('tries the configured fallback for submitted address search', async (t) => {
+  const original = config.geocode.fallback;
+  config.geocode.fallback = 'https://search-fallback.example.test';
+  t.after(() => {
+    config.geocode.fallback = original;
+  });
+  mock.method(globalThis, 'fetch', async (url: URL) =>
+    url.origin === config.geocode.fallback
+      ? Response.json([place])
+      : new Response(null, { status: 403 }),
+  );
+  assert.deepEqual(
+    await new GeocodeService().search_places({ q: 'Barari', limit: 5 }),
+    [place],
+  );
+});
 
 it('rejects blank and nonnumeric coordinate inputs while preserving zero coordinates', () => {
   for (const value of ['', '  ', null, false, true, [], ['0']]) {
@@ -60,10 +142,16 @@ it('rejects blank and nonnumeric coordinate inputs while preserving zero coordin
 });
 
 it('preserves valid geocoding records and empty searches', async () => {
-  respond([place]);
+  const submitted = mock.method(globalThis, 'fetch', async (_url: URL) =>
+    Response.json([place]),
+  );
   assert.deepEqual(await search_places({ q: 'Fixture city', limit: 5 }), [
     place,
   ]);
+  assert.equal(
+    String(submitted.mock.calls[0]?.arguments[0]).split('?')[0],
+    'https://nominatim.openstreetmap.org/search',
+  );
   mock.restoreAll();
   respond([]);
   assert.deepEqual(await search_places({ q: 'Fixture city', limit: 5 }), []);
@@ -129,13 +217,13 @@ it('shares concurrent reverse lookups and serves an exact cached address during 
 });
 
 it('uses the configured reverse fallback when the primary returns an upstream error', async (t) => {
-  const original = config.GEOCODE_FALLBACK_BASE_URL;
-  config.GEOCODE_FALLBACK_BASE_URL = 'https://fallback.example.test';
+  const original = config.geocode.fallback;
+  config.geocode.fallback = 'https://fallback.example.test';
   t.after(() => {
-    config.GEOCODE_FALLBACK_BASE_URL = original;
+    config.geocode.fallback = original;
   });
   const fetch = mock.method(globalThis, 'fetch', async (url: URL) =>
-    url.origin === config.GEOCODE_FALLBACK_BASE_URL
+    url.origin === config.geocode.fallback
       ? Response.json(place)
       : new Response(null, { status: 503 }),
   );

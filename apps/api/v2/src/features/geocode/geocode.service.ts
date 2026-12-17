@@ -46,14 +46,14 @@ export class GeocodeService {
   readonly provider_request = async (
     path: string,
     params: Record<string, string>,
-    base = config.GEOCODE_BASE_URL,
+    base = config.geocode.primary,
   ): Promise<unknown> => {
     const url = new URL(path, base);
     Object.entries(params).forEach(([key, value]) =>
       url.searchParams.set(key, value),
     );
     const reversing = path === '/reverse';
-    if (reversing && (this.retryAfter.get(url.origin) ?? 0) > Date.now())
+    if ((this.retryAfter.get(url.origin) ?? 0) > Date.now())
       throw new AppError(502, 'GEOCODE_PROVIDER_ERROR', GEOCODE_PROVIDER_ERROR);
     let status: number | undefined;
     try {
@@ -71,7 +71,7 @@ export class GeocodeService {
         const body: unknown = await response.json();
         if (isAddressNotFound(body)) return body;
       }
-      if (reversing && [403, 429, 503].includes(status)) {
+      if ([403, 429, 503].includes(status)) {
         const header = response.headers.get('retry-after');
         const seconds = header === null ? NaN : Number(header);
         const delay = Number.isFinite(seconds)
@@ -96,17 +96,40 @@ export class GeocodeService {
   };
 
   readonly search_places = async (input: SearchInput) => {
-    const result = provider_place_schema.array().safeParse(
-      await this.provider_request('/search', {
-        q: input.q,
-        format: 'jsonv2',
-        addressdetails: '1',
-        limit: String(input.limit),
-      }),
-    );
-    if (!result.success)
-      throw new AppError(502, 'GEOCODE_PROVIDER_ERROR', GEOCODE_PROVIDER_ERROR);
-    return result.data;
+    const params = {
+      q: input.q,
+      format: 'jsonv2',
+      addressdetails: '1',
+      limit: String(input.limit),
+    };
+    const read = async (base: string) => {
+      const result = provider_place_schema
+        .array()
+        .safeParse(await this.provider_request('/search', params, base));
+      if (!result.success)
+        throw new AppError(
+          502,
+          'GEOCODE_PROVIDER_ERROR',
+          GEOCODE_PROVIDER_ERROR,
+        );
+      return result.data.slice(0, input.limit);
+    };
+    if (input.suggest) {
+      const base = config.geocode.autocomplete;
+      // The public Nominatim server prohibits autocomplete.
+      return base && new URL(base).hostname !== 'nominatim.openstreetmap.org'
+        ? read(base)
+        : [];
+    }
+    const primary = config.geocode.primary;
+    try {
+      return await read(primary);
+    } catch (error) {
+      const fallback = config.geocode.fallback ?? config.geocode.autocomplete;
+      if (!fallback || new URL(fallback).origin === new URL(primary).origin)
+        throw error;
+      return read(fallback);
+    }
   };
 
   readonly reverse_geocode = async (input: ReverseInput): Promise<Place> => {
@@ -152,10 +175,10 @@ export class GeocodeService {
     try {
       return this.parseReverse(await this.provider_request('/reverse', params));
     } catch (error) {
-      const fallback = config.GEOCODE_FALLBACK_BASE_URL;
+      const fallback = config.geocode.fallback;
       if (
         !fallback ||
-        new URL(fallback).origin === new URL(config.GEOCODE_BASE_URL).origin ||
+        new URL(fallback).origin === new URL(config.geocode.primary).origin ||
         !(error instanceof AppError) ||
         error.error_code !== 'GEOCODE_PROVIDER_ERROR'
       )
@@ -179,7 +202,7 @@ export class GeocodeService {
     const coordinates = `${input.from_longitude},${input.from_latitude};${input.to_longitude},${input.to_latitude}`;
     const url = new URL(
       `/route/v1/driving/${coordinates}`,
-      config.ROUTING_BASE_URL,
+      config.geocode.routing,
     );
     url.searchParams.set('overview', 'full');
     url.searchParams.set('geometries', 'geojson');

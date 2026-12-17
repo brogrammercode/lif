@@ -29,7 +29,7 @@ class PlacePickerController extends FeatureController {
     } catch (_) {}
   }
 
-  void find(String value) {
+  void find(String value, {bool submit = false}) {
     _searchTimer?.cancel();
     final generation = ++searchGeneration;
     final resolvingInput = LocationSearch.recognizes(value);
@@ -43,7 +43,9 @@ class PlacePickerController extends FeatureController {
     _searchTimer = Timer(
       resolvingInput
           ? const Duration(milliseconds: 180)
-          : const Duration(seconds: 3),
+          : submit
+          ? Duration.zero
+          : LocationSearch.typingDelay,
       () async {
         if (isDisposed) return;
         update(() => searching = true);
@@ -57,6 +59,7 @@ class PlacePickerController extends FeatureController {
           final rows = await repository.searchNearby(
             pasted?.query ?? value.trim(),
             anchor: point ?? HomeConstants.DEFAULT_LOCATION,
+            suggest: !submit,
           );
           if (!isDisposed && generation == searchGeneration) {
             update(

@@ -1,4 +1,9 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:user/core/network/dio_client.dart';
+import 'package:user/features/saved_places/controllers/place_picker_controller.dart';
+import 'package:user/features/saved_places/places.repo.dart';
 import 'package:user/features/user_app/location_search.dart';
 
 Future<Map<String, dynamic>> _reverse(double lat, double lon) async => {
@@ -7,7 +12,50 @@ Future<Map<String, dynamic>> _reverse(double lat, double lon) async => {
   'lon': lon + 0.001,
 };
 
+class _CataloguePlaces extends PlacesRepository {
+  _CataloguePlaces()
+    : super(
+        client: DioClient.forTesting(
+          client: Dio(),
+          createRefreshClient: Dio.new,
+        ),
+      );
+
+  final queries = <(String, bool)>[];
+
+  @override
+  Future<LocationSearchResult?> resolveLocation(String text) async => null;
+
+  @override
+  Future<List<Map<String, dynamic>>> searchNearby(
+    String query, {
+    required LatLng anchor,
+    bool suggest = true,
+  }) async {
+    queries.add((query, suggest));
+    return [
+      {'catalogue_place_id': 'barari', 'lat': '25.25', 'lon': '86.98'},
+    ];
+  }
+}
+
 void main() {
+  testWidgets(
+    'published place suggestions wait for one full second of idle typing',
+    (tester) async {
+      final repository = _CataloguePlaces();
+      final controller = PlacePickerController(null, repository);
+      addTearDown(controller.dispose);
+      controller.find('Bar');
+      await tester.pump(const Duration(milliseconds: 700));
+      controller.find('Barari');
+      await tester.pump(const Duration(milliseconds: 999));
+      expect(repository.queries, isEmpty);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(repository.queries, [('Barari', true)]);
+      expect(controller.results.single['catalogue_place_id'], 'barari');
+    },
+  );
   test(
     'coordinate formats retain the original point and use the reverse label',
     () async {

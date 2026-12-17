@@ -360,17 +360,31 @@ class UserAppRepository {
     redirect: expandShortLinks ? null : (_) async => null,
   ).resolve(text, reverse: reversePlace, pickup: pickup);
 
-  Future<List<Map<String, dynamic>>> searchPlaces(String query) async =>
-      List<Map<String, dynamic>>.from(
-        (_data(
-                  await _client.getData(
-                    '/geocode/search',
-                    queryParameters: {'q': query},
-                  ),
-                )
-                as List)
-            .map((value) => Map<String, dynamic>.from(value as Map)),
-      );
+  Future<List<Map<String, dynamic>>> searchPlaces(String query) =>
+      searchMapPlaces(query);
+
+  Future<List<Map<String, dynamic>>> searchMapPlaces(
+    String query, {
+    double? latitude,
+    double? longitude,
+    bool suggest = true,
+  }) async => List<Map<String, dynamic>>.from(
+    (_data(
+              await _client.getData(
+                '/geocode/search',
+                queryParameters: {
+                  'q': query.trim(),
+                  'suggest': '$suggest',
+                  if (latitude != null && longitude != null) ...{
+                    'latitude': latitude,
+                    'longitude': longitude,
+                  },
+                },
+              ),
+            )
+            as List)
+        .map((value) => Map<String, dynamic>.from(value as Map)),
+  );
 
   Future<Map<String, dynamic>> drivingRoute({
     required double fromLatitude,

@@ -20,9 +20,19 @@ export const cityAt = `SELECT id,slug,name,active_release_id AS release_id,publi
 const publicFields = `p.place_id AS id,p.city_id,p.release_id,
   p.data - 'source' - 'meeting_points' - 'external_id' ||
     jsonb_build_object('attribution',p.data->'source'->>'attribution') AS place`;
+const verifiedPickup =
+  "EXISTS (SELECT 1 FROM jsonb_array_elements(p.data->'meeting_points') m WHERE (m->>'verified')::boolean) AS verified_pickup";
 
-export const searchPublished = `SELECT ${publicFields},
-  EXISTS (SELECT 1 FROM jsonb_array_elements(p.data->'meeting_points') m WHERE (m->>'verified')::boolean) AS verified_pickup
+export const searchPublishedLocations = `SELECT ${publicFields}, ${verifiedPickup}
+  ${published} WHERE ${available}
+  AND (p.search_name LIKE $1 ESCAPE '!' OR (length($2)>=4 AND $2 <% p.search_name))
+  ORDER BY CASE WHEN lower(p.data->>'name')=$2 THEN 0
+                WHEN p.search_name LIKE $1 ESCAPE '!' THEN 1 ELSE 2 END,
+    word_similarity($2,p.search_name) DESC,
+    p.geom <-> ${pointSql('$4', '$3')} NULLS LAST,p.place_id
+  LIMIT $5`;
+
+export const searchPublished = `SELECT ${publicFields}, ${verifiedPickup}
   ${published} WHERE p.city_id=COALESCE($1::text,(
     SELECT city.id FROM catalogue_cities city WHERE city.active_release_id IS NOT NULL
       AND ${coversPoint('city.boundary', '$4', '$3')}

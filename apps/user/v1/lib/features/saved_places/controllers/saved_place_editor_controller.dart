@@ -19,14 +19,21 @@ class SavedPlaceEditorController extends FeatureController {
   bool searching = false;
   String? error;
   List<Map<String, dynamic>> results = [];
-  Future<Map<String, dynamic>?> search(String query, int generation) async {
+  Future<Map<String, dynamic>?> search(
+    String query,
+    int generation, {
+    bool suggest = true,
+  }) async {
     if (isDisposed || generation != this.generation) return null;
     update(() => searching = true);
     try {
       final pasted = await repository.resolveLocation(query);
       if (isDisposed || generation != this.generation) return null;
       if (pasted?.place case final place?) return place;
-      final results = await repository.searchPlaces(pasted?.query ?? query);
+      final results = await repository.searchMapPlaces(
+        pasted?.query ?? query,
+        suggest: suggest,
+      );
       if (isDisposed || generation != this.generation) return null;
       update(
         () => this.results = results

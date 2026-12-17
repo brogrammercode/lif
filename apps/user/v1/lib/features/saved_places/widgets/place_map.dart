@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:user/components/ui/liquid_glass.dart';
+import 'package:user/features/city_catalogue/catalogue_map_credit.dart';
+import 'package:user/features/city_catalogue/catalogue_map_layer.dart';
 import 'package:user/features/home/constants/home.constant.dart';
 import 'package:user/features/rides/widgets/ride_map_pin_assets.dart';
 import 'package:user/features/rides/ride_display.dart';
@@ -38,6 +40,7 @@ class PlaceMap extends StatefulWidget {
 
 class _PlaceMapState extends State<PlaceMap> {
   MapLibreMapController? _controller;
+  CatalogueMapLayer? _catalogue;
   bool _ready = false, _syncing = false, _pending = false, _failed = false;
   bool _cameraAnimating = false;
   LatLng? _camera;
@@ -49,6 +52,7 @@ class _PlaceMapState extends State<PlaceMap> {
   @override
   void dispose() {
     _styleTimeout?.cancel();
+    _catalogue?.dispose();
     super.dispose();
   }
 
@@ -230,6 +234,9 @@ class _PlaceMapState extends State<PlaceMap> {
     _ready = false;
     _avatarIcons.clear();
     try {
+      final layer = _catalogue ??= CatalogueMapLayer.forContext(context);
+      await layer?.attach(c, load: false);
+      if (!mounted || c != _controller) return;
       await c.addGeoJsonSource('place-route', {
         'type': 'FeatureCollection',
         'features': [],
@@ -318,6 +325,7 @@ class _PlaceMapState extends State<PlaceMap> {
       setState(() => _failed = false);
       await _sync();
       await _fit();
+      if (layer != null) unawaited(layer.refresh());
     } catch (_) {
       if (mounted && c == _controller) setState(() => _failed = true);
     }
@@ -478,6 +486,7 @@ class _PlaceMapState extends State<PlaceMap> {
         ),
         styleString: HomeConstants.MAP_STYLE_URL,
         onMapCreated: (c) {
+          _catalogue?.detach();
           _controller = c;
           final version = _viewVersion;
           _styleTimeout?.cancel();
@@ -498,6 +507,8 @@ class _PlaceMapState extends State<PlaceMap> {
           }
         },
         onCameraIdle: () {
+          final layer = _catalogue;
+          if (layer != null) unawaited(layer.refresh());
           if (_camera != null) widget.onPicked?.call(_camera!);
           if (widget.onPicked == null) {
             if (mounted && _cameraAnimating) {
@@ -508,6 +519,14 @@ class _PlaceMapState extends State<PlaceMap> {
         },
         attributionButtonPosition: AttributionButtonPosition.topRight,
         attributionButtonMargins: const math.Point<double>(-1000, -1000),
+      ),
+      Positioned(
+        right: 12,
+        top: widget.topInset + 20,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 210),
+          child: CatalogueMapCredit(layer: _catalogue),
+        ),
       ),
       if (widget.onPicked != null)
         IgnorePointer(

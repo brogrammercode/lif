@@ -1,5 +1,15 @@
 # 1More verification report
 
+## Published map data · 2026-12-17
+
+- **MAP-DATA-01 · PASSED** — Consolidated provider URLs under `config.geocode` in the common API config. API `npm run build` and `node --import tsx --import ./src/tests/setup.ts --test ./src/tests/config.test.ts ./src/tests/geocode.test.ts` passed all 23 focused cases.
+- **MAP-DATA-01 · PASSED** — Moved geocoding and routing URLs to source config. API `npm run build` and `npm run test:unit` passed all 268 cases. The geocode test confirms the static submitted-search URL, and coverage retains 403 cooldown, fallback and public-autocomplete protections. Checked that current runtime and environment examples contain no legacy provider URL keys.
+- **MAP-DATA-01 · PASSED** — API `npm run build` and `npm run test:unit` passed, 268 tests. Coverage included catalogue-first results and booking references, anonymous compatibility, avoiding public autocomplete, upstream 403 cooldown, configured fallback and the route manifest.
+- **MAP-DATA-01 · PASSED** — Admin `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts driver-account.spec.ts --workers=1 --timeout=60000` passed. Chromium checked search without Enter, a refreshed published label in an open map, the narrow picker, and account views at desktop and mobile widths. Network responses and tiles were mocked.
+- **MAP-DATA-01 · PASSED** — Flutter `flutter analyze --no-pub` was clean. `flutter test --no-pub --reporter expanded test/features/rides/location_search_test.dart test/features/rides/catalogue_place_sheet_test.dart` passed five cases. `flutter test --no-pub --reporter expanded test/features/rides/phase_c_test.dart --plain-name "editing a saved address invalidates its old coordinates and waits one second"` passed the saved-address regression case.
+- **MAP-DATA-01 · PASSED** — Continuation audit reran all 268 API unit tests, four admin Chromium cases and five focused Flutter cases. Ran `node --import ./dist-tests/src/tests/setup.js scripts/smoke-city-catalogue.mjs lif_map_data_test` against an isolated `postgis/postgis:16-3.5` container. Confirmed unpublished drafts stay hidden, a newly published edit replaces the old label, search returns the matching place and release IDs, gate selection validates the release, rollback restores the earlier release, and suppression removes the place from both search and the viewport. The smoke rolls back its fixtures.
+- **MAP-DATA-01 · NOT RUN** — Hosted Vercel, a configured live autocomplete provider, production map datasets and physical devices. No shared database changes or deployment were made.
+
 ## Admin map picker · 2026-12-17
 
 - **MAP-ADMIN-01 · PASSED** — Compact UI pass: `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts driver-account.spec.ts --workers=1 --timeout=45000` passed all four Chromium cases. Narrow catalogue coverage checks the preview height, search alignment, square zoom controls and visible Confirm action. The first run caught clipping in the place editor's scroll grid. Removing clipping from the outer field and keeping it on the basemap resolved it.

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { InlineError } from "../feedback/StateCard";
 import { useAdminResource } from "../../lib/useAdminResource";
@@ -6,7 +6,6 @@ import { AdminMap, overview, type MapPoint, type MapView } from "./AdminMap";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 import { Field } from "./Field";
-import { Icon } from "./Icon";
 import { Skeleton } from "./Skeleton";
 
 type SearchResult = { lat: string; lon: string; display_name: string };
@@ -86,11 +85,24 @@ function LocationDialog({
   );
   const [canConfirm, setCanConfirm] = useState(Boolean(initial));
   const [query, setQuery] = useState(context?.slice(0, 200) ?? "");
-  const [submitted, setSubmitted] = useState("");
-  const [showResults, setShowResults] = useState(false);
-  const path = submitted
-    ? `/geocode/search?${new URLSearchParams({ q: submitted, limit: "5" })}`
-    : null;
+  const [typing, setTyping] = useState(false);
+  const [request, setRequest] = useState<{
+    term: string;
+    suggest: boolean;
+  } | null>(null);
+  const term = query.trim();
+  useEffect(() => {
+    if (!typing || term.length < 3) return;
+    const timer = window.setTimeout(
+      () => setRequest({ term, suggest: true }),
+      1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [typing, query, term]);
+  const path =
+    request?.term === term
+      ? `/geocode/search?${new URLSearchParams({ q: term, limit: "5", suggest: String(request.suggest) })}`
+      : null;
   const search = useAdminResource<SearchResult[]>(path);
   return (
     <Dialog
@@ -105,11 +117,10 @@ function LocationDialog({
           onSubmit={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            const term = query.trim();
             if (term.length < 3) return;
-            if (term === submitted && search.error) search.refresh();
-            setSubmitted(term);
-            setShowResults(true);
+            if (request?.term === term && !request.suggest) search.refresh();
+            setTyping(false);
+            setRequest({ term, suggest: false });
           }}
         >
           <Field className="min-w-0 flex-1" id={id} label="Search for a place">
@@ -123,23 +134,13 @@ function LocationDialog({
               maxLength={200}
               onChange={(event) => {
                 setQuery(event.target.value);
-                setShowResults(false);
+                setRequest(null);
+                setTyping(true);
               }}
             />
           </Field>
-          <Button
-            variant="secondary"
-            type="submit"
-            className="shrink-0"
-            disabled={
-              query.trim().length < 3 || (search.loading && showResults)
-            }
-          >
-            <Icon name="search" size={16} />
-            Search
-          </Button>
         </form>
-        {showResults && (
+        {path && (
           <div aria-live="polite">
             {search.error && search.errorPath === path ? (
               <InlineError message={search.error} />
@@ -162,7 +163,8 @@ function LocationDialog({
                           zoom: 17,
                         });
                         setCanConfirm(true);
-                        setShowResults(false);
+                        setTyping(false);
+                        setRequest(null);
                       }}
                     >
                       {result.display_name}
@@ -171,7 +173,9 @@ function LocationDialog({
                 ))}
               </ul>
             ) : (
-              <p className="field-hint">No matching places found.</p>
+              <p className="field-hint">
+                No matching places. Move the map to pick a point.
+              </p>
             )}
           </div>
         )}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import { Icon } from "./Icon";
+import { usePublishedMapPlaces } from "./usePublishedMapPlaces";
 
 export type MapPoint = { latitude: number; longitude: number };
 export type MapView = MapPoint & { zoom: number };
@@ -129,6 +130,7 @@ export function AdminMap({
   } | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [tileError, setTileError] = useState(false);
+  const [visible, setVisible] = useState(false);
   useEffect(() => {
     const node = surface.current;
     if (!node) return;
@@ -140,12 +142,40 @@ export function AdminMap({
         });
     });
     observer.observe(node);
-    return () => observer.disconnect();
+    const visibility = new IntersectionObserver(([entry]) => {
+      setVisible(Boolean(entry?.isIntersecting));
+    });
+    visibility.observe(node);
+    return () => {
+      observer.disconnect();
+      visibility.disconnect();
+    };
   }, []);
   const position = project(view, view.zoom);
   const originX = position.x - size.width / 2;
   const originY = position.y - size.height / 2;
   const tileCount = 2 ** view.zoom;
+  const southwest = shift(view, -size.width / 2, size.height / 2);
+  const northeast = shift(view, size.width / 2, -size.height / 2);
+  const viewport =
+    visible &&
+    size.width &&
+    size.height &&
+    view.zoom >= 12 &&
+    southwest.longitude < northeast.longitude &&
+    southwest.latitude < northeast.latitude &&
+    northeast.longitude - southwest.longitude <= 1 &&
+    northeast.latitude - southwest.latitude <= 1
+      ? `/city-catalogue/viewport?${new URLSearchParams({
+          west: southwest.longitude.toFixed(6),
+          south: southwest.latitude.toFixed(6),
+          east: northeast.longitude.toFixed(6),
+          north: northeast.latitude.toFixed(6),
+          zoom: String(view.zoom),
+        })}`
+      : null;
+  const catalogue = usePublishedMapPlaces(viewport);
+  const labels = new Set<string>();
   const tiles = [];
   if (size.width && size.height) {
     for (
@@ -222,107 +252,144 @@ export function AdminMap({
     onMove?.({ ...view, zoom: Math.min(19, Math.max(1, view.zoom + delta)) });
   return (
     <div
-      className={`relative isolate overflow-hidden bg-canvas ${framed ? "rounded-lg border border-line" : "rounded-b-lg border-t border-line"} ${compact ? (rings ? "h-36" : "h-24") : "h-[clamp(11rem,38dvh,21rem)]"}`}
+      className={
+        framed
+          ? "min-w-0 overflow-hidden rounded-lg border border-line"
+          : "min-w-0"
+      }
     >
       <div
-        ref={surface}
-        role="region"
-        aria-label={onMove ? "Interactive map" : "Map preview"}
-        tabIndex={onMove ? 0 : undefined}
-        className={`absolute inset-0 ${onMove ? "touch-none cursor-grab active:cursor-grabbing focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand" : ""}`}
-        onPointerDown={(event) => {
-          if (!onMove || !event.isPrimary || event.button !== 0) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          drag.current = {
-            id: event.pointerId,
-            x: event.clientX,
-            y: event.clientY,
-            view,
-          };
-        }}
-        onPointerMove={(event) => {
-          const start = drag.current;
-          if (start?.id !== event.pointerId) return;
-          const dx = start.x - event.clientX,
-            dy = start.y - event.clientY;
-          if (dx || dy || view !== start.view)
-            onMove?.(shift(start.view, dx, dy));
-        }}
-        onLostPointerCapture={(event) => {
-          if (drag.current?.id === event.pointerId) drag.current = null;
-        }}
-        onKeyDown={(event) => {
-          if (!onMove) return;
-          const arrows: Record<string, [number, number]> = {
-            ArrowLeft: [-36, 0],
-            ArrowRight: [36, 0],
-            ArrowUp: [0, -36],
-            ArrowDown: [0, 36],
-          };
-          const delta = arrows[event.key];
-          if (!delta) return;
-          event.preventDefault();
-          onMove(shift(view, ...delta));
-        }}
+        className={`relative isolate overflow-hidden bg-canvas ${framed ? "" : "border-t border-line"} ${compact ? (rings ? "h-36" : "h-24") : "h-[clamp(11rem,38dvh,21rem)]"}`}
       >
-        {tiles}
-        {rings && (
-          <canvas
-            ref={canvas}
-            aria-hidden="true"
-            width={size.width}
-            height={size.height}
-            className="pointer-events-none absolute inset-0"
-          />
+        <div
+          ref={surface}
+          role="region"
+          aria-label={onMove ? "Interactive map" : "Map preview"}
+          tabIndex={onMove ? 0 : undefined}
+          className={`absolute inset-0 ${onMove ? "touch-none cursor-grab active:cursor-grabbing focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand" : ""}`}
+          onPointerDown={(event) => {
+            if (!onMove || !event.isPrimary || event.button !== 0) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            drag.current = {
+              id: event.pointerId,
+              x: event.clientX,
+              y: event.clientY,
+              view,
+            };
+          }}
+          onPointerMove={(event) => {
+            const start = drag.current;
+            if (start?.id !== event.pointerId) return;
+            const dx = start.x - event.clientX,
+              dy = start.y - event.clientY;
+            if (dx || dy || view !== start.view)
+              onMove?.(shift(start.view, dx, dy));
+          }}
+          onLostPointerCapture={(event) => {
+            if (drag.current?.id === event.pointerId) drag.current = null;
+          }}
+          onKeyDown={(event) => {
+            if (!onMove) return;
+            const arrows: Record<string, [number, number]> = {
+              ArrowLeft: [-36, 0],
+              ArrowRight: [36, 0],
+              ArrowUp: [0, -36],
+              ArrowDown: [0, 36],
+            };
+            const delta = arrows[event.key];
+            if (!delta) return;
+            event.preventDefault();
+            onMove(shift(view, ...delta));
+          }}
+        >
+          {tiles}
+          {catalogue?.features?.map((feature) => {
+            const [longitude, latitude] = feature.geometry.coordinates;
+            const point = project({ longitude, latitude }, view.zoom);
+            const x = point.x - originX,
+              y = point.y - originY;
+            const key = `${Math.floor(x / 106)}/${Math.floor(y / 30)}`;
+            const showLabel = !labels.has(key);
+            labels.add(key);
+            return (
+              <span
+                key={feature.id}
+                title={feature.properties.name}
+                className="pointer-events-none absolute flex -translate-y-1/2 items-center gap-1"
+                style={{ left: x, top: y }}
+              >
+                <span className="size-2 shrink-0 rounded-full border border-white bg-brand" />
+                {showLabel && (
+                  <span className="max-w-28 truncate rounded bg-white/95 px-1 text-xs text-ink">
+                    {feature.properties.name}
+                  </span>
+                )}
+              </span>
+            );
+          })}
+          {rings && (
+            <canvas
+              ref={canvas}
+              aria-hidden="true"
+              width={size.width}
+              height={size.height}
+              className="pointer-events-none absolute inset-0"
+            />
+          )}
+          {(centrePin || markerPosition) && (
+            <MapPin
+              aria-hidden="true"
+              size={compact ? 24 : 30}
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-full fill-brand text-ink drop-shadow-sm"
+              style={
+                centrePin
+                  ? { left: "50%", top: "50%" }
+                  : { left: markerX, top: markerPosition!.y - originY }
+              }
+            />
+          )}
+        </div>
+        {onMove && (
+          <div className="absolute right-2 top-2 grid divide-y divide-line rounded-lg border border-line bg-white">
+            <button
+              type="button"
+              className="icon-button hover:bg-canvas disabled:opacity-40"
+              aria-label="Zoom in"
+              disabled={view.zoom === 19}
+              onClick={() => zoomBy(1)}
+            >
+              <Icon name="plus" size={16} />
+            </button>
+            <button
+              type="button"
+              className="icon-button hover:bg-canvas disabled:opacity-40"
+              aria-label="Zoom out"
+              disabled={view.zoom === 1}
+              onClick={() => zoomBy(-1)}
+            >
+              <Icon name="minus" size={16} />
+            </button>
+          </div>
         )}
-        {(centrePin || markerPosition) && (
-          <MapPin
-            aria-hidden="true"
-            size={compact ? 24 : 30}
-            className="pointer-events-none absolute -translate-x-1/2 -translate-y-full fill-brand text-ink drop-shadow-sm"
-            style={
-              centrePin
-                ? { left: "50%", top: "50%" }
-                : { left: markerX, top: markerPosition!.y - originY }
-            }
-          />
+        {tileError && (
+          <span className="pointer-events-none absolute left-2 top-2 rounded bg-canvas px-2 py-1 text-xs">
+            Some map tiles are unavailable
+          </span>
         )}
       </div>
-      {onMove && (
-        <div className="absolute right-2 top-2 grid divide-y divide-line rounded-lg border border-line bg-white">
-          <button
-            type="button"
-            className="icon-button hover:bg-canvas disabled:opacity-40"
-            aria-label="Zoom in"
-            disabled={view.zoom === 19}
-            onClick={() => zoomBy(1)}
-          >
-            <Icon name="plus" size={16} />
-          </button>
-          <button
-            type="button"
-            className="icon-button hover:bg-canvas disabled:opacity-40"
-            aria-label="Zoom out"
-            disabled={view.zoom === 1}
-            onClick={() => zoomBy(-1)}
-          >
-            <Icon name="minus" size={16} />
-          </button>
-        </div>
-      )}
-      {tileError && (
-        <span className="pointer-events-none absolute left-2 top-2 rounded bg-canvas px-2 py-1 text-xs">
-          Some map tiles are unavailable
-        </span>
-      )}
-      <a
-        href="https://www.openstreetmap.org/copyright"
-        target="_blank"
-        rel="noreferrer"
-        className="absolute bottom-0 right-0 rounded-tl bg-white px-1.5 py-0.5 text-xs leading-tight text-muted underline"
-      >
-        © OpenStreetMap contributors
-      </a>
+      <div className="flex flex-wrap items-center justify-end gap-x-2 border-t border-line bg-white px-2 py-0.5 text-xs leading-tight text-muted">
+        {catalogue?.attributions?.filter(Boolean).map((credit) => (
+          <span key={credit}>{credit}</span>
+        ))}
+        <a
+          href="https://www.openstreetmap.org/copyright"
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
+        >
+          © OpenStreetMap contributors
+        </a>
+      </div>
     </div>
   );
 }

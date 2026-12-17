@@ -748,7 +748,7 @@
     "handler": "search",
     "method": "get",
     "path": "geocode/search",
-    "guards": [],
+    "guards": ["GeocodeSearchGuard"],
     "idempotent": false
   },
   {

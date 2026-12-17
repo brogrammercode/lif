@@ -180,21 +180,26 @@ class _PickerState extends State<PlacePickerPage> {
               prefixIcon: const Icon(Icons.search, size: 20),
               textInputAction: TextInputAction.search,
               onChanged: _find,
-              onFieldSubmitted: (_) => FocusScope.of(context).unfocus(),
+              onFieldSubmitted: (value) {
+                FocusScope.of(context).unfocus();
+                if (_results.isEmpty) _controller.find(value, submit: true);
+              },
             ),
             if (_searching)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: LinearProgressIndicator(minHeight: 2),
               ),
-            if (_results.isNotEmpty &&
-                MediaQuery.viewInsetsOf(context).bottom == 0)
+            if (_results.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: SolidSurface(
                   padding: EdgeInsets.zero,
                   child: SizedBox(
-                    height: math.min(200, bounds.maxHeight * .32),
+                    height: math.min(
+                      MediaQuery.viewInsetsOf(context).bottom > 0 ? 128 : 200,
+                      bounds.maxHeight * .32,
+                    ),
                     child: ListView(
                       children: [
                         for (final result in _results)

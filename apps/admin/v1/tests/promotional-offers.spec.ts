@@ -15,6 +15,7 @@ test("creates a targeted offer with multiple images and updates its destination"
   };
   const token = `e30.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.fixture`;
   let offer: Offer | null = null;
+  let publishedName = "Published Barari gate";
   const writes: (Offer & { image_uploads: ImageUpload[] })[] = [];
   const preciseExpiry = "2099-12-31T18:00:42.000Z";
   const accounts = [
@@ -54,9 +55,22 @@ test("creates a targeted offer with multiple images and updates its destination"
     if (pathname.endsWith("/auth/me")) return respond(admin);
     if (pathname.endsWith("/geocode/search")) {
       expect(new URL(request.url()).searchParams.get("q")).toBe("Bhagalpur");
+      expect(new URL(request.url()).searchParams.get("suggest")).toBe("true");
       return respond([
         { lat: "25.25", lon: "87.01", display_name: "Bhagalpur, Bihar" },
       ]);
+    }
+    if (pathname.endsWith("/city-catalogue/viewport")) {
+      return respond({
+        attributions: ["1More field survey"],
+        features: [
+          {
+            id: "curated-1",
+            geometry: { coordinates: [87.01, 25.25] },
+            properties: { name: publishedName },
+          },
+        ],
+      });
     }
     if (pathname.endsWith("/admin/users")) {
       const query = new URL(request.url()).searchParams.get("query") ?? "";
@@ -136,8 +150,17 @@ test("creates a targeted offer with multiple images and updates its destination"
   await dialog.getByRole("button", { name: /Pick from map/ }).click();
   const picker = page.getByRole("dialog", { name: "Coverage area 1 centre" });
   await picker.getByRole("searchbox").fill("Bhagalpur");
-  await picker.getByRole("searchbox").press("Enter");
   await picker.getByRole("button", { name: "Bhagalpur, Bihar" }).click();
+  await expect(
+    picker.getByText("Published Barari gate", { exact: true }),
+  ).toBeVisible();
+  publishedName = "Updated Barari gate";
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(
+    picker.getByText("Updated Barari gate", { exact: true }),
+  ).toBeVisible();
   await picker.getByRole("button", { name: "Confirm location" }).click();
   await dialog.getByLabel("Radius (km)").fill("3");
   await dialog.locator("#banner-files").setInputFiles([

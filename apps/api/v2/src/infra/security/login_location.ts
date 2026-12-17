@@ -136,7 +136,7 @@ export async function resolve_login_location(
       accuracy_m: browser.accuracy_m ?? null,
     });
     try {
-      const url = new URL('/reverse', config.GEOCODE_BASE_URL);
+      const url = new URL('/reverse', config.geocode.primary);
       url.search = new URLSearchParams({
         lat: String(browser.latitude),
         lon: String(browser.longitude),

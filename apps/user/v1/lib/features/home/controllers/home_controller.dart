@@ -134,19 +134,16 @@ class HomeController extends FeatureController {
   Future<List<Map<String, dynamic>>> search(
     String value, {
     LatLng? anchor,
+    bool suggest = true,
   }) async {
-    if (!simulated) {
-      try {
-        final results = await catalogue.search(
-          value,
-          anchor ?? currentDeviceLocation ?? fromLocation,
-        );
-        if (results.isNotEmpty) return results;
-      } catch (_) {
-        // Location search remains available when the catalogue cannot load.
-      }
-    }
-    return repository.searchPlaces(value);
+    if (simulated) return repository.searchPlaces(value);
+    final point = anchor ?? currentDeviceLocation ?? fromLocation;
+    return repository.searchMapPlaces(
+      value,
+      latitude: point.latitude,
+      longitude: point.longitude,
+      suggest: suggest,
+    );
   }
 
   Future<Map<String, dynamic>> reverse(LatLng value) =>

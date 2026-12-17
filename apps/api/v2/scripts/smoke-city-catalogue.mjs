@@ -90,30 +90,27 @@ try {
       },
     }),
   );
-  const draft = await repo.writePlace(
-    actor,
-    city.id,
-    placeInput.parse({
-      name: 'Fixture Station',
-      aliases: ['स्टेशन'],
-      category: 'station',
-      address: 'Main Road',
-      latitude: 25.2,
-      longitude: 86.9,
-      source,
-      meeting_points: [
-        {
-          name: 'East Gate',
-          latitude: 25.201,
-          longitude: 86.901,
-          use: 'PICKUP',
-          note: 'Passenger bay',
-          verified: true,
-          evidence: 'Field check',
-        },
-      ],
-    }),
-  );
+  const station = placeInput.parse({
+    name: 'Fixture Station',
+    aliases: ['स्टेशन'],
+    category: 'station',
+    address: 'Main Road',
+    latitude: 25.2,
+    longitude: 86.9,
+    source,
+    meeting_points: [
+      {
+        name: 'East Gate',
+        latitude: 25.201,
+        longitude: 86.901,
+        use: 'PICKUP',
+        note: 'Passenger bay',
+        verified: true,
+        evidence: 'Field check',
+      },
+    ],
+  });
+  const draft = await repo.writePlace(actor, city.id, station);
   assert.match(draft.id, /^\d{13}$/);
   assert.equal((await repo.city(city.id)).name, 'Fixture City');
   const search = searchQuery.parse({
@@ -122,6 +119,7 @@ try {
     longitude: 86.9,
   });
   assert.equal((await repo.search(search)).length, 0);
+  assert.deepEqual(await repo.searchLocations('Fixture Station', 5), []);
   const staged = await repo.stage(
     actor,
     city.id,
@@ -154,7 +152,7 @@ try {
     (await repo.applyImport(actor, city.id, staged.id)).replayed,
     true,
   );
-  await repo.review(
+  const approved = await repo.review(
     actor,
     city.id,
     draft.id,
@@ -169,6 +167,15 @@ try {
     reason: 'Pilot',
   });
   assert.equal((await repo.search(search))[0]?.id, draft.id);
+  const [suggestion] = await repo.searchLocations('Fixture Station', 5);
+  assert.equal(suggestion.catalogue_place_id, draft.id);
+  assert.equal(suggestion.release_id, first.id);
+  assert.equal(suggestion.verified_pickup, true);
+  assert.equal(suggestion.display_name, 'Fixture Station, Main Road');
+  assert.equal(suggestion.lat, '25.2');
+  assert.equal(suggestion.lon, '86.9');
+  assert.equal(suggestion.source, undefined);
+  assert.equal(suggestion.meeting_points, undefined);
   assert.equal((await repo.resolveCity(25.2, 86.9))?.id, city.id);
   assert.equal(await repo.resolveCity(20, 85), null);
   const viewport = viewportQuery.parse({
@@ -204,12 +211,53 @@ try {
     'RESOLVED',
     'Survey verified',
   );
+  const edited = await repo.writePlace(
+    actor,
+    city.id,
+    {
+      ...station,
+      name: 'Fixture Station Updated',
+      meeting_points: [
+        {
+          ...station.meeting_points[0],
+          id: reference.meeting_point_id,
+        },
+      ],
+    },
+    { id: draft.id, version: approved.version },
+  );
+  await repo.review(
+    actor,
+    city.id,
+    draft.id,
+    edited.version,
+    true,
+    'Verified update',
+  );
+  assert.equal(
+    (await repo.searchLocations('Fixture Station', 5))[0]?.name,
+    station.name,
+  );
+  assert.equal(
+    (await repo.viewport(viewport)).features[0]?.properties.name,
+    station.name,
+  );
+  const updatedPreview = await repo.releasePreview(city.id);
   const second = await repo.publish(actor, city.id, {
-    version: preview.version,
+    version: updatedPreview.version,
     publication_version: 1,
     reason: 'Second release',
   });
   assert.notEqual(second.id, first.id);
+  assert.equal(
+    (await repo.searchLocations('Fixture Station', 5, 25.2, 86.9))[0]
+      ?.release_id,
+    second.id,
+  );
+  assert.equal(
+    (await repo.viewport(viewport)).features[0]?.properties.name,
+    'Fixture Station Updated',
+  );
   await assert.rejects(repo.endpoint(reference, 'PICKUP'), {
     error_code: 'CATALOGUE_POINT_CHANGED',
   });
@@ -218,8 +266,13 @@ try {
     reason: 'Restore first release',
   });
   assert.equal((await repo.endpoint(reference, 'PICKUP')).latitude, 25.201);
+  assert.equal(
+    (await repo.searchLocations('Fixture Station', 5))[0]?.release_id,
+    first.id,
+  );
   await repo.suppress(actor, city.id, draft.id, 'Gate closed');
   assert.equal((await repo.search(search)).length, 0);
+  assert.deepEqual(await repo.searchLocations('Fixture Station', 5), []);
   assert.equal((await repo.viewport(viewport)).features.length, 0);
   assert.equal((await repo.releasePreview(city.id)).published_count, 0);
   await assert.rejects(repo.endpoint(reference, 'PICKUP'), {

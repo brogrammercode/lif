@@ -652,7 +652,7 @@ class HomePageState extends State<HomePage>
     _debounce = Timer(
       LocationSearch.recognizes(query)
           ? const Duration(milliseconds: 180)
-          : const Duration(milliseconds: 450),
+          : LocationSearch.typingDelay,
       () {
         _fetchSuggestions(query, field, generation);
       },
@@ -665,8 +665,9 @@ class HomePageState extends State<HomePage>
   Future<void> _fetchSuggestions(
     String query,
     SearchField field,
-    int generation,
-  ) async {
+    int generation, {
+    bool suggest = true,
+  }) async {
     if (generation != _searchGeneration || _activeField != field) return;
     if (mounted) setState(() => _isFetchingSuggestions = true);
     try {
@@ -680,6 +681,7 @@ class HomePageState extends State<HomePage>
           ? await _controller.search(
               pasted?.query ?? query,
               anchor: _lastMapCameraPosition?.target,
+              suggest: suggest,
             )
           : const <Map<String, dynamic>>[];
       if (!mounted ||
@@ -1546,13 +1548,13 @@ class HomePageState extends State<HomePage>
                     child: const ColoredBox(color: Colors.white),
                   ),
 
-                if (_catalogueLayer case final catalogue?)
+                if (_mapMounted)
                   Positioned(
                     right: 12,
                     top: MediaQuery.paddingOf(context).top + 54,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 210),
-                      child: CatalogueMapCredit(layer: catalogue),
+                      child: CatalogueMapCredit(layer: _catalogueLayer),
                     ),
                   ),
 
@@ -2149,8 +2151,23 @@ class HomePageState extends State<HomePage>
         ),
       ),
       onTap: () => _activateEndpoint(field),
-      onSubmitted: (_) {
+      onSubmitted: (value) {
         focusNode.unfocus();
+        final query = value.trim();
+        if (query.length >= 3 &&
+            _activeField == field &&
+            _suggestions.isEmpty &&
+            (_pendingSuggestions?.isNotEmpty != true)) {
+          _debounce?.cancel();
+          unawaited(
+            _fetchSuggestions(
+              query,
+              field,
+              ++_searchGeneration,
+              suggest: false,
+            ),
+          );
+        }
         _showPendingSuggestions();
       },
     ),

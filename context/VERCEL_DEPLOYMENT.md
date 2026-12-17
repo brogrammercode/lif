@@ -1,6 +1,6 @@
 # Vercel deployment
 
-Set `GEOCODE_BASE_URL` to a Nominatim-compatible primary and optionally set `GEOCODE_FALLBACK_BASE_URL` to a separate compatible service for reverse lookup failover. Reverse results are cached per running API instance. An uncached lookup can still fail when both upstreams are unavailable. For the existing public OpenStreetMap instance, follow its application-wide usage limits. [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/)
+Geocoding and routing provider URLs are in the [common API config](../apps/api/v2/src/core/config.ts). Vercel needs no environment entries for them. Reverse lookups are cached per running API instance. Use an approved source-configured provider if autocomplete should cover addresses outside the published 1More catalogue. [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/)
 
 ## Projects
 

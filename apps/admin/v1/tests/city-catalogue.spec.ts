@@ -203,14 +203,7 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
     .click();
   const placePicker = page.getByRole("dialog", { name: "Place location" });
   const searchField = (await placePicker.getByRole("searchbox").boundingBox())!;
-  const searchButton = (await placePicker
-    .getByRole("button", { name: "Search", exact: true })
-    .boundingBox())!;
-  expect(
-    Math.abs(
-      searchField.y + searchField.height - searchButton.y - searchButton.height,
-    ),
-  ).toBeLessThan(2);
+  expect(searchField.width).toBeGreaterThan(250);
   const zoom = (await placePicker
     .getByRole("button", { name: "Zoom in" })
     .boundingBox())!;

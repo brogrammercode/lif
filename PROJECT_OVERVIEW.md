@@ -251,7 +251,6 @@ The pubspec declares `.env` as a Flutter asset. `.env` files are ignored by Git.
 | `REFRESH_TOKEN_DAYS` | API | Refresh-session lifetime; default 30 days. |
 | `CORS_ORIGIN` | API | Comma-separated allowed origins or `*`. |
 | `GOOGLE_CLIENT_ID` | API | OAuth audience accepted for Google identity tokens. |
-| `ROUTING_BASE_URL` | API | OSRM-compatible routing base URL. |
 | `PAYMENT_WEBHOOK_SECRET` | API | HMAC secret for webhook validation. |
 | `API_BASE_URL` | Flutter | Versioned API base URL. |
 | `GOOGLE_SERVER_CLIENT_ID` | Flutter | OAuth server client ID/audience requested by Google Sign-In. |

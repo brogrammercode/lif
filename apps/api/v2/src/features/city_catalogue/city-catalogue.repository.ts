@@ -137,6 +137,33 @@ export class CityCatalogueRepository {
     };
   }
 
+  async searchLocations(
+    text: string,
+    limit: number,
+    latitude?: number,
+    longitude?: number,
+  ) {
+    const normalized = normalizePlaceName(text);
+    if (normalized.length < 3) return [];
+    const { rows } = await this.db.query<
+      PublicRow & { verified_pickup: boolean }
+    >(sql.searchPublishedLocations, [
+      `%${normalized}%`,
+      normalized,
+      latitude ?? null,
+      longitude ?? null,
+      limit,
+    ]);
+    return rows.map(({ place, ...row }) => ({
+      ...row,
+      ...place,
+      catalogue_place_id: row.id,
+      lat: String(place.latitude),
+      lon: String(place.longitude),
+      display_name: [place.name, place.address].filter(Boolean).join(', '),
+    }));
+  }
+
   async detail(id: string, db: SqlClient = this.db) {
     const item = (await db.query<PublicRow>(sql.detailPublished, [id])).rows[0];
     if (!item) throw missing();

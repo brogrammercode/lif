@@ -2,6 +2,8 @@
 
 ## Current checkpoint
 
+- **Latest task:** MAP-DATA-01. Active catalogue releases feed shared search and map viewports. Local suites and isolated PostGIS checks passed. Geocoding and routing URLs live in the [common API config](apps/api/v2/src/core/config.ts). General-address autocomplete beyond the catalogue needs an approved provider there. Changes remain local and uncommitted. See [verification](TEST_REPORT.md#published-map-data--2026-12-17).
+
 - **Latest task:** MAP-ADMIN-01. The compact preview, aligned controls and narrow picker passed local Chromium checks. The [map inventory](ARCHITECTURE.md#admin-map-configuration-and-use) records configuration and read surfaces. Hosted browser and live provider checks remain open if the feature is released.
 - **Objective:** Centralized documentation and local baseline are ready for the next authorized change.
 - **Milestone / tasks:** ENG-01/02/03 are closed. The user retained all four proposed cleanup candidates with historical notices. No implementation tasks are in progress for this session.

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:user/components/ui/liquid_glass.dart';
+import 'package:user/features/city_catalogue/catalogue_map_credit.dart';
+import 'package:user/features/city_catalogue/catalogue_map_layer.dart';
 import 'package:user/features/home/constants/home.constant.dart';
 import 'package:user/features/rides/widgets/ride_map_pin_assets.dart';
 
@@ -30,8 +32,15 @@ class RiderTripMap extends StatefulWidget {
 
 class _RiderMapState extends State<RiderTripMap> {
   MapLibreMapController? _controller;
+  CatalogueMapLayer? _catalogue;
   bool _ready = false, _syncing = false, _pending = false, _failed = false;
   List<LatLng>? _rendered;
+  @override
+  void dispose() {
+    _catalogue?.dispose();
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(covariant RiderTripMap oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -47,6 +56,10 @@ class _RiderMapState extends State<RiderTripMap> {
     final c = _controller;
     if (c == null) return;
     try {
+      final layer = _catalogue ??= CatalogueMapLayer.forContext(context);
+      await layer?.attach(c, load: false);
+      if (!mounted) return;
+      if (layer != null) setState(() {});
       await c.addGeoJsonSource('rider-route', {
         'type': 'FeatureCollection',
         'features': [],
@@ -128,6 +141,7 @@ class _RiderMapState extends State<RiderTripMap> {
       _rendered = null;
       await _sync();
       await _fit();
+      if (layer != null) unawaited(layer.refresh());
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
@@ -248,9 +262,22 @@ class _RiderMapState extends State<RiderTripMap> {
         styleString: HomeConstants.MAP_STYLE_URL,
         onMapCreated: (c) => _controller = c,
         onStyleLoadedCallback: _style,
+        trackCameraPosition: true,
+        onCameraIdle: () {
+          final layer = _catalogue;
+          if (layer != null) unawaited(layer.refresh());
+        },
         tiltGesturesEnabled: true,
         attributionButtonPosition: AttributionButtonPosition.topRight,
         attributionButtonMargins: const math.Point<double>(-1000, -1000),
+      ),
+      Positioned(
+        right: 8,
+        top: 8,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 210),
+          child: CatalogueMapCredit(layer: _catalogue),
+        ),
       ),
       if (_failed)
         const Positioned(

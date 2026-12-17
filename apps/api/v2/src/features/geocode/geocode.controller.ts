@@ -1,7 +1,11 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Logger, Query, Req, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import { GeocodeService } from './geocode.service.js';
 import { success } from '../../core/response.js';
+import { AppError } from '../../core/error.js';
+import { CityCatalogueRepository } from '../city_catalogue/city-catalogue.repository.js';
+import { GeocodeSearchGuard } from './geocode-search.guard.js';
 import {
   GEOCODE_REVERSE_MESSAGE,
   GEOCODE_SEARCH_MESSAGE,
@@ -16,15 +20,51 @@ import {
 } from './dto/geocode.dto.js';
 @Controller('geocode')
 export class GeocodeController {
-  constructor(private readonly geocodeService: GeocodeService) {}
+  private readonly logger = new Logger(GeocodeController.name);
+  constructor(
+    private readonly geocodeService: GeocodeService,
+    private readonly catalogue: CityCatalogueRepository,
+  ) {}
   @Get('search')
+  @UseGuards(GeocodeSearchGuard)
   async search(
     @Query(new ZodValidationPipe(search_schema)) input: SearchInput,
+    @Req() request: Pick<Request, 'auth'>,
   ) {
-    return success(
-      await this.geocodeService.search_places(input),
-      GEOCODE_SEARCH_MESSAGE,
-    );
+    if (!request.auth && input.suggest)
+      return success([], GEOCODE_SEARCH_MESSAGE);
+    const curated = request.auth
+      ? await this.catalogue
+          .searchLocations(
+            input.q,
+            input.limit,
+            input.latitude,
+            input.longitude,
+          )
+          .catch(() => {
+            this.logger.warn(
+              'Published place search is temporarily unavailable',
+            );
+            return [];
+          })
+      : [];
+    if (curated.length) return success(curated, GEOCODE_SEARCH_MESSAGE);
+    try {
+      return success(
+        await this.geocodeService.search_places(input),
+        GEOCODE_SEARCH_MESSAGE,
+      );
+    } catch (error) {
+      if (
+        !(error instanceof AppError) ||
+        error.error_code !== 'GEOCODE_PROVIDER_ERROR'
+      )
+        throw error;
+      return success(
+        [],
+        'Address provider unavailable. Select a point on the map.',
+      );
+    }
   }
 
   @Get('reverse')

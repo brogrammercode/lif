@@ -138,7 +138,12 @@ class NoticeRepo extends UserAppRepository {
 class PlacesRepo extends UserAppRepository {
   final searches = <String>[];
   @override
-  Future<List<Map<String, dynamic>>> searchPlaces(String query) async {
+  Future<List<Map<String, dynamic>>> searchMapPlaces(
+    String query, {
+    double? latitude,
+    double? longitude,
+    bool suggest = true,
+  }) async {
     searches.add(query);
     return [
       {'display_name': 'Selected station', 'lat': '25.23', 'lon': '86.95'},
@@ -722,7 +727,7 @@ void main() {
   });
 
   testWidgets(
-    'editing a saved address invalidates its old coordinates and waits three seconds',
+    'editing a saved address invalidates its old coordinates and waits one second',
     (tester) async {
       final repo = PlacesRepo();
       await tester.pumpWidget(
@@ -742,12 +747,12 @@ void main() {
         ),
       );
       await tester.enterText(find.byType(TextFormField).last, 'New station');
-      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(milliseconds: 999));
       expect(repo.searches, isEmpty);
       await tester.tap(find.text('Save place'));
       await tester.pump();
       expect(find.text('Choose an address from the results'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 1));
       await tester.pump();
       expect(repo.searches, ['New station']);
       await tester.pumpWidget(const SizedBox.shrink());

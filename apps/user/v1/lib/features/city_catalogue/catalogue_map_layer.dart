@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:user/core/network/dio_client.dart';
+import 'package:user/core/state/data_source_scope.dart';
 import 'package:user/features/city_catalogue/city_catalogue_repository.dart';
 import 'package:user/features/rides/ride_display.dart';
 
@@ -19,7 +22,16 @@ class CatalogueMapLayer {
   bool _disposed = false;
   String? _viewport;
   DateTime? _fetchedAt;
+  Timer? _refreshTimer;
   CatalogueMapLayer(this.repository);
+
+  static CatalogueMapLayer? forContext(BuildContext context) {
+    final scope = DataSourceScope.read(context);
+    if (scope?.isDemo == true) return null;
+    return CatalogueMapLayer(
+      CityCatalogueRepository(scope?.client ?? DioClient()),
+    );
+  }
 
   Future<void> attach(MapLibreMapController map, {bool load = true}) async {
     if (_disposed) return;
@@ -27,6 +39,7 @@ class CatalogueMapLayer {
     bool current() => !_disposed && generation == _generation;
     _map = null;
     _viewport = null;
+    _refreshTimer?.cancel();
     try {
       await map.addGeoJsonSource(_source, _empty);
       if (!current()) return;
@@ -56,13 +69,19 @@ class CatalogueMapLayer {
       );
       if (!current()) return;
       _map = map;
+      _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (WidgetsBinding.instance.lifecycleState ==
+            AppLifecycleState.resumed) {
+          unawaited(refresh(force: true));
+        }
+      });
       if (load) await refresh();
     } catch (_) {
       // Optional places should not affect pins, routes or the basemap.
     }
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh({bool force = false}) async {
     final map = _map;
     if (_disposed || map == null) return;
     final generation = ++_generation;
@@ -93,7 +112,8 @@ class CatalogueMapLayer {
         ].map((v) => v.toStringAsFixed(4)),
       ].join('/');
       final last = _fetchedAt;
-      if (_viewport == key &&
+      if (!force &&
+          _viewport == key &&
           last != null &&
           DateTime.now().difference(last) < const Duration(seconds: 30)) {
         return;
@@ -138,6 +158,7 @@ class CatalogueMapLayer {
   }
 
   void detach() {
+    _refreshTimer?.cancel();
     _generation++;
     _map = null;
     _viewport = null;

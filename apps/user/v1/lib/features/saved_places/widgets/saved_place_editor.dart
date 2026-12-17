@@ -63,7 +63,7 @@ class _PlaceEditorState extends State<SavedPlaceEditor> {
                 point.longitude != rideNumber(initial['longitude'])));
   }
 
-  void _change(String value) {
+  void _change(String value, {bool submit = false}) {
     _debounce?.cancel();
     final generation = ++_generation;
     setState(() {
@@ -76,13 +76,19 @@ class _PlaceEditorState extends State<SavedPlaceEditor> {
     _debounce = Timer(
       LocationSearch.recognizes(value)
           ? const Duration(milliseconds: 180)
-          : const Duration(seconds: 3),
-      () => _search(value.trim(), generation),
+          : submit
+          ? Duration.zero
+          : LocationSearch.typingDelay,
+      () => _search(value.trim(), generation, suggest: !submit),
     );
   }
 
-  Future<void> _search(String query, int generation) async {
-    final place = await _controller.search(query, generation);
+  Future<void> _search(
+    String query,
+    int generation, {
+    required bool suggest,
+  }) async {
+    final place = await _controller.search(query, generation, suggest: suggest);
     if (mounted && generation == _generation && place != null) _choose(place);
   }
 
@@ -143,14 +149,15 @@ class _PlaceEditorState extends State<SavedPlaceEditor> {
             const SizedBox(height: 16),
             TextFormField(
               controller: _address,
-              decoration: const InputDecoration(
-                labelText: 'Search address',
-                helperText:
-                    'Pause for 3 seconds, then dismiss the keyboard to see results.',
-              ),
+              decoration: const InputDecoration(labelText: 'Search address'),
               textInputAction: TextInputAction.search,
               onChanged: _change,
-              onFieldSubmitted: (_) => FocusScope.of(context).unfocus(),
+              onFieldSubmitted: (value) {
+                FocusScope.of(context).unfocus();
+                if (_results.isEmpty && _selected == null) {
+                  _change(value, submit: true);
+                }
+              },
               validator: (_) => _selected == null
                   ? 'Choose an address from the results'
                   : null,
@@ -164,14 +171,17 @@ class _PlaceEditorState extends State<SavedPlaceEditor> {
               AppErrorNotice(
                 message: _error,
                 child: TextButton(
-                  onPressed: () => _search(_address.text.trim(), _generation),
+                  onPressed: () => _search(
+                    _address.text.trim(),
+                    _generation,
+                    suggest: false,
+                  ),
                   child: const Text('Retry search'),
                 ),
               ),
-            if (_results.isNotEmpty &&
-                MediaQuery.viewInsetsOf(context).bottom == 0)
+            if (_results.isNotEmpty)
               SizedBox(
-                height: 180,
+                height: MediaQuery.viewInsetsOf(context).bottom > 0 ? 128 : 180,
                 width: 320,
                 child: ListView.builder(
                   itemCount: _results.length,

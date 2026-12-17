@@ -3,11 +3,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
-import 'package:user/core/network/dio_client.dart';
-import 'package:user/core/state/data_source_scope.dart';
 import 'package:user/features/city_catalogue/catalogue_map_credit.dart';
 import 'package:user/features/city_catalogue/catalogue_map_layer.dart';
-import 'package:user/features/city_catalogue/city_catalogue_repository.dart';
 import 'package:user/features/home/constants/home.constant.dart';
 import 'package:user/features/rides/widgets/ride_map_pin_assets.dart';
 
@@ -64,14 +61,10 @@ class _DriverMapState extends State<DriverMap> {
     final c = _controller;
     if (c == null) return;
     try {
-      final scope = DataSourceScope.read(context);
-      if (scope?.isDemo != true) {
-        final layer = _catalogue ??= CatalogueMapLayer(
-          CityCatalogueRepository(scope?.client ?? DioClient()),
-        );
-        await layer.attach(c, load: false);
-        if (mounted) setState(() {});
-      }
+      final catalogue = _catalogue ??= CatalogueMapLayer.forContext(context);
+      await catalogue?.attach(c, load: false);
+      if (!mounted) return;
+      if (catalogue != null) setState(() {});
       await c.addGeoJsonSource('driver-route', {
         'type': 'FeatureCollection',
         'features': [],
@@ -120,6 +113,8 @@ class _DriverMapState extends State<DriverMap> {
       _markersSynced = false;
       _ready = true;
       await _sync();
+      final layer = _catalogue;
+      if (layer != null) unawaited(layer.refresh());
     } catch (_) {
       if (mounted) {
         showAppError(
@@ -275,21 +270,20 @@ class _DriverMapState extends State<DriverMap> {
         trackCameraPosition: true,
         onCameraIdle: () {
           final layer = _catalogue;
-          if (layer != null && widget.route.isEmpty) unawaited(layer.refresh());
+          if (layer != null) unawaited(layer.refresh());
         },
         tiltGesturesEnabled: true,
         attributionButtonPosition: AttributionButtonPosition.topRight,
         attributionButtonMargins: const math.Point<double>(-1000, -1000),
       ),
-      if (_catalogue case final layer?)
-        Positioned(
-          right: 12,
-          top: MediaQuery.paddingOf(context).top + 54,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 210),
-            child: CatalogueMapCredit(layer: layer),
-          ),
+      Positioned(
+        right: 12,
+        top: MediaQuery.paddingOf(context).top + 54,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 210),
+          child: CatalogueMapCredit(layer: _catalogue),
         ),
+      ),
     ],
   );
 }
