@@ -1,5 +1,16 @@
 # 1More verification report
 
+## City boundary paste · 2026-12-17
+
+- **CITY-03 · PASSED** — Ran `npm run type-check` and `npm run test:e2e -- city-catalogue.spec.ts` in admin v1. Chromium verified the inline error for a two-feature export and the normalized Polygon in the POST body for a single-feature export. The POST used a mocked API.
+- **CITY-03 · PASSED** — Ran `cityInput.safeParse` with the real Bhagalpur export using `node --input-type=module`. The API DTO rejected the wrapper and accepted the extracted polygon. A local segment check found zero non-adjacent intersections. Live PostGIS save was not run.
+
+## Admin place setup runbook · 2026-12-17
+
+- **CITY-02 · PASSED** — Downloaded the filtered Bhagalpur export with `Invoke-WebRequest -UseBasicParsing -Uri $uri -OutFile $file -TimeoutSec 20` using the runbook URL, then ran the documented extraction with stdout as the output. Verified one Polygon, one closed ring and 1,405 longitude/latitude positions within the API input limits. The clipboard, QGIS outline review and live admin save were not run.
+- **CITY-02 · PASSED** — Executed the documented PowerShell extraction against a synthetic one-feature GeoJSON export. It preserved the Polygon and longitude/latitude order. QGIS and live city creation were outside this documentation check.
+- **CITY-02 · PASSED** — Checked the documented workflow against the admin editor and catalogue API source. Ran a `node --input-type=module` check for the sample GeoJSON, local links, heading anchors, and tracking references. `git diff --check` passed. The runbook check covers documentation. Live place publication and rider/driver acceptance remain open.
+
 Status words are `PASSED`, `FAILED`, `NOT RUN` and `BLOCKED`. Record the task, date, working directory, exact command, result and scope. A compilation, mock contract, isolated database, physical device and production check each prove different things.
 
 ## Available commands

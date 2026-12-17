@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-test("reviews a city draft and publishes the version shown in Releases", async ({
+test("creates a city from a GeoJSON export, then reviews and publishes a draft", async ({
   page,
 }) => {
   const admin = {
@@ -17,6 +17,22 @@ test("reviews a city draft and publishes the version shown in Releases", async (
   const releaseId = "1797000000003";
   let approved = false;
   let published = false;
+  const geometry = {
+    type: "Polygon",
+    coordinates: [
+      [
+        [86.95, 25.24],
+        [87, 25.24],
+        [87, 25.28],
+        [86.95, 25.24],
+      ],
+    ],
+  };
+  const feature = {
+    type: "Feature",
+    geometry,
+    properties: { ulbcode: "801354" },
+  };
   await page.route("**/api/v2/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -34,6 +50,15 @@ test("reviews a city draft and publishes the version shown in Releases", async (
       publication_version: published ? 1 : 0,
       active_release_id: published ? releaseId : null,
     };
+    if (path === base && request.method() === "POST") {
+      expect(request.postDataJSON()).toEqual({
+        name: city.name,
+        slug: city.slug,
+        timezone: "Asia/Kolkata",
+        boundary: geometry,
+      });
+      return reply({ id: city.id });
+    }
     if (path === base) return reply({ rows: [city], has_more: false });
     if (path === `${base}/${cityId}/places`)
       return reply({
@@ -97,6 +122,35 @@ test("reviews a city draft and publishes the version shown in Releases", async (
 
   await page.goto("/app/places");
   await expect(page).toHaveURL(/\/app\/places\/catalogue$/);
+  await page.getByRole("button", { name: "Add city" }).click();
+  const cityEditor = page.getByRole("dialog", { name: "Add city" });
+  await cityEditor.getByLabel("City name").fill("Pilot City");
+  await cityEditor.getByLabel("City slug").fill("pilot-city");
+  const boundary = cityEditor.getByLabel("City boundary (GeoJSON)");
+  await boundary.fill(
+    JSON.stringify({
+      type: "FeatureCollection",
+      features: [feature, feature],
+    }),
+  );
+  const saveCity = cityEditor.getByRole("button", {
+    name: "Save",
+    exact: true,
+  });
+  await saveCity.click();
+  await expect(
+    cityEditor.getByText(
+      "Use a GeoJSON collection with exactly one city boundary feature.",
+    ),
+  ).toBeVisible();
+  await boundary.fill(
+    JSON.stringify({
+      type: "FeatureCollection",
+      features: [feature],
+    }),
+  );
+  await saveCity.click();
+  await expect(cityEditor).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 650 });
   await page.getByRole("button", { name: "Add place" }).click();
   const editor = page.getByRole("dialog", { name: "Add place" });

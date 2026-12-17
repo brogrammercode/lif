@@ -164,16 +164,10 @@ export function CityEditor({
       description="Use the approved service-area boundary."
       onClose={close}
       submit={async () => {
-        let geometry: unknown;
-        try {
-          geometry = JSON.parse(boundary);
-        } catch {
-          throw new Error("Enter valid GeoJSON.");
-        }
         const result = await writeCatalogue<{ id: string }>("/cities", {
           name,
           slug,
-          boundary: geometry,
+          boundary: readCityBoundary(boundary),
           timezone,
         });
         saved(result.id);
@@ -187,7 +181,7 @@ export function CityEditor({
       <Field
         label="City boundary (GeoJSON)"
         id={id}
-        hint="Polygon or MultiPolygon with longitude first."
+        hint="Paste a Polygon, MultiPolygon or a GeoJSON export with one polygon feature. Longitude comes first."
       >
         <textarea
           className="field min-h-24"
@@ -199,6 +193,54 @@ export function CityEditor({
       </Field>
     </Editor>
   );
+}
+
+function readCityBoundary(text: string) {
+  let input: unknown;
+  try {
+    input = JSON.parse(text.trim());
+  } catch {
+    throw new Error("Enter valid GeoJSON.");
+  }
+  if (
+    input &&
+    typeof input === "object" &&
+    "type" in input &&
+    input.type === "FeatureCollection"
+  ) {
+    if (
+      !("features" in input) ||
+      !Array.isArray(input.features) ||
+      input.features.length !== 1
+    ) {
+      throw new Error(
+        "Use a GeoJSON collection with exactly one city boundary feature.",
+      );
+    }
+    input = input.features[0];
+  }
+  if (
+    input &&
+    typeof input === "object" &&
+    "type" in input &&
+    input.type === "Feature" &&
+    "geometry" in input
+  ) {
+    input = input.geometry;
+  }
+  if (
+    !input ||
+    typeof input !== "object" ||
+    !("type" in input) ||
+    (input.type !== "Polygon" && input.type !== "MultiPolygon") ||
+    !("coordinates" in input) ||
+    !Array.isArray(input.coordinates)
+  ) {
+    throw new Error(
+      "Use a GeoJSON Polygon or MultiPolygon for the city boundary.",
+    );
+  }
+  return { type: input.type, coordinates: input.coordinates };
 }
 
 type PointForm = Omit<Point, "latitude" | "longitude"> & {

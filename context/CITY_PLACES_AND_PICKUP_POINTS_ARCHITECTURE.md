@@ -585,19 +585,15 @@ Instrument by city, release, query tier and source status. Dashboard metrics sho
 
 ### Operate the pilot
 
-1. In **App → Places → Catalogue**, add the city with its approved WGS84 Polygon or MultiPolygon. Use longitude first, then latitude. Record the source and permission for each batch and venue.
-2. Add priority venues and verified gates by hand. Include a local name people search for, a real address, a field evidence note and the permitted pickup or drop-off direction for each verified gate.
-3. For an approved extract, run the converter from the repository root. Use a separate output directory for each acquisition batch.
+Follow the [admin place setup runbook](ADMIN_CITY_PLACE_SETUP.md) for city creation, manual entry, approval, publication, app checks, and corrections.
 
-   ```sh
-   node apps/api/v2/scripts/city-catalogue/prepare-places.mjs approved-city.geojson ./city-import
-   ```
+For an approved extract, run the converter from the repository root. Use a separate output directory for each acquisition batch.
 
-   Input can be an approved GeoJSON `FeatureCollection`, GeoJSON sequence, or the local branch observations produced by the JSON-LD example in §5. The converter writes CSV files of up to 250 rows and a JSON report containing the input SHA-256, counts and output filenames. It skips unsupported geometry and missing coordinates. For a licensed polygon dataset, prepare representative points in GIS and record their precision before import. Use one source per batch so publication carries the correct attribution.
+```sh
+node apps/api/v2/scripts/city-catalogue/prepare-places.mjs approved-city.geojson ./city-import
+```
 
-4. In **Imports**, stage each CSV and enter source, licence, attribution and a reference to the acquisition record. Check the candidate decisions before applying. Reconcile duplicates against the existing draft. Applying a batch creates draft places. It preserves manually verified gates on existing places.
-5. In **Catalogue**, review drafts and approve each place after checking the map pin, names, rights and gate evidence. In **Releases**, check the available counts and publish. Open the mobile Home map in that city's coverage to compare search, visible places and gate directions against the field set.
-6. Triage reports in **Review**. Edit and reapprove a corrected draft, then publish it. For a severe issue, hide the place immediately. Suppression survives release rollback and fresh clients stop seeing the place. The release list can restore a previous approved snapshot for wider regressions.
+Input can be an approved GeoJSON `FeatureCollection`, GeoJSON sequence, or local branch observations from the JSON-LD example in §5. The converter writes CSV files of up to 250 rows and a JSON report containing the input SHA-256, counts and output filenames. It skips unsupported geometry and missing coordinates. For a licensed polygon dataset, prepare representative points in GIS and record their precision before import. Use one source per batch so publication carries the correct attribution. Applying a batch creates drafts and preserves verified gates on existing places.
 
 ### Phase 0 · Pilot and quality baseline
 
