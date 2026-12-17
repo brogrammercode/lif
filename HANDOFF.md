@@ -2,6 +2,7 @@
 
 ## Current checkpoint
 
+- **Latest task:** MAP-ADMIN-01. The compact preview, aligned controls and narrow picker passed local Chromium checks. The [map inventory](ARCHITECTURE.md#admin-map-configuration-and-use) records configuration and read surfaces. Hosted browser and live provider checks remain open if the feature is released.
 - **Objective:** Centralized documentation and local baseline are ready for the next authorized change.
 - **Milestone / tasks:** ENG-01/02/03 are closed. The user retained all four proposed cleanup candidates with historical notices. No implementation tasks are in progress for this session.
 - **Baseline:** Initially clean `main` tracking `origin/main` at `7263817` (`manual map`), one worktree at the repo root. No shared data, deployment or release action in this initialization. Refresh Git state on resume.

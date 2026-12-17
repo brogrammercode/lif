@@ -1,5 +1,12 @@
 # 1More verification report
 
+## Admin map picker · 2026-12-17
+
+- **MAP-ADMIN-01 · PASSED** — Compact UI pass: `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts driver-account.spec.ts --workers=1 --timeout=45000` passed all four Chromium cases. Narrow catalogue coverage checks the preview height, search alignment, square zoom controls and visible Confirm action. The first run caught clipping in the place editor's scroll grid. Removing clipping from the outer field and keeping it on the basemap resolved it.
+- **MAP-ADMIN-01 · PASSED** — In `apps/admin/v1`, `npm run build` passed with Vite's chunk-size notice. The source audit found no remaining manual latitude or longitude form fields. `git diff --check` was clean.
+- **MAP-ADMIN-01 · PASSED** — Ran `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts driver-account.spec.ts --workers=1 --timeout=60000`. Catalogue passed search, nested Escape, drag and keyboard placement, place and gate coordinates and publication. Promotions passed banner coverage search and edit payloads and the existing coupon flow. Both account cases passed the new viewer checks but initially failed a stale expected navigation list that omitted Wallet Ledger. After correcting the fixture expectation, `npm run test:e2e -- driver-account.spec.ts --workers=1 --timeout=60000` passed at 390px and 1440px. An earlier two-worker attempt timed out during browser setup.
+- **MAP-ADMIN-01 · NOT RUN** — Hosted admin with live basemap and geocoder. Chromium used mocked tiles and API responses. Admin sign-in location uses the same viewer and was inspected in source.
+
 ## City boundary paste · 2026-12-17
 
 - **CITY-03 · PASSED** — Ran `npm run type-check` and `npm run test:e2e -- city-catalogue.spec.ts` in admin v1. Chromium verified the inline error for a two-feature export and the normalized Polygon in the POST body for a single-feature export. The POST used a mocked API.

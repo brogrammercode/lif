@@ -443,6 +443,7 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
       {action?.type === "place" && (
         <PlaceEditor
           cityPath={cityPath}
+          cityName={city?.name}
           row={action.draft}
           close={close}
           saved={saved}

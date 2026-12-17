@@ -15,6 +15,22 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   const cityId = "1797000000001";
   const placeId = "1797000000002";
   const releaseId = "1797000000003";
+  let placePayload:
+    | {
+        latitude: number;
+        longitude: number;
+        meeting_points: { latitude: number; longitude: number }[];
+      }
+    | undefined;
+  await page.route("https://tile.openstreetmap.org/**", (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      body: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0d8AAAAASUVORK5CYII=",
+        "base64",
+      ),
+    }),
+  );
   let approved = false;
   let published = false;
   const geometry = {
@@ -41,6 +57,10 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
     if (path.endsWith("/auth/refresh"))
       return reply({ user: admin, access_token: token });
     if (path.endsWith("/auth/me")) return reply(admin);
+    if (path.endsWith("/geocode/search"))
+      return reply([
+        { lat: "25.25", lon: "87.01", display_name: "Station, Pilot City" },
+      ]);
     const base = "/api/v2/admin/city-catalogue/cities";
     const city = {
       id: cityId,
@@ -60,6 +80,10 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
       return reply({ id: city.id });
     }
     if (path === base) return reply({ rows: [city], has_more: false });
+    if (path === `${base}/${cityId}/places` && request.method() === "POST") {
+      placePayload = request.postDataJSON();
+      return reply({ id: placeId });
+    }
     if (path === `${base}/${cityId}/places`)
       return reply({
         rows: [
@@ -168,8 +192,72 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
     .getByRole("button", { name: "Add meeting point" })
     .scrollIntoViewIfNeeded();
   await expect(footer).toBeInViewport();
-  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+  await editor.getByLabel("Name", { exact: true }).fill("Test Station");
+  await editor.getByLabel("Address", { exact: true }).fill("Station Road");
+  const pointPreview = (await editor
+    .getByRole("region", { name: "Map preview" })
+    .boundingBox())!;
+  expect(pointPreview.height).toBeLessThanOrEqual(104);
+  await editor
+    .getByRole("button", { name: "Pick from map · Place location" })
+    .click();
+  const placePicker = page.getByRole("dialog", { name: "Place location" });
+  const searchField = (await placePicker.getByRole("searchbox").boundingBox())!;
+  const searchButton = (await placePicker
+    .getByRole("button", { name: "Search", exact: true })
+    .boundingBox())!;
+  expect(
+    Math.abs(
+      searchField.y + searchField.height - searchButton.y - searchButton.height,
+    ),
+  ).toBeLessThan(2);
+  const zoom = (await placePicker
+    .getByRole("button", { name: "Zoom in" })
+    .boundingBox())!;
+  expect(zoom.width).toBe(zoom.height);
+  await expect(
+    placePicker.getByRole("button", { name: "Confirm location" }),
+  ).toBeInViewport();
+  await expect(
+    placePicker.getByRole("button", { name: "Confirm location" }),
+  ).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(placePicker).toHaveCount(0);
+  await expect(editor).toBeVisible();
+  await editor
+    .getByRole("button", { name: "Pick from map · Place location" })
+    .click();
+  await placePicker.getByRole("searchbox").press("Enter");
+  await placePicker
+    .getByRole("button", { name: "Station, Pilot City" })
+    .click();
+  await placePicker.getByRole("button", { name: "Confirm location" }).click();
+  await editor.getByRole("button", { name: "Add meeting point" }).click();
+  await editor.getByLabel("Gate 1 name").fill("Gate A");
+  await editor
+    .getByRole("button", { name: "Pick from map · Gate 1 location" })
+    .click();
+  const gatePicker = page.getByRole("dialog", { name: "Gate 1 location" });
+  const map = gatePicker.getByRole("region", { name: "Interactive map" });
+  await map.focus();
+  await map.press("ArrowRight");
+  const box = (await map.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 40, box.y + box.height / 2, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await gatePicker.getByRole("button", { name: "Confirm location" }).click();
+  await editor.getByLabel("Source name").fill("Field survey");
+  await editor.getByLabel("Source URL or survey reference").fill("Survey 1");
+  await editor.getByLabel("License or permission").fill("Operator survey");
+  await editor.getByLabel("Public attribution").fill("Operator");
+  await editor.getByRole("checkbox", { name: /permission to store/ }).check();
+  await footer.click();
   await expect(editor).toHaveCount(0);
+  expect(placePayload).toMatchObject({ latitude: 25.25, longitude: 87.01 });
+  expect(placePayload?.meeting_points[0]?.longitude).toBeGreaterThan(87.0107);
   await page.setViewportSize({ width: 1120, height: 760 });
   await page
     .getByRole("button", { name: "Actions for Pilot Railway Station" })

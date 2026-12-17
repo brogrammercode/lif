@@ -22,8 +22,8 @@ const driver = {
   email: "driver@example.test",
   avatar_url: null,
   phone_e164: null,
-  last_known_latitude: null,
-  last_known_longitude: null,
+  last_known_latitude: 25.25,
+  last_known_longitude: 87.01,
   created_at: "2026-10-25T00:00:00Z",
   updated_at: "2026-10-25T00:00:00Z",
   last_login_at: null,
@@ -36,6 +36,17 @@ for (const width of [1440, 390]) {
       "px",
     async ({ page }) => {
       const accountRequests: string[] = [];
+      const tiles: string[] = [];
+      await page.route("https://tile.openstreetmap.org/**", (route) => {
+        tiles.push(route.request().url());
+        return route.fulfill({
+          contentType: "image/png",
+          body: Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0d8AAAAASUVORK5CYII=",
+            "base64",
+          ),
+        });
+      });
       await page.route("**/api/v2/**", async (route) => {
         const path = new URL(route.request().url()).pathname;
         const send = (data: unknown) =>
@@ -60,6 +71,25 @@ for (const width of [1440, 390]) {
       await expect(
         page.getByRole("heading", { name: "Personal", exact: true }),
       ).toBeVisible();
+      const viewerButton = page.getByRole("button", {
+        name: "View last known location",
+      });
+      await expect(viewerButton).toBeVisible();
+      expect(tiles).toHaveLength(0);
+      await viewerButton.click();
+      const viewer = page.getByRole("dialog", {
+        name: "View last known location",
+      });
+      await expect(
+        viewer.getByRole("region", { name: "Interactive map" }),
+      ).toBeVisible();
+      await expect(
+        viewer.getByRole("button", { name: "Confirm location" }),
+      ).toHaveCount(0);
+      await expect.poll(() => tiles.length).toBeGreaterThan(0);
+      await page.keyboard.press("Escape");
+      await expect(viewer).toHaveCount(0);
+      await expect(viewerButton).toBeFocused();
       const tabs = page.getByRole("navigation", {
         name: "User details",
         exact: true,
@@ -67,6 +97,7 @@ for (const width of [1440, 390]) {
       await expect(tabs.getByRole("link")).toHaveText([
         "Personal",
         "Rides",
+        "Wallet Ledger",
         "Vehicle Verification",
       ]);
       await expect(

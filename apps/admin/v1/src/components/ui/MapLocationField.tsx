@@ -1,0 +1,249 @@
+import { useId, useState } from "react";
+import { createPortal } from "react-dom";
+import { InlineError } from "../feedback/StateCard";
+import { useAdminResource } from "../../lib/useAdminResource";
+import { AdminMap, overview, type MapPoint, type MapView } from "./AdminMap";
+import { Button } from "./Button";
+import { Dialog } from "./Dialog";
+import { Field } from "./Field";
+import { Icon } from "./Icon";
+import { Skeleton } from "./Skeleton";
+
+type SearchResult = { lat: string; lon: string; display_name: string };
+
+export function MapLocationField({
+  label,
+  value,
+  seed,
+  context,
+  onChange,
+}: {
+  label: string;
+  value: MapPoint | null;
+  seed?: MapPoint | null;
+  context?: string;
+  onChange: (location: MapPoint) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const start = value ?? seed;
+  return (
+    <div className="min-w-0 rounded-lg border border-line">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold">{label}</p>
+          {!value && <p className="field-hint">No location selected</p>}
+        </div>
+        <Button
+          variant="secondary"
+          className="map-field-action"
+          aria-label={`Pick from map · ${label}`}
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        >
+          Pick from map
+        </Button>
+      </div>
+      <AdminMap
+        compact
+        framed={false}
+        view={start ? { ...start, zoom: 16 } : overview}
+        marker={value ?? undefined}
+      />
+      {open &&
+        createPortal(
+          <LocationDialog
+            title={label}
+            initial={start}
+            context={context}
+            close={() => setOpen(false)}
+            confirm={(point) => {
+              onChange(point);
+              setOpen(false);
+            }}
+          />,
+          document.body,
+        )}
+    </div>
+  );
+}
+
+function LocationDialog({
+  title,
+  initial,
+  context,
+  close,
+  confirm,
+}: {
+  title: string;
+  initial?: MapPoint | null;
+  context?: string;
+  close: () => void;
+  confirm: (point: MapPoint) => void;
+}) {
+  const id = useId();
+  const [view, setView] = useState<MapView>(
+    initial ? { ...initial, zoom: 17 } : overview,
+  );
+  const [canConfirm, setCanConfirm] = useState(Boolean(initial));
+  const [query, setQuery] = useState(context?.slice(0, 200) ?? "");
+  const [submitted, setSubmitted] = useState("");
+  const [showResults, setShowResults] = useState(false);
+  const path = submitted
+    ? `/geocode/search?${new URLSearchParams({ q: submitted, limit: "5" })}`
+    : null;
+  const search = useAdminResource<SearchResult[]>(path);
+  return (
+    <Dialog
+      compact
+      title={title}
+      description="Drag the map or use the arrow keys to position the pin."
+      onClose={close}
+    >
+      <div className="trip-dialog-body">
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const term = query.trim();
+            if (term.length < 3) return;
+            if (term === submitted && search.error) search.refresh();
+            setSubmitted(term);
+            setShowResults(true);
+          }}
+        >
+          <Field className="min-w-0 flex-1" id={id} label="Search for a place">
+            <input
+              id={id}
+              type="search"
+              className="field"
+              placeholder="Place or address"
+              value={query}
+              minLength={3}
+              maxLength={200}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setShowResults(false);
+              }}
+            />
+          </Field>
+          <Button
+            variant="secondary"
+            type="submit"
+            className="shrink-0"
+            disabled={
+              query.trim().length < 3 || (search.loading && showResults)
+            }
+          >
+            <Icon name="search" size={16} />
+            Search
+          </Button>
+        </form>
+        {showResults && (
+          <div aria-live="polite">
+            {search.error && search.errorPath === path ? (
+              <InlineError message={search.error} />
+            ) : search.loading || search.dataPath !== path ? (
+              <div className="rounded-lg border border-line px-3 py-2">
+                <span className="sr-only">Searching…</span>
+                <Skeleton className="h-3 w-2/3" />
+              </div>
+            ) : search.data?.length ? (
+              <ul className="max-h-36 divide-y divide-line overflow-y-auto rounded-lg border border-line">
+                {search.data.map((result, index) => (
+                  <li key={index}>
+                    <button
+                      type="button"
+                      className="block w-full px-3 py-2 text-left text-[13px] hover:bg-canvas focus-visible:-outline-offset-2"
+                      onClick={() => {
+                        setView({
+                          latitude: Number(result.lat),
+                          longitude: Number(result.lon),
+                          zoom: 17,
+                        });
+                        setCanConfirm(true);
+                        setShowResults(false);
+                      }}
+                    >
+                      {result.display_name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="field-hint">No matching places found.</p>
+            )}
+          </div>
+        )}
+        <AdminMap
+          view={view}
+          centrePin
+          onMove={(next) => {
+            if (
+              next.latitude !== view.latitude ||
+              next.longitude !== view.longitude
+            )
+              setCanConfirm(true);
+            setView(next);
+          }}
+        />
+        {view.zoom < 12 && (
+          <p className="field-hint">Zoom in to confirm the pin.</p>
+        )}
+      </div>
+      <div className="dialog-footer">
+        <Button variant="secondary" onClick={close}>
+          Cancel
+        </Button>
+        <Button
+          disabled={!canConfirm || view.zoom < 12}
+          onClick={() =>
+            confirm({
+              latitude: view.latitude,
+              longitude: view.longitude,
+            })
+          }
+        >
+          Confirm location
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+export function MapLocationViewer({
+  point,
+  label,
+  zoom = 16,
+}: {
+  point: MapPoint;
+  label: string;
+  zoom?: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<MapView>({ ...point, zoom });
+  return (
+    <>
+      <Button
+        variant="ghost"
+        className="map-field-action self-start"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setView({ ...point, zoom });
+          setOpen(true);
+        }}
+      >
+        {label}
+      </Button>
+      {open &&
+        createPortal(
+          <Dialog compact title={label} onClose={() => setOpen(false)}>
+            <div className="trip-dialog-body">
+              <AdminMap view={view} onMove={setView} marker={point} />
+            </div>
+          </Dialog>,
+          document.body,
+        )}
+    </>
+  );
+}

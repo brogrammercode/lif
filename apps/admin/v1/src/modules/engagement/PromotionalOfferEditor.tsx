@@ -6,6 +6,8 @@ import { EditorSection, SettingRow } from "../../components/ui/EditorSection";
 import { Field } from "../../components/ui/Field";
 import { FileUpload } from "../../components/ui/FileUpload";
 import { Icon } from "../../components/ui/Icon";
+import type { MapPoint } from "../../components/ui/AdminMap";
+import { MapLocationField } from "../../components/ui/MapLocationField";
 import { safeMessage } from "../../lib/api-client";
 import {
   IMAGE_ACCEPT,
@@ -36,15 +38,9 @@ function localTime(value?: string) {
 
 const maxImages = 8;
 const maxUploadBytes = 3 * 1024 * 1024;
-const areaFields = [
-  { key: "latitude", label: "Latitude", min: -90, max: 90 },
-  { key: "longitude", label: "Longitude", min: -180, max: 180 },
-  { key: "radiusKm", label: "Radius (km)", min: 0.001, max: 500 },
-] as const;
 type Area = {
   id: string;
-  latitude: string;
-  longitude: string;
+  centre: MapPoint | null;
   radiusKm: string;
 };
 type Pending = { id: string; file: File };
@@ -106,8 +102,7 @@ export function PromotionalOfferEditor({
   const [areas, setAreas] = useState<Area[]>(() =>
     (record?.locations ?? []).map((area) => ({
       id: crypto.randomUUID(),
-      latitude: String(area.latitude),
-      longitude: String(area.longitude),
+      centre: { latitude: area.latitude, longitude: area.longitude },
       radiusKm: String(area.radiusKm),
     })),
   );
@@ -151,53 +146,55 @@ export function PromotionalOfferEditor({
             return;
           }
           setImageError(undefined);
-          void save.run(
-            async (signal) =>
-              saveOffer(
-                {
-                  title,
-                  kind,
-                  coupon: isCoupon
-                    ? {
-                        code: coupon.code.trim().toUpperCase(),
-                        role: coupon.role,
-                        mode: coupon.mode,
-                        value: Number(coupon.value),
-                        expiresAt:
-                          record?.coupon &&
-                          coupon.expiresAt ===
-                            localTime(record.coupon.expiresAt)
-                            ? record.coupon.expiresAt
-                            : new Date(coupon.expiresAt).toISOString(),
-                        limit: coupon.limit ? Number(coupon.limit) : null,
-                        accountLimit: coupon.accountLimit
-                          ? Number(coupon.accountLimit)
-                          : null,
-                      }
-                    : null,
-                  route,
-                  enabled,
-                  audienceType,
-                  selectedUserIds: selected,
-                  blacklistedUserIds: blacklisted,
-                  isLocationBased,
-                  locations: isLocationBased
-                    ? areas.map(({ latitude, longitude, radiusKm }) => ({
-                        latitude: Number(latitude),
-                        longitude: Number(longitude),
-                        radiusKm: Number(radiusKm),
-                      }))
-                    : (record?.locations ?? []),
-                  images,
-                  image_uploads: await Promise.all(
-                    pending.map(({ file }) => readImageUpload(file, signal)),
-                  ),
-                },
-                record,
-                signal,
-              ),
-            onSaved,
-          );
+          void save.run(async (signal) => {
+            if (isLocationBased && !areas.length)
+              throw new Error("Add at least one coverage area.");
+            const locations = isLocationBased
+              ? areas.map(({ centre, radiusKm }, index) => {
+                  if (!centre)
+                    throw new Error(
+                      `Pick the centre of coverage area ${index + 1} on the map.`,
+                    );
+                  return { ...centre, radiusKm: Number(radiusKm) };
+                })
+              : (record?.locations ?? []);
+            return saveOffer(
+              {
+                title,
+                kind,
+                coupon: isCoupon
+                  ? {
+                      code: coupon.code.trim().toUpperCase(),
+                      role: coupon.role,
+                      mode: coupon.mode,
+                      value: Number(coupon.value),
+                      expiresAt:
+                        record?.coupon &&
+                        coupon.expiresAt === localTime(record.coupon.expiresAt)
+                          ? record.coupon.expiresAt
+                          : new Date(coupon.expiresAt).toISOString(),
+                      limit: coupon.limit ? Number(coupon.limit) : null,
+                      accountLimit: coupon.accountLimit
+                        ? Number(coupon.accountLimit)
+                        : null,
+                    }
+                  : null,
+                route,
+                enabled,
+                audienceType,
+                selectedUserIds: selected,
+                blacklistedUserIds: blacklisted,
+                isLocationBased,
+                locations,
+                images,
+                image_uploads: await Promise.all(
+                  pending.map(({ file }) => readImageUpload(file, signal)),
+                ),
+              },
+              record,
+              signal,
+            );
+          }, onSaved);
         }}
       >
         <div className="trip-dialog-body">
@@ -492,47 +489,56 @@ export function PromotionalOfferEditor({
                 {isLocationBased && (
                   <div className="space-y-3">
                     {areas.map((area, index) => (
-                      <div
-                        key={area.id}
-                        className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]"
-                      >
-                        {areaFields.map(({ key, label, min, max }) => {
-                          const id = `offer-${key}-${area.id}`;
-                          return (
-                            <Field key={key} id={id} label={label}>
-                              <input
-                                id={id}
-                                className="field"
-                                type="number"
-                                required
-                                min={min}
-                                max={max}
-                                step="any"
-                                value={area[key]}
-                                onChange={(event) =>
-                                  setAreas((previous) =>
-                                    previous.map((row) =>
-                                      row.id === area.id
-                                        ? { ...row, [key]: event.target.value }
-                                        : row,
-                                    ),
-                                  )
-                                }
-                              />
-                            </Field>
-                          );
-                        })}
-                        <Button
-                          variant="secondary"
-                          aria-label={`Remove area ${index + 1}`}
-                          onClick={() =>
+                      <div key={area.id} className="grid gap-2">
+                        <MapLocationField
+                          label={`Coverage area ${index + 1} centre`}
+                          value={area.centre}
+                          onChange={(centre) =>
                             setAreas((previous) =>
-                              previous.filter((row) => row.id !== area.id),
+                              previous.map((row) =>
+                                row.id === area.id ? { ...row, centre } : row,
+                              ),
                             )
                           }
-                        >
-                          Remove
-                        </Button>
+                        />
+                        <div className="flex items-end gap-2">
+                          <Field
+                            className="min-w-0 flex-1"
+                            id={`offer-radius-${area.id}`}
+                            label="Radius (km)"
+                          >
+                            <input
+                              id={`offer-radius-${area.id}`}
+                              className="field"
+                              type="number"
+                              required
+                              min={0.001}
+                              max={500}
+                              step="any"
+                              value={area.radiusKm}
+                              onChange={(event) =>
+                                setAreas((previous) =>
+                                  previous.map((row) =>
+                                    row.id === area.id
+                                      ? { ...row, radiusKm: event.target.value }
+                                      : row,
+                                  ),
+                                )
+                              }
+                            />
+                          </Field>
+                          <Button
+                            variant="secondary"
+                            aria-label={`Remove area ${index + 1}`}
+                            onClick={() =>
+                              setAreas((previous) =>
+                                previous.filter((row) => row.id !== area.id),
+                              )
+                            }
+                          >
+                            Remove
+                          </Button>
+                        </div>
                       </div>
                     ))}
                     <Button
@@ -543,8 +549,7 @@ export function PromotionalOfferEditor({
                           ...previous,
                           {
                             id: crypto.randomUUID(),
-                            latitude: "",
-                            longitude: "",
+                            centre: null,
                             radiusKm: "",
                           },
                         ])

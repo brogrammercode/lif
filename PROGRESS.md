@@ -10,6 +10,7 @@ Use [TASKS.md](TASKS.md) for the active queue and [TEST_REPORT.md](TEST_REPORT.m
 | 3d68cc8 through 6389a76 · support | AI-first case workflow, reusable FAQ, signed-in account context, human handoff/read/closure and operator AI controls landed. Provider quality and device behavior still require owned environments. |
 | 01d190d through 4bfd7fe · engagement and recovery | Streaks, scheduled standings, offers and coupon work landed, with later auth, geocoder/top-up and downstream ID adjustments. See original reports for provider-specific incident results. |
 | 7263817 · city catalogue pilot (CITY-01) | Added approved drafts, staged imports, immutable release/rollback, search/overlay, gate selection, and compact UI. Prior smoke used an isolated fixture and migration sync on `lif_test`. Approved city data and physical-device pilot acceptance remain outstanding. |
+| 17 December 2026 · admin map (MAP-ADMIN-01) | Audited configuration and operational map use. Replaced manual coordinates for places, gates and coverage with a compact shared picker, added a city boundary preview and moved recorded locations into read-only dialogs. Existing import and API formats are preserved. |
 | 14 December 2026 · workflow initialization (ENG-01/02/03) | Inspected the checked-in applications, source styles, 46 migrations and 275 manifest routes. Replaced root agent instructions and created the six peer records. The user selected retention of the four proposed cleanup files with historical notices. |
 
 ## Documentation migration inventory

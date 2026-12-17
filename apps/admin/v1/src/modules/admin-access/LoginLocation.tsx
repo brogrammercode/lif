@@ -1,3 +1,4 @@
+import { MapLocationViewer } from "../../components/ui/MapLocationField";
 import type { LoginLocation as Location } from "./admin-access.type";
 
 export function LoginLocation({
@@ -12,14 +13,14 @@ export function LoginLocation({
         <small className="cell-detail">Available after the next sign-in.</small>
       </div>
     );
-  const coordinates = location.latitude !== null && location.longitude !== null;
+  const point =
+    location.latitude !== null && location.longitude !== null
+      ? { latitude: location.latitude, longitude: location.longitude }
+      : null;
   const label = [location.city, location.region, location.country]
     .filter(Boolean)
     .filter((part, index, all) => all.indexOf(part) === index)
     .join(", ");
-  const position = coordinates
-    ? `${location.latitude!.toFixed(5)}, ${location.longitude!.toFixed(5)}`
-    : null;
   const source =
     location.source === "BROWSER"
       ? "Browser permission"
@@ -30,7 +31,7 @@ export function LoginLocation({
     <div className="login-location">
       <strong className="cell-title">
         {label ||
-          (location.source === "BROWSER" ? position : null) ||
+          (point ? "Recorded location" : null) ||
           "Location unavailable"}
       </strong>
       <small className="cell-detail">
@@ -48,14 +49,14 @@ export function LoginLocation({
             : ""}
         </small>
       )}
-      {coordinates && (
-        <a
-          href={`https://www.openstreetmap.org/?mlat=${location.latitude}&mlon=${location.longitude}#map=${location.source === "IP" ? 11 : 16}/${location.latitude}/${location.longitude}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {location.source === "IP" ? "View approximate area" : "View location"}
-        </a>
+      {point && (
+        <MapLocationViewer
+          point={point}
+          zoom={location.source === "IP" ? 11 : 16}
+          label={
+            location.source === "IP" ? "View approximate area" : "View location"
+          }
+        />
       )}
     </div>
   );

@@ -102,6 +102,11 @@ fieldset {
 .button-ghost {
   color: var(--color-muted);
 }
+.button.map-field-action {
+  min-height: 36px;
+  padding: 7px 12px;
+  font-size: 12px;
+}
 .button-danger {
   background: #b91c1c;
   color: white;
@@ -1907,14 +1912,6 @@ tbody tr:hover {
 .login-location {
   min-width: 190px;
   max-width: 260px;
-}
-.login-location a {
-  display: inline-block;
-  margin-top: 6px;
-  color: var(--color-brand);
-  font-size: 10px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .auth-access-note svg {
   flex-shrink: 0;

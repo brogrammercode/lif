@@ -78,6 +78,23 @@ Use [src/modules](apps/admin/v1/src/modules) for route feature ownership and col
 
 ## Admin design system
 
+### Admin map configuration and use
+
+| Flow | Mode | Admin behavior |
+| --- | --- | --- |
+| Places → Catalogue → Add city | Configure the map | Import the approved Polygon or MultiPolygon and preview its outline on the basemap. |
+| Places → Catalogue → Add/Edit place | Configure the map | Use **Pick from map** to set the place pin and each pickup/drop-off gate independently. Review and publication still use the existing catalogue workflow. |
+| Places → Imports | Configure the map in bulk | Survey CSV files keep their existing coordinate columns and staging, review and publication flow. |
+| App → User → Banner and Coupon | Use the map to configure another entity | Pick each coverage centre, then enter its radius. Existing campaigns reopen at their saved centres. |
+| User → Personal and admin sign-in locations | Read recorded positions | Open the same map in a read-only dialog. Approximate IP locations retain their label and wider zoom. |
+| Trip reviews, fare settings and sign-in capture | Related location data | Trip addresses are text, fare radii are distance thresholds and browser location capture is permission-based. They have no editable map point. |
+
+[MapLocationField](apps/admin/v1/src/components/ui/MapLocationField.tsx) reuses the admin dialog, buttons, fields, errors and API client. Search is submitted explicitly through `GET /api/v2/geocode/search`. Results recenter the draft; pointer or arrow-key panning moves the map under the fixed pin. Confirmation commits the selected numeric point to the parent form. Cancel or Escape discards the draft. The API payloads and PostGIS validation remain the source of truth for saved places and coverage areas.
+
+Use the compact map field for form entry. It groups the label, selection state and action above a 96px point preview. The picker uses the existing dialog spacing and 36px footer and zoom controls. Keep search results bounded and the footer visible on narrow screens.
+
+[AdminMap](apps/admin/v1/src/components/ui/AdminMap.tsx) loads visible XYZ raster tiles with attribution and browser caching. The default is OpenStreetMap and `VITE_ADMIN_MAP_TILE_URL` can point to an approved compatible OSM-derived HTTPS provider. Review hosting terms and attribution when changing providers. Recorded locations request tiles only after the operator opens the viewer. [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/)
+
 [globals.css](apps/admin/v1/src/styles/globals.css) is the token and rendered-variant authority. [Detailed design rationale](context/WEB_DESIGN.md) records the Gym-inspired translation. The workspace uses light surfaces and amber, with a distinct dark sign-in screen. Source contains no global color-mode switch. Sizes here describe named base selectors, with page-specific overrides in the same stylesheet.
 
 | Foundation | Source-defined values and behavior |

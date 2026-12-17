@@ -1,10 +1,18 @@
 import { useId, useState, type ReactNode } from "react";
 import { InlineError } from "../../components/feedback/StateCard";
+import {
+  AdminMap,
+  boundaryRings,
+  boundaryView,
+  type MapBoundary,
+  type MapPoint,
+} from "../../components/ui/AdminMap";
 import { Button } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
 import { EditorSection } from "../../components/ui/EditorSection";
 import { Field } from "../../components/ui/Field";
 import { Icon } from "../../components/ui/Icon";
+import { MapLocationField } from "../../components/ui/MapLocationField";
 import { useAdminSave } from "../../lib/useAdminResource";
 import {
   categories,
@@ -158,6 +166,14 @@ export function CityEditor({
   const [boundary, setBoundary] = useState("");
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const id = useId();
+  let rings: MapPoint[][] = [];
+  if (boundary.trim()) {
+    try {
+      rings = boundaryRings(readCityBoundary(boundary));
+    } catch {
+      // The editor displays validation errors on save.
+    }
+  }
   return (
     <Editor
       title="Add city"
@@ -191,11 +207,14 @@ export function CityEditor({
           required
         />
       </Field>
+      {rings.length > 0 && (
+        <AdminMap compact view={boundaryView(rings)} rings={rings} />
+      )}
     </Editor>
   );
 }
 
-function readCityBoundary(text: string) {
+function readCityBoundary(text: string): MapBoundary {
   let input: unknown;
   try {
     input = JSON.parse(text.trim());
@@ -244,8 +263,7 @@ function readCityBoundary(text: string) {
 }
 
 type PointForm = Omit<Point, "latitude" | "longitude"> & {
-  latitude: string;
-  longitude: string;
+  position: MapPoint | null;
   key: number;
 };
 const defaultPlace: Place = {
@@ -264,25 +282,32 @@ const defaultPlace: Place = {
 };
 export function PlaceEditor({
   cityPath,
+  cityName,
   row,
   close,
   saved,
 }: {
   cityPath: string;
+  cityName?: string;
   row: Draft | null;
   close: () => void;
   saved: () => void;
 }) {
   const [data, setData] = useState(row?.data ?? defaultPlace);
-  const [lat, setLat] = useState(row ? String(row.data.latitude) : "");
-  const [lon, setLon] = useState(row ? String(row.data.longitude) : "");
+  const [position, setPosition] = useState<MapPoint | null>(
+    row
+      ? {
+          latitude: row.data.latitude,
+          longitude: row.data.longitude,
+        }
+      : null,
+  );
   const [alias, setAlias] = useState(data.aliases.join(" | "));
   const [points, setPoints] = useState<PointForm[]>(
-    data.meeting_points.map((p, i) => ({
+    data.meeting_points.map(({ latitude, longitude, ...p }, i) => ({
       ...p,
       key: i,
-      latitude: String(p.latitude),
-      longitude: String(p.longitude),
+      position: { latitude, longitude },
     })),
   );
   const [nextKey, setNextKey] = useState(points.length);
@@ -299,19 +324,23 @@ export function PlaceEditor({
       description="Save as a draft for review."
       onClose={close}
       submit={async () => {
+        if (!position) throw new Error("Pick the place location on the map.");
         const payload = {
           ...data,
-          latitude: Number(lat),
-          longitude: Number(lon),
+          ...position,
           aliases: alias
             .split("|")
             .map((name) => name.trim())
             .filter(Boolean),
-          meeting_points: points.map(({ key: _key, ...p }) => ({
-            ...p,
-            latitude: Number(p.latitude),
-            longitude: Number(p.longitude),
-          })),
+          meeting_points: points.map(
+            ({ key: _key, position: pin, ...p }, index) => {
+              if (!pin)
+                throw new Error(
+                  `Pick the location for gate ${index + 1} on the map.`,
+                );
+              return { ...p, ...pin };
+            },
+          ),
         };
         await writeCatalogue(
           cityPath + "/places" + (row ? `/${row.id}` : ""),
@@ -351,22 +380,6 @@ export function PlaceEditor({
           change={(text) => set("address", text)}
         />
         <TextField
-          label="Latitude"
-          value={lat}
-          change={setLat}
-          type="number"
-          min={-90}
-          max={90}
-        />
-        <TextField
-          label="Longitude"
-          value={lon}
-          change={setLon}
-          type="number"
-          min={-180}
-          max={180}
-        />
-        <TextField
           label="Alternate names (separate with |)"
           value={alias}
           change={setAlias}
@@ -389,6 +402,12 @@ export function PlaceEditor({
           </select>
         </Field>
       </div>
+      <MapLocationField
+        label="Place location"
+        value={position}
+        context={[data.name, cityName].filter(Boolean).join(", ")}
+        onChange={setPosition}
+      />
       <details
         className="border-t border-line pt-3"
         onInvalid={(event) => {
@@ -456,22 +475,15 @@ export function PlaceEditor({
                     <option value="DROPOFF">Drop-off</option>
                   </select>
                 </Field>
-                <TextField
-                  label="Gate latitude"
-                  type="number"
-                  min={-90}
-                  max={90}
-                  value={p.latitude}
-                  change={(latitude) => pointSet(p.key, { latitude })}
-                />
-                <TextField
-                  label="Gate longitude"
-                  type="number"
-                  min={-180}
-                  max={180}
-                  value={p.longitude}
-                  change={(longitude) => pointSet(p.key, { longitude })}
-                />
+                <div className="sm:col-span-2">
+                  <MapLocationField
+                    label={`Gate ${i + 1} location`}
+                    value={p.position}
+                    seed={position}
+                    context={[data.name, cityName].filter(Boolean).join(", ")}
+                    onChange={(pin) => pointSet(p.key, { position: pin })}
+                  />
+                </div>
                 <TextField
                   label="Approach note"
                   value={p.note}
@@ -519,8 +531,7 @@ export function PlaceEditor({
                   {
                     key: nextKey,
                     name: "",
-                    latitude: lat,
-                    longitude: lon,
+                    position: null,
                     use: "BOTH",
                     note: "",
                     verified: false,

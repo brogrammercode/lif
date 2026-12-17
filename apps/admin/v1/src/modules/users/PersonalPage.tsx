@@ -6,6 +6,7 @@ import {
   type FormEvent,
 } from "react";
 import { useParams } from "react-router-dom";
+import { MapLocationViewer } from "../../components/ui/MapLocationField";
 import { PageHeading } from "../../components/layout/PageHeading";
 import {
   InlineError,
@@ -294,22 +295,27 @@ function PersonalForm({
                   "Last updated",
                   new Date(user.updated_at).toLocaleString(),
                 ],
-                [
-                  "user-latitude",
-                  "Last known latitude",
-                  user.last_known_latitude?.toString() ?? "Not available",
-                ],
-                [
-                  "user-longitude",
-                  "Last known longitude",
-                  user.last_known_longitude?.toString() ?? "Not available",
-                ],
               ] as const
             ).map(([fieldId, label, value]) => (
               <Field key={fieldId} id={fieldId} label={label}>
                 <input className="field" id={fieldId} readOnly value={value} />
               </Field>
             ))}
+            <div className="field-group">
+              <span className="text-sm font-medium">Last known location</span>
+              {user.last_known_latitude != null &&
+              user.last_known_longitude != null ? (
+                <MapLocationViewer
+                  label="View last known location"
+                  point={{
+                    latitude: user.last_known_latitude,
+                    longitude: user.last_known_longitude,
+                  }}
+                />
+              ) : (
+                <p className="field-hint">Not available</p>
+              )}
+            </div>
           </div>
         </section>
         <div className="dialog-footer mt-6">

@@ -41,6 +41,9 @@ test("creates a targeted offer with multiple images and updates its destination"
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0d8AAAAASUVORK5CYII=",
     "base64",
   );
+  await page.route("https://tile.openstreetmap.org/**", (route) =>
+    route.fulfill({ contentType: "image/png", body: png }),
+  );
   await page.route("**/api/v2/**", async (route) => {
     const request = route.request();
     const { pathname } = new URL(request.url());
@@ -49,6 +52,12 @@ test("creates a targeted offer with multiple images and updates its destination"
     if (pathname.endsWith("/auth/refresh"))
       return respond({ user: admin, access_token: token });
     if (pathname.endsWith("/auth/me")) return respond(admin);
+    if (pathname.endsWith("/geocode/search")) {
+      expect(new URL(request.url()).searchParams.get("q")).toBe("Bhagalpur");
+      return respond([
+        { lat: "25.25", lon: "87.01", display_name: "Bhagalpur, Bihar" },
+      ]);
+    }
     if (pathname.endsWith("/admin/users")) {
       const query = new URL(request.url()).searchParams.get("query") ?? "";
       return respond({
@@ -124,8 +133,12 @@ test("creates a targeted offer with multiple images and updates its destination"
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
   await dialog.getByRole("switch", { name: "Limit to coverage areas" }).click();
   await dialog.getByRole("button", { name: "Add area" }).click();
-  await dialog.getByLabel("Latitude").fill("25.25");
-  await dialog.getByLabel("Longitude").fill("87.01");
+  await dialog.getByRole("button", { name: /Pick from map/ }).click();
+  const picker = page.getByRole("dialog", { name: "Coverage area 1 centre" });
+  await picker.getByRole("searchbox").fill("Bhagalpur");
+  await picker.getByRole("searchbox").press("Enter");
+  await picker.getByRole("button", { name: "Bhagalpur, Bihar" }).click();
+  await picker.getByRole("button", { name: "Confirm location" }).click();
   await dialog.getByLabel("Radius (km)").fill("3");
   await dialog.locator("#banner-files").setInputFiles([
     { name: "first.png", mimeType: "image/png", buffer: png },
@@ -166,6 +179,7 @@ test("creates a targeted offer with multiple images and updates its destination"
   await expect(row).toContainText("Saved Places");
   expect(writes[1]).toMatchObject({
     revision: 1,
+    locations: [{ latitude: 25.25, longitude: 87.01, radiusKm: 3 }],
     route: "saved-places",
     images: ["https://example.invalid/two.webp"],
     image_uploads: [],

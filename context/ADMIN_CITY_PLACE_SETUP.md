@@ -1,6 +1,6 @@
 # Set up a place in 1More Admin
 
-Use **App → Places** to add a city, enter its places and pickup or drop-off gates, and publish them to the app. The current editor takes latitude and longitude in separate fields and accepts the city boundary as GeoJSON. [Admin catalogue editor](../apps/admin/v1/src/modules/city-catalogue/CatalogueEditors.tsx)
+Use **App → Places** to add a city, pick places and pickup or drop-off gates on the map, and publish them to the app. The city editor accepts and previews a GeoJSON boundary. [Admin catalogue editor](../apps/admin/v1/src/modules/city-catalogue/CatalogueEditors.tsx)
 
 ## 1. Gather the inputs
 
@@ -108,7 +108,7 @@ This sample shows the exact shape of the object to paste. Its coordinates are il
 ## 3. Enter the place
 
 1. With the correct city selected, click **Add place**.
-2. Enter **Name**, **Category**, **Address**, **Latitude**, and **Longitude**. In this form, latitude comes first. The place pin must be within the city boundary.
+2. Enter **Name**, **Category** and **Address**. In **Place location**, click **Pick from map**, search for the venue, select the result and drag the map until the fixed pin is on the exact spot. Click **Confirm location**. The place pin must be within the city boundary.
 3. Fill in **Locality** if it helps users distinguish branches or neighborhoods. Add local spellings or alternate names using `|` as the separator, such as `Central Station | Railway Station`.
 4. Choose **Map pin precision** according to what the coordinate represents. If the pin should appear at a different zoom, expand **Map display**. The defaults are minimum zoom **16** and priority **50**.
 5. Under **Source and permission**, fill in **Source name**, **Source URL or survey reference**, **License or permission**, and **Public attribution**. Tick **1More has permission to store and publish this data** once that permission is confirmed. Approval requires the checkbox.
@@ -116,7 +116,7 @@ This sample shows the exact shape of the object to paste. Its coordinates are il
 ## 4. Add pickup or drop-off gates
 
 1. Under **Meeting points**, click **Add meeting point**. Give it a name riders can recognize, such as **East Gate**.
-2. Replace the prefilled place coordinates with the gate's actual **Gate latitude** and **Gate longitude**. The gate also needs to be within the city's boundary.
+2. In **Gate location**, click **Pick from map**. The picker starts near the place pin when available. Drag to the actual entrance and click **Confirm location**. The gate also needs to be within the city's boundary.
 3. Set **Use** to **Pickup**, **Drop-off**, or **Pickup and drop-off**. Add an **Approach note** if useful, such as “Meet at the marked passenger bay by the east entrance.”
 4. Select **Field verified** after checking the actual location and access. Enter the corresponding **Verification reference**. The app lists verified gates that match the direction the rider is selecting.
 5. Repeat for any other entrance you want to offer. Click **Save**. The place is now a draft. A place with zero gates can still publish as a regular place pin.
