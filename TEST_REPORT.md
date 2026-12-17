@@ -17,6 +17,13 @@
 - **MAP-DATA-01 · PASSED** — Continuation audit reran all 268 API unit tests, four admin Chromium cases and five focused Flutter cases. Ran `node --import ./dist-tests/src/tests/setup.js scripts/smoke-city-catalogue.mjs lif_map_data_test` against an isolated `postgis/postgis:16-3.5` container. Confirmed unpublished drafts stay hidden, a newly published edit replaces the old label, search returns the matching place and release IDs, gate selection validates the release, rollback restores the earlier release, and suppression removes the place from both search and the viewport. The smoke rolls back its fixtures.
 - **MAP-DATA-01 · NOT RUN** — Hosted Vercel, a configured live autocomplete provider, production map datasets and physical devices. No shared database changes or deployment were made.
 
+## Catalogue source selection · 2026-12-17
+
+- **CITY-04 · PASSED** — Admin `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts --workers=1 --timeout=60000`. Chromium selected a source in the phone-width editor and verified the draft submitted with the optional fields blank. Vite emitted its existing chunk-size notice.
+- **CITY-04 · PASSED** — API `npm run build:compile` and `npm run test:unit`. PostgreSQL-only runtime check passed and all 270 unit tests passed. A `node --input-type=module -` check against the compiled edit DTO preserved a historical source and explicit credit, accepted omitted metadata, defaulted OpenStreetMap credit and rejected an empty source name. The first inline check hit PowerShell's encoding of the copyright character. The repeat used a Unicode escape and passed.
+- **CITY-04 · PASSED** — API `node --import ./dist-tests/src/tests/setup.js scripts/smoke-city-catalogue.mjs lif_city_source_test` against an isolated loopback PostGIS 16 fixture. A source-only draft saved and could not be approved without reuse confirmation. The source-only CSV batch staged and created a draft. An approved GeoNames draft published with default credit. The test rolled back and the temporary container stopped.
+- **CITY-04 · NOT RUN** — Hosted admin and API checks. The change uses the existing catalogue JSON fields and requires no schema update.
+
 ## Admin map picker · 2026-12-17
 
 - **MAP-ADMIN-01 · PASSED** — Compact UI pass: `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts driver-account.spec.ts --workers=1 --timeout=45000` passed all four Chromium cases. Narrow catalogue coverage checks the preview height, search alignment, square zoom controls and visible Confirm action. The first run caught clipping in the place editor's scroll grid. Removing clipping from the outer field and keeping it on the basemap resolved it.

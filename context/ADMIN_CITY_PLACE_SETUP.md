@@ -111,7 +111,7 @@ This sample shows the exact shape of the object to paste. Its coordinates are il
 2. Enter **Name**, **Category** and **Address**. In **Place location**, click **Pick from map**, search for the venue, select the result and drag the map until the fixed pin is on the exact spot. Click **Confirm location**. The place pin must be within the city boundary.
 3. Fill in **Locality** if it helps users distinguish branches or neighborhoods. Add local spellings or alternate names using `|` as the separator, such as `Central Station | Railway Station`.
 4. Choose **Map pin precision** according to what the coordinate represents. If the pin should appear at a different zoom, expand **Map display**. The defaults are minimum zoom **16** and priority **50**.
-5. Under **Source and permission**, fill in **Source name**, **Source URL or survey reference**, **License or permission**, and **Public attribution**. Tick **1More has permission to store and publish this data** once that permission is confirmed. Approval requires the checkbox.
+5. Under **Source and permission**, choose the **Source** from the dropdown. Add a URL or survey reference, license, or public attribution under **Source details (optional)** if you have them. Tick **1More has permission to store and publish this data** once permission is confirmed so the draft can be approved.
 
 ## 4. Add pickup or drop-off gates
 

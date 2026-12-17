@@ -63,6 +63,15 @@ export function TextField({
   );
 }
 
+const catalogueSources = [
+  "1More field survey",
+  "Government or municipal dataset",
+  "Venue or transport operator",
+  "OpenStreetMap",
+  "GeoNames",
+  "Other",
+];
+
 function SourceFields({
   value,
   change,
@@ -70,38 +79,64 @@ function SourceFields({
   value: Source;
   change: (s: Source) => void;
 }) {
-  const fields = {
-    name: "Source name",
-    reference: "Source URL or survey reference",
-    license: "License or permission",
-    attribution: "Public attribution",
-  } as const;
+  const id = useId();
+  const optionalFields = [
+    ["reference", "Source URL or survey reference"],
+    ["license", "License or permission"],
+    ["attribution", "Public attribution"],
+  ] as const;
   return (
     <EditorSection title="Source and permission">
-      <div className="grid gap-3 sm:grid-cols-2">
-        {Object.entries(fields).map(([name, label]) => {
-          const key = name as keyof typeof fields;
-          return (
+      <Field id={id} label="Source">
+        <select
+          id={id}
+          className="field"
+          value={value.name}
+          required
+          onChange={(event) =>
+            change({ ...emptySource, name: event.target.value })
+          }
+        >
+          <option value="" disabled>
+            Select a source
+          </option>
+          {value.name && !catalogueSources.includes(value.name) && (
+            <option value={value.name}>{value.name}</option>
+          )}
+          {catalogueSources.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <details className="border-t border-line pt-3">
+        <summary className="cursor-pointer font-medium">
+          Source details (optional)
+        </summary>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {optionalFields.map(([key, label]) => (
             <TextField
               key={key}
               label={label}
               value={value[key]}
+              required={false}
               change={(text) => change({ ...value, [key]: text })}
             />
-          );
-        })}
-        <label className="col-span-full flex min-h-8 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="accent-brand"
-            checked={value.reuse_approved}
-            onChange={(event) =>
-              change({ ...value, reuse_approved: event.target.checked })
-            }
-          />
-          1More has permission to store and publish this data
-        </label>
-      </div>
+          ))}
+        </div>
+      </details>
+      <label className="flex min-h-8 items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="accent-brand"
+          checked={value.reuse_approved}
+          onChange={(event) =>
+            change({ ...value, reuse_approved: event.target.checked })
+          }
+        />
+        1More has permission to store and publish this data
+      </label>
     </EditorSection>
   );
 }

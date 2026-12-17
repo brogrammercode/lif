@@ -65,10 +65,7 @@ try {
   const repo = new CityCatalogueRepository(db);
   const actor = 'fixture-admin';
   const source = {
-    name: 'Field survey',
-    reference: 'fixture',
-    license: 'First-party',
-    attribution: '1More',
+    name: 'GeoNames',
     reuse_approved: true,
   };
   const city = await repo.createCity(
@@ -112,6 +109,24 @@ try {
   });
   const draft = await repo.writePlace(actor, city.id, station);
   assert.match(draft.id, /^\d{13}$/);
+  const unconfirmed = placeInput.parse({
+    ...station,
+    name: 'Unconfirmed Station',
+    source: { name: '1More field survey' },
+  });
+  assert.equal(unconfirmed.source.reuse_approved, false);
+  const unconfirmedDraft = await repo.writePlace(actor, city.id, unconfirmed);
+  await assert.rejects(
+    repo.review(
+      actor,
+      city.id,
+      unconfirmedDraft.id,
+      unconfirmedDraft.version,
+      true,
+      'Attempt without source reuse confirmation',
+    ),
+    { error_code: 'CATALOGUE_REVIEW_BLOCKED' },
+  );
   assert.equal((await repo.city(city.id)).name, 'Fixture City');
   const search = searchQuery.parse({
     q: 'स्टेशन',
@@ -124,7 +139,7 @@ try {
     actor,
     city.id,
     importInput.parse({
-      source,
+      source: { name: '1More field survey' },
       rows: [
         {
           name: 'Fixture Clinic',
@@ -187,6 +202,7 @@ try {
   });
   assert.equal((await repo.viewport(viewport)).features[0]?.id, draft.id);
   const detail = await repo.detail(draft.id);
+  assert.equal(detail.attribution, 'GeoNames');
   assert.equal(detail.meeting_points[0].evidence, undefined);
   const reference = {
     place_id: draft.id,

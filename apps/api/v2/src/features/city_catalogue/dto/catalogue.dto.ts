@@ -58,12 +58,20 @@ export const placeCategories = [
 const source = z
   .object({
     name: label,
-    reference: z.string().trim().min(1).max(400),
-    license: z.string().trim().min(1).max(120),
-    attribution: z.string().trim().min(1).max(200),
-    reuse_approved: z.boolean(),
+    reference: z.string().trim().max(400).default(''),
+    license: z.string().trim().max(120).default(''),
+    attribution: z.string().trim().max(200).default(''),
+    reuse_approved: z.boolean().default(false),
   })
-  .strict();
+  .strict()
+  .transform((value) => {
+    if (value.attribution) return value;
+    const name = value.name.toLowerCase();
+    if (name === 'openstreetmap')
+      return { ...value, attribution: '© OpenStreetMap contributors' };
+    if (name === 'geonames') return { ...value, attribution: 'GeoNames' };
+    return value;
+  });
 const point = z
   .object({
     id: opaqueIdSchema.optional(),

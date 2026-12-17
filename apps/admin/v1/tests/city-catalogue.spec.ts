@@ -242,14 +242,25 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   });
   await page.mouse.up();
   await gatePicker.getByRole("button", { name: "Confirm location" }).click();
-  await editor.getByLabel("Source name").fill("Field survey");
-  await editor.getByLabel("Source URL or survey reference").fill("Survey 1");
-  await editor.getByLabel("License or permission").fill("Operator survey");
-  await editor.getByLabel("Public attribution").fill("Operator");
-  await editor.getByRole("checkbox", { name: /permission to store/ }).check();
+  await editor
+    .getByLabel("Source", { exact: true })
+    .selectOption("1More field survey");
+  await editor.getByText("Source details (optional)", { exact: true }).click();
+  await expect(editor.getByLabel("License or permission")).toBeVisible();
+  await expect(editor.getByLabel("License or permission")).toHaveValue("");
   await footer.click();
   await expect(editor).toHaveCount(0);
-  expect(placePayload).toMatchObject({ latitude: 25.25, longitude: 87.01 });
+  expect(placePayload).toMatchObject({
+    latitude: 25.25,
+    longitude: 87.01,
+    source: {
+      name: "1More field survey",
+      reference: "",
+      license: "",
+      attribution: "",
+      reuse_approved: false,
+    },
+  });
   expect(placePayload?.meeting_points[0]?.longitude).toBeGreaterThan(87.0107);
   await page.setViewportSize({ width: 1120, height: 760 });
   await page
