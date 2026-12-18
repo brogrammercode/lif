@@ -1,5 +1,13 @@
 # 1More verification report
 
+## Catalogue logo publication · 2026-12-18
+
+- **CITY-08 · PASSED** — Scoped read-only checks with `node --env-file=.env --input-type=module -` found the logo on the approved Ladyluck draft and absent from the active Bhagalpur snapshot. The uploaded WebP returned HTTP 200. An audited maintenance transaction published the sole approved place into release `1797598107899`, after verifying its pin differed by less than one centimetre and other place details were unchanged. The exact search query and zoom-4 viewport returned the logo after commit.
+- **CITY-08 · PASSED** — Admin `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts --workers=1 --timeout=60000`. Chromium verified the pending-logo notice, the direct publish action on the catalogue row, and the live status after confirmation.
+- **CITY-08 · PASSED** — API `npm run build:compile`, `npm run test:unit` (272 tests), and `node --import ./dist-tests/src/tests/setup.js scripts/smoke-city-catalogue.mjs lif_release_ui_test` in an isolated PostGIS 16 fixture. The SQL smoke verified publication status and logo tracking through review, publication, editing and rollback. The fixture rolled back and the temporary container stopped.
+- **CITY-08 · PASSED** — Read-only `node --env-file=.env --input-type=module -` using the rebuilt repository returned `LIVE`, no pending logo change, and the same logo from the Ladyluck search in the configured DB. The first probe overlapped the build and was repeated after compilation.
+- **CITY-08 · NOT RUN** — Signed-in physical-device rendering. No schema change was needed.
+
 ## Catalogue icon presentation · 2026-12-18
 
 - **CITY-07 · PASSED** — API `npm run build:compile` and `npm run test:unit`. All 272 tests passed. Pixel checks covered transparent padding around the full PNG and a transparent corner with an opaque centre on the circular photo.

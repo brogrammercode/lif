@@ -2,6 +2,8 @@
 
 ## Current checkpoint
 
+- **Latest work:** CITY-08. Published Ladyluck's approved WebP logo in Bhagalpur release `1797598107899`. Search and the zoom-4 viewport returned the live asset after commit. The catalogue now displays publication and logo-pending states with a direct publish action. [Configured DB, API, Chromium and isolated PostGIS checks](TEST_REPORT.md#catalogue-logo-publication--2026-12-18) passed. Signed-in device rendering remains open.
+
 - **Latest work:** CITY-07 reuses the published image above the map pin and in search, with category glyphs as fallback. New uploads apply crop rules at ingestion. Previously published image URLs retain their existing appearance until replaced and republished. [API, Chromium and Flutter verification](TEST_REPORT.md#catalogue-icon-presentation--2026-12-18) passed. Hosted and native device acceptance remain open.
 
 - **Latest work:** CITY-06. Bhagalpur's first catalogue release contains its sole approved place. The exact `Ladyluck` query returned it after commit in the configured API database. Signed-in UI acceptance is pending. The workspace changes for this operation are documentation only. [Release verification](TEST_REPORT.md#bhagalpur-catalogue-release--2026-12-18)

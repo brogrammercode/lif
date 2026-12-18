@@ -138,10 +138,17 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
             version: approved ? 2 : 1,
             approved,
             suppressed: false,
+            publication_status: published
+              ? "LIVE"
+              : approved
+                ? "READY_TO_PUBLISH"
+                : "DRAFT",
+            marker_icon_pending: Boolean(placePayload) && !published,
             data: {
               name: "Pilot Railway Station",
               locality: "City centre",
               meeting_points: [],
+              marker_icon_url: placePayload ? markerIconUrl : null,
             },
           },
         ],
@@ -365,9 +372,16 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
     .getByRole("dialog")
     .getByRole("button", { name: "Confirm" })
     .click();
-  await expect(page.getByText("Approved", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Releases", exact: true }).click();
-  await page.getByRole("button", { name: "Publish draft" }).click();
+  await expect(
+    page.getByText("Ready to publish", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Logo change waiting for publication"),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Actions for Pilot Railway Station" })
+    .click();
+  await page.getByText("Publish approved places", { exact: true }).click();
   await page
     .getByRole("dialog")
     .getByLabel("Reason")
@@ -376,5 +390,10 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
     .getByRole("dialog")
     .getByRole("button", { name: "Confirm" })
     .click();
+  await expect(page.getByText("Live", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Logo change waiting for publication"),
+  ).toHaveCount(0);
+  await page.getByRole("link", { name: "Releases", exact: true }).click();
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
 });

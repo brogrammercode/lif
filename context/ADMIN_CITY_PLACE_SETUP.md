@@ -124,9 +124,9 @@ This sample shows the exact shape of the object to paste. Its coordinates are il
 ## 5. Approve and publish
 
 1. In **Catalogue**, find the draft and review its address, coordinates, source permission, and any gate evidence. Open the row actions and choose **Approve draft**. Enter a reason and click **Confirm**.
-2. Open **Releases** for the same city. Review the draft, approved, and live counts. Click **Publish draft**, enter a reason, and click **Confirm**.
+2. An approved place with changes shows **Ready to publish** in **Catalogue**. Open its row actions and choose **Publish approved places**, or use **Publish draft** under **Releases**. Review the city and approved place count, enter a reason, and click **Confirm**.
 3. Confirm the new release is marked **Live**. Publishing activates a city-wide snapshot of approved places. Before confirming, account for any existing places whose edits have returned them to draft and still need approval.
-4. Search the published name or alias from any admin **Pick from map** dialog. Suggestions load after one second without typing. Open a matching area in admin, rider or driver mode and zoom to the place's configured minimum to see its label. An already open map refreshes its published data on the next viewport refresh, around 30 seconds in the foreground.
+4. Check that the place shows **Live** in **Catalogue**. A pending logo message means the draft image differs from the live version. Search the published name or alias from **Pick from map**. Suggestions load after one second without typing. Custom icons appear at every zoom and category icons follow the configured minimum. An open map refreshes its published data on the next viewport refresh, around 30 seconds in the foreground.
 
 ## 6. Verify in the app
 

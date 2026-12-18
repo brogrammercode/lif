@@ -236,8 +236,16 @@ export class CityCatalogueRepository {
     page: number,
   ) {
     const queries = {
-      places:
-        "SELECT p.id,p.version,p.approved,p.data,(s.place_id IS NOT NULL) AS suppressed FROM catalogue_places p LEFT JOIN catalogue_suppressions s ON s.place_id=p.id WHERE p.city_id=$1 ORDER BY p.data->>'name',p.id",
+      places: `SELECT p.id,p.version,p.approved,p.data,(s.place_id IS NOT NULL) AS suppressed,
+          CASE WHEN p.approved AND r.data=p.data THEN 'LIVE'
+               WHEN p.approved THEN 'READY_TO_PUBLISH'
+               WHEN r.place_id IS NOT NULL THEN 'CHANGES_PENDING'
+               ELSE 'DRAFT' END AS publication_status,
+          (p.data->>'marker_icon_url') IS DISTINCT FROM (r.data->>'marker_icon_url') AS marker_icon_pending
+        FROM catalogue_places p JOIN catalogue_cities c ON c.id=p.city_id
+        LEFT JOIN catalogue_release_places r ON r.release_id=c.active_release_id AND r.place_id=p.id
+        LEFT JOIN catalogue_suppressions s ON s.place_id=p.id
+        WHERE p.city_id=$1 ORDER BY p.data->>'name',p.id`,
       releases:
         'SELECT * FROM catalogue_releases WHERE city_id=$1 ORDER BY created_at DESC,id DESC',
       imports:

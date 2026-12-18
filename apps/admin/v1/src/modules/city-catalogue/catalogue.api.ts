@@ -65,6 +65,9 @@ export type Draft = {
   version: number;
   approved: boolean;
   suppressed: boolean;
+  publication_status?:
+    "LIVE" | "READY_TO_PUBLISH" | "CHANGES_PENDING" | "DRAFT";
+  marker_icon_pending?: boolean;
   data: Place;
 };
 export type Batch = {

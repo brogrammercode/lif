@@ -5,6 +5,7 @@ import { PageHeading } from "../../components/layout/PageHeading";
 import { ActionMenu } from "../../components/ui/ActionMenu";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
+import { CatalogueMarkerIcon } from "../../components/ui/CatalogueMarkerIcon";
 import { CatalogPanel, TableLoading } from "../../components/ui/CatalogPanel";
 import { Dialog } from "../../components/ui/Dialog";
 import { Icon } from "../../components/ui/Icon";
@@ -32,7 +33,8 @@ import {
 
 type Page<T> = { rows: T[]; has_more: boolean };
 type Action =
-  | { type: "city" | "import" | "publish" }
+  | { type: "city" | "import" }
+  | { type: "publish"; cityId: string; snapshot: Preview }
   | { type: "place"; draft: Draft | null }
   | { type: "suppress" | "approve" | "unapprove"; draft: Draft }
   | { type: "preview"; batch: BatchPreview }
@@ -135,24 +137,72 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
       () => {},
     );
   };
+  const openPublish = () => {
+    if (!city) return;
+    void save.run(
+      async (signal) => {
+        const fresh = await apiRequest<Preview>(
+          cataloguePath + cityPath + "/release-preview",
+          { signal },
+        );
+        if (!fresh.approved_count)
+          throw new Error("Approve at least one place before publishing.");
+        setAction({ type: "publish", cityId: city.id, snapshot: fresh });
+      },
+      () => {},
+    );
+  };
   function renderRow(row: Draft | Batch | Report | Release) {
     if ("data" in row) {
+      const ready = row.publication_status === "READY_TO_PUBLISH";
+      const pending = row.publication_status === "CHANGES_PENDING";
+      const live = row.publication_status === "LIVE";
       return (
         <>
-          <div className="min-w-0 break-words">
-            <p className="font-medium">{row.data.name}</p>
-            <p className="text-xs leading-[18px] text-muted">
-              {row.data.locality || row.data.address}
-              {row.data.meeting_points.length > 0 &&
-                ` · ${row.data.meeting_points.length} ${row.data.meeting_points.length === 1 ? "meeting point" : "meeting points"}`}
-            </p>
+          <div className="flex min-w-0 items-center gap-2">
+            <CatalogueMarkerIcon
+              url={row.data.marker_icon_url}
+              category={row.data.category}
+              className="size-7 shrink-0 object-contain"
+            />
+            <div className="min-w-0 break-words">
+              <p className="font-medium">{row.data.name}</p>
+              <p className="text-xs leading-[18px] text-muted">
+                {row.data.locality || row.data.address}
+                {row.data.meeting_points.length > 0 &&
+                  ` · ${row.data.meeting_points.length} ${row.data.meeting_points.length === 1 ? "meeting point" : "meeting points"}`}
+              </p>
+              {row.marker_icon_pending && !row.suppressed && (
+                <p className="text-xs leading-[18px] text-muted">
+                  {row.approved
+                    ? "Logo change waiting for publication"
+                    : "Logo change waiting for review"}
+                </p>
+              )}
+            </div>
           </div>
           <Badge
             tone={
-              row.suppressed ? "danger" : row.approved ? "active" : "inactive"
+              row.suppressed
+                ? "danger"
+                : ready || pending
+                  ? "warning"
+                  : row.approved
+                    ? "active"
+                    : "inactive"
             }
           >
-            {row.suppressed ? "Hidden" : row.approved ? "Approved" : "Draft"}
+            {row.suppressed
+              ? "Hidden"
+              : live
+                ? "Live"
+                : ready
+                  ? "Ready to publish"
+                  : pending
+                    ? "Changes pending"
+                    : row.approved
+                      ? "Approved"
+                      : "Draft"}
           </Badge>
           <ActionMenu
             label={row.data.name}
@@ -169,6 +219,15 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
                     draft: row,
                   }),
               },
+              ...(ready && !row.suppressed
+                ? [
+                    {
+                      label: "Publish approved places",
+                      onSelect: openPublish,
+                      disabled: save.busy,
+                    },
+                  ]
+                : []),
               {
                 label: "Hide from the app",
                 danger: true,
@@ -311,7 +370,8 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
           ) : city && tab === "Releases" ? (
             <Button
               disabled={!snapshot?.approved_count || preview.loading}
-              onClick={() => setAction({ type: "publish" })}
+              busy={save.busy}
+              onClick={openPublish}
             >
               Publish draft
             </Button>
@@ -496,15 +556,15 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
           }
         />
       )}
-      {action?.type === "publish" && snapshot && (
+      {action?.type === "publish" && action.cityId === city?.id && (
         <CatalogueDecision
           title="Publish city catalogue"
-          description={`Replace the active release in ${city?.name ?? "this city"} with ${snapshot.approved_count} approved places.`}
+          description={`Publish ${action.snapshot.approved_count} approved places in ${city.name} to app maps and search.`}
           close={close}
           submit={(reason) =>
             writeAndRefresh("/releases", {
-              version: snapshot.version,
-              publication_version: snapshot.publication_version,
+              version: action.snapshot.version,
+              publication_version: action.snapshot.publication_version,
               reason,
             })
           }

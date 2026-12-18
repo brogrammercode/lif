@@ -130,6 +130,12 @@ try {
     }),
   );
   assert.match(draft.id, /^\d{13}$/);
+  const draftState = async () =>
+    (await repo.list(city.id, 'places', 1)).rows.find(
+      (row) => row.id === draft.id,
+    );
+  assert.equal((await draftState()).publication_status, 'DRAFT');
+  assert.equal((await draftState()).marker_icon_pending, true);
   const unconfirmed = placeInput.parse({
     ...station,
     name: 'Unconfirmed Station',
@@ -204,12 +210,15 @@ try {
     true,
     'Verified survey',
   );
+  assert.equal((await draftState()).publication_status, 'READY_TO_PUBLISH');
   const preview = await repo.releasePreview(city.id);
   const first = await repo.publish(actor, city.id, {
     version: preview.version,
     publication_version: 0,
     reason: 'Pilot',
   });
+  assert.equal((await draftState()).publication_status, 'LIVE');
+  assert.equal((await draftState()).marker_icon_pending, false);
   assert.equal((await repo.search(search))[0]?.id, draft.id);
   const [suggestion] = await repo.searchLocations('Fixture Station', 5);
   assert.equal(suggestion.catalogue_place_id, draft.id);
@@ -293,6 +302,8 @@ try {
     },
     { id: draft.id, version: approved.version },
   );
+  assert.equal((await draftState()).publication_status, 'CHANGES_PENDING');
+  assert.equal((await draftState()).marker_icon_pending, true);
   await repo.review(
     actor,
     city.id,
@@ -301,6 +312,7 @@ try {
     true,
     'Verified update',
   );
+  assert.equal((await draftState()).publication_status, 'READY_TO_PUBLISH');
   assert.equal(
     (await repo.searchLocations('Fixture Station', 5))[0]?.name,
     station.name,
@@ -315,6 +327,8 @@ try {
     publication_version: 1,
     reason: 'Second release',
   });
+  assert.equal((await draftState()).publication_status, 'LIVE');
+  assert.equal((await draftState()).marker_icon_pending, false);
   assert.notEqual(second.id, first.id);
   assert.equal(
     (await repo.searchLocations('Fixture Station', 5, 25.2, 86.9))[0]
@@ -333,6 +347,8 @@ try {
     publication_version: 2,
     reason: 'Restore first release',
   });
+  assert.equal((await draftState()).publication_status, 'READY_TO_PUBLISH');
+  assert.equal((await draftState()).marker_icon_pending, true);
   assert.equal((await repo.endpoint(reference, 'PICKUP')).latitude, 25.201);
   assert.equal(
     (await repo.viewport(overview)).features[0]?.properties.marker_icon_url,
