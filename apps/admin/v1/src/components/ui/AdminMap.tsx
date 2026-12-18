@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
+import { CatalogueMarkerIcon } from "./CatalogueMarkerIcon";
 import { Icon } from "./Icon";
 import { usePublishedMapPlaces } from "./usePublishedMapPlaces";
 
@@ -322,25 +323,13 @@ export function AdminMap({
                 style={{ left: x, top: y }}
               >
                 <span className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-brand" />
-                {feature.properties.marker_icon_url && (
-                  <img
-                    src={feature.properties.marker_icon_url}
-                    alt=""
-                    draggable={false}
-                    referrerPolicy="no-referrer"
-                    onError={(event) => {
-                      event.currentTarget.hidden = true;
-                    }}
-                    onLoad={(event) => {
-                      event.currentTarget.hidden = false;
-                    }}
-                    className="absolute top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 object-contain"
-                  />
-                )}
+                <CatalogueMarkerIcon
+                  url={feature.properties.marker_icon_url}
+                  category={feature.properties.category}
+                  className="absolute bottom-[calc(50%+5px)] size-6 max-w-none -translate-x-1/2 object-contain"
+                />
                 {showLabel && (
-                  <span
-                    className={`block max-w-28 truncate rounded bg-white/95 px-1 text-xs text-ink ${feature.properties.marker_icon_url ? "ml-3.5" : "ml-1.5"}`}
-                  >
+                  <span className="ml-1.5 block max-w-28 truncate rounded bg-white/95 px-1 text-xs text-ink">
                     {feature.properties.name}
                   </span>
                 )}

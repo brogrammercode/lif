@@ -494,7 +494,8 @@ export function PlaceEditor({
             image={markerIcon}
           />
           <p className="field-hint">
-            Custom icons appear at every zoom after the place is published.
+            Photos are cropped to a circle. PNG and transparent artwork stay
+            uncropped. Published icons appear in search and on the map.
           </p>
         </div>
       </details>

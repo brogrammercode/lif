@@ -1,4 +1,5 @@
 import 'package:user/components/ui/app_error_snackbar.dart';
+import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
 import 'package:user/features/saved_places/controllers/saved_place_editor_controller.dart';
 import 'package:user/components/ui/glass_dropdown.dart';
 import 'package:user/components/ui/app_skeleton.dart';
@@ -192,9 +193,14 @@ class _PlaceEditorState extends State<SavedPlaceEditor> {
                       child: LiquidGlassSurface(
                         padding: EdgeInsets.zero,
                         child: ListTile(
-                          leading: const Icon(
-                            Icons.location_on_outlined,
-                            color: GlassTokens.accent,
+                          leading: CatalogueMarkerIcon(
+                            url: place['marker_icon_url'],
+                            category: place['category'],
+                            size: 24,
+                            fallback: const Icon(
+                              Icons.location_on_outlined,
+                              color: GlassTokens.accent,
+                            ),
                           ),
                           title: Text(
                             '${place['display_name']}',

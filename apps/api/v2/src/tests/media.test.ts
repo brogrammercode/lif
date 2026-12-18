@@ -39,13 +39,27 @@ const code = (expected: string) => (error: unknown) =>
   error instanceof AppError && error.error_code === expected;
 afterEach(() => mock.restoreAll());
 
-it('resizes a catalogue icon to a square WebP with transparent padding', async () => {
+it('keeps the entire catalogue PNG artwork with transparent padding', async () => {
   const result = await convert_image_to_webp(await input(), 64);
   const metadata = await sharp(buffer(result)).metadata();
   assert.equal(metadata.format, 'webp');
   assert.equal(metadata.width, 64);
   assert.equal(metadata.height, 64);
   assert.equal(metadata.hasAlpha, true);
+  const pixels = await sharp(buffer(result)).raw().toBuffer();
+  assert.equal(pixels[3], 0);
+  assert.equal(pixels[32 * 4 + 3], 102);
+  assert.equal(pixels[(63 * 64 + 32) * 4 + 3], 102);
+});
+
+it('renders an opaque catalogue photo as a circular thumbnail', async () => {
+  const result = await convert_image_to_webp(await input('jpeg'), 64);
+  const { data, info } = await sharp(buffer(result)).raw().toBuffer({
+    resolveWithObject: true,
+  });
+  assert.deepEqual([info.width, info.height, info.channels], [64, 64, 4]);
+  assert.equal(data[3], 0);
+  assert.equal(data[(32 * 64 + 32) * 4 + 3], 255);
 });
 
 it('accepts exactly one validated avatar source and preserves legacy URL clients', async () => {

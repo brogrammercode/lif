@@ -110,7 +110,7 @@ This sample shows the exact shape of the object to paste. Its coordinates are il
 1. With the correct city selected, click **Add place**.
 2. Enter **Name**, **Category** and **Address**. In **Place location**, click **Pick from map**, search for the venue, select the result and drag the map until the fixed pin is on the exact spot. Click **Confirm location**. The place pin must be within the city boundary.
 3. Fill in **Locality** if it helps users distinguish branches or neighborhoods. Add local spellings or alternate names using `|` as the separator, such as `Central Station | Railway Station`.
-4. Choose **Map pin precision** according to what the coordinate represents. Under **Map display**, optionally upload a **Custom marker icon**. After publication the icon appears in the map area at every zoom. Without an icon, the default dot follows **Minimum map zoom**, which defaults to **16**. **Map priority** defaults to **50**.
+4. Choose **Map pin precision** according to what the coordinate represents. Under **Map display**, optionally upload a **Custom marker icon**. Photos use a circular crop. PNG and transparent icon artwork keep their full shape. After publication the icon appears in search and above the map pin at every zoom. Without an upload, the category icon appears in search and follows **Minimum map zoom** on the map, which defaults to **16**. **Map priority** defaults to **50**.
 5. Under **Source and permission**, choose the **Source** from the dropdown. Add a URL or survey reference, license, or public attribution under **Source details (optional)** if you have them. Tick **1More has permission to store and publish this data** once permission is confirmed so the draft can be approved.
 
 ## 4. Add pickup or drop-off gates

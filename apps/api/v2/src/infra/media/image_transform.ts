@@ -23,13 +23,28 @@ export const convert_image_to_webp = async (
       limitInputPixels: MAX_IMAGE_PIXELS,
       failOn: 'warning',
     });
-    if (markerSize !== undefined)
+    if (markerSize !== undefined) {
+      const { format, hasAlpha } = await pipeline.metadata();
+      const photo = format !== 'png' && !hasAlpha;
       pipeline.resize(markerSize, markerSize, {
-        fit: 'contain',
+        fit: photo ? 'cover' : 'contain',
         background: { r: 0, g: 0, b: 0, alpha: 0 },
       });
+      if (photo) {
+        const centre = markerSize / 2;
+        const mask = Buffer.from(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="${markerSize}" height="${markerSize}"><circle cx="${centre}" cy="${centre}" r="${centre}" fill="white"/></svg>`,
+        );
+        pipeline.ensureAlpha().composite([{ input: mask, blend: 'dest-in' }]);
+      }
+    }
     converted = await pipeline
-      .webp({ quality: 85, alphaQuality: 100, effort: 4 })
+      .webp({
+        quality: 85,
+        alphaQuality: 100,
+        effort: 4,
+        lossless: markerSize !== undefined,
+      })
       .timeout({ seconds: 10 })
       .toBuffer();
   } catch {

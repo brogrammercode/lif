@@ -76,6 +76,11 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
                     marker_icon_url: markerIconUrl,
                   },
                 },
+                {
+                  id: "1797000000004",
+                  geometry: { coordinates: [87.12, 25.26] },
+                  properties: { name: "Pilot Clinic", category: "hospital" },
+                },
               ]
             : [],
         attributions: [],
@@ -87,11 +92,19 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
           lon: "87.01",
           display_name: "Station, Pilot City",
           catalogue_place_id: placeId,
+          marker_icon_url: markerIconUrl,
         },
         {
           lat: "25.28",
           lon: "87.03",
           display_name: "Station Road, Pilot City",
+        },
+        {
+          lat: "25.26",
+          lon: "87.12",
+          display_name: "Pilot Clinic, Pilot City",
+          catalogue_place_id: "1797000000004",
+          category: "hospital",
         },
       ]);
     const base = "/api/v2/admin/city-catalogue/cities";
@@ -257,9 +270,19 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   await expect(
     placePicker.getByRole("button", { name: "Confirm location" }),
   ).toBeDisabled();
+  const mapIcon = placePicker.locator(`img[src="${markerIconUrl}"]`);
+  await expect(mapIcon).toBeVisible();
   await expect(
-    placePicker.locator(`img[src="${markerIconUrl}"]`),
+    placePicker.getByTitle("Pilot Clinic").locator("svg.lucide-hospital"),
   ).toBeVisible();
+  expect(
+    await mapIcon.evaluate((icon) => {
+      const pin = icon.previousElementSibling!;
+      return (
+        icon.getBoundingClientRect().bottom <= pin.getBoundingClientRect().top
+      );
+    }),
+  ).toBe(true);
   await placePicker.getByRole("button", { name: "Zoom out" }).click();
   await expect(
     placePicker.locator(`img[src="${markerIconUrl}"]`),
@@ -274,9 +297,19 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   await expect(
     placePicker.getByRole("button", { name: "Station Road, Pilot City" }),
   ).toBeVisible();
-  await placePicker
-    .getByRole("button", { name: "Station, Pilot City" })
-    .click();
+  const catalogueResult = placePicker.getByRole("button", {
+    name: "Station, Pilot City",
+  });
+  await expect(catalogueResult.locator("img")).toHaveAttribute(
+    "src",
+    markerIconUrl,
+  );
+  await expect(
+    placePicker
+      .getByRole("button", { name: "Pilot Clinic, Pilot City" })
+      .locator("svg.lucide-hospital"),
+  ).toBeVisible();
+  await catalogueResult.click();
   await placePicker.getByRole("button", { name: "Confirm location" }).click();
   await editor.getByRole("button", { name: "Add meeting point" }).click();
   await editor.getByLabel("Gate 1 name").fill("Gate A");

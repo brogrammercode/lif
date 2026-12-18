@@ -3,10 +3,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/core/network/dio_client.dart';
+import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
 import 'package:user/features/city_catalogue/catalogue_place_sheet.dart';
 import 'package:user/features/city_catalogue/city_catalogue_repository.dart';
 
 void main() {
+  testWidgets('a catalogue place without an upload shows its category icon', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: CatalogueMarkerIcon(
+          url: null,
+          category: 'hospital',
+          size: 24,
+          fallback: Icon(Icons.place_outlined),
+        ),
+      ),
+    );
+    expect(find.byIcon(Icons.local_hospital_outlined), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+  });
+
   testWidgets('a pickup only offers applicable gates and keeps the reference', (
     tester,
   ) async {
@@ -42,6 +60,9 @@ void main() {
                     'release_id': '1797000000002',
                     'name': 'Railway station',
                     'address': 'Station Road',
+                    'marker_icon_url':
+                        'https://assets.example.test/railway.webp',
+                    'category': 'station',
                     'latitude': 25.21,
                     'longitude': 86.91,
                     'meeting_points': [
@@ -69,6 +90,9 @@ void main() {
     expect(find.text('Use the place pin'), findsOneWidget);
     expect(find.text('West Gate'), findsNothing);
     expect(find.text('Passenger bay'), findsOneWidget);
+    final marker = tester.widget<Image>(find.byType(Image));
+    expect((marker.image as NetworkImage).url, contains('railway.webp'));
+    expect(marker.fit, BoxFit.contain);
     await tester.tap(find.text('Report a correction'));
     await tester.pumpAndSettle();
     final reportField = find.byType(SolidTextFormField);

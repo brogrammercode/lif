@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/core/network/api_result.dart';
+import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
 import 'package:user/features/city_catalogue/city_catalogue_repository.dart';
 import 'package:user/features/rides/ride_display.dart';
 import 'package:user/features/rides/widgets/rider_flow_components.dart';
@@ -121,22 +122,43 @@ class _CataloguePlaceSheetState extends State<_CataloguePlaceSheet> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    '${place['name']}',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: RideTokens.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${place['address']}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      height: 1.35,
-                      color: RideTokens.muted,
-                    ),
+                  Row(
+                    children: [
+                      if (place['marker_icon_url'] is String ||
+                          place['category'] is String) ...[
+                        CatalogueMarkerIcon(
+                          url: place['marker_icon_url'],
+                          category: place['category'],
+                          size: 36,
+                          fallback: const Icon(Icons.place_outlined),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${place['name']}',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                                color: RideTokens.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${place['address']}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                height: 1.35,
+                                color: RideTokens.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                   if (_reporting) ...[
                     const SizedBox(height: 12),

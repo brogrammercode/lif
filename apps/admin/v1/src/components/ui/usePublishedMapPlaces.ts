@@ -6,7 +6,11 @@ export type PublishedMapPlaces = {
   features: {
     id: string;
     geometry: { coordinates: [number, number] };
-    properties: { name: string; marker_icon_url?: string | null };
+    properties: {
+      name: string;
+      category?: string;
+      marker_icon_url?: string | null;
+    };
   }[];
 };
 

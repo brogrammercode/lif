@@ -1,6 +1,7 @@
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/components/ui/solid_file_upload.dart';
+import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
 import 'package:user/features/saved_places/controllers/place_save_controller.dart';
 import 'package:user/features/saved_places/controllers/place_picker_controller.dart';
 import 'dart:async';
@@ -204,7 +205,15 @@ class _PickerState extends State<PlacePickerPage> {
                       children: [
                         for (final result in _results)
                           ListTile(
-                            leading: const Icon(Icons.place_outlined, size: 20),
+                            leading: CatalogueMarkerIcon(
+                              url: result['marker_icon_url'],
+                              category: result['category'],
+                              size: 24,
+                              fallback: const Icon(
+                                Icons.place_outlined,
+                                size: 20,
+                              ),
+                            ),
                             title: Text(
                               '${result['display_name']}',
                               maxLines: 2,

@@ -1,5 +1,20 @@
 # 1More verification report
 
+## Catalogue icon presentation · 2026-12-18
+
+- **CITY-07 · PASSED** — API `npm run build:compile` and `npm run test:unit`. All 272 tests passed. Pixel checks covered transparent padding around the full PNG and a transparent corner with an opaque centre on the circular photo.
+- **CITY-07 · PASSED** — Admin `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts --workers=1 --timeout=60000`. Chromium verified the map image sits above the coordinate dot, the same URL appears in the search result, and the hospital fallback appears in both views. The fixture used mocked catalogue and image responses.
+- **CITY-07 · PASSED** — `flutter analyze --no-pub` and `flutter test --no-pub test/features/rides/catalogue_place_sheet_test.dart test/features/rides/location_search_test.dart --reporter expanded`. Six tests passed, including missing-image category fallback, the asset URL in the location sheet, and stable pickup selection.
+- **CITY-07 · PASSED** — `node --env-file=.env --input-type=module -` read the active Bhagalpur place snapshot in a read-only transaction. `Ladyluck` has category `food` and no custom icon.
+- **CITY-07 · NOT RUN** — Live upload and physical-device MapLibre marker rendering. No schema migration or Android patch is required for the source push.
+
+## Bhagalpur catalogue release · 2026-12-18
+
+- **CITY-06 · PASSED** — From `apps/api/v2`, ran inline `node --env-file=.env --input-type=module -` read-only checks of the configured database. The requested place was approved and source reuse was confirmed. Bhagalpur had one draft, no suppression and no active release. The runtime SQL query for `Ladyluck` returned zero results before publication.
+- **CITY-06 · PASSED** — Ran a scoped catalogue maintenance transaction with `node --env-file=.env --input-type=module -`. Under the city lock, verified there was exactly one eligible draft and no earlier release, snapshotted the approved place, activated release `1797593884515` and appended the release audit without attributing it to an application user. A post-commit call to the exact runtime SQL returned the requested place. No schema or application code changes were needed.
+- **CITY-06 · PASSED** — Ran the compiled `GeocodeController.search` via `node --env-file=.env --input-type=module -` with read-only access to the configured DB. Exact-case suggestions returned the published `Ladyluck` result for simulated admin, rider and driver request contexts.
+- **CITY-06 · NOT RUN** — Signed-in search from the hosted UI or a physical device.
+
 ## Catalogue search and markers · 2026-12-18
 
 - **CITY-05 · PASSED** — API `npm run build:compile` and `npm run test:unit`. All 271 tests passed. Coverage includes the signed-in mixed search response, preservation of catalogue references when the provider fails, route-specific upload validation, and transparent 64 px WebP conversion. The build retained the PostgreSQL-only runtime check.

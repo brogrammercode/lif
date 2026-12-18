@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:user/core/network/dio_client.dart';
 import 'package:user/core/state/data_source_scope.dart';
+import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
 import 'package:user/features/city_catalogue/city_catalogue_repository.dart';
 import 'package:user/features/rides/ride_display.dart';
 
@@ -22,6 +23,7 @@ class CatalogueMapLayer {
   final attributions = ValueNotifier<List<String>>([]);
   MapLibreMapController? _map;
   final _markerNames = <String, String>{};
+  final _categoryMarkers = <String>{};
   final _loadingMarkers = <String, Future<void>>{};
   int _styleGeneration = 0;
   int _nextMarker = 0;
@@ -45,6 +47,7 @@ class CatalogueMapLayer {
     final generation = ++_generation;
     _styleGeneration++;
     _markerNames.clear();
+    _categoryMarkers.clear();
     _loadingMarkers.clear();
     _nextMarker = 0;
     bool current() => !_disposed && generation == _generation;
@@ -71,6 +74,8 @@ class CatalogueMapLayer {
         const SymbolLayerProperties(
           iconImage: ['get', 'marker_image'],
           iconSize: .375,
+          iconAnchor: 'bottom',
+          iconOffset: [0, -14],
           iconAllowOverlap: true,
           iconIgnorePlacement: true,
         ),
@@ -90,6 +95,8 @@ class CatalogueMapLayer {
           textHaloWidth: 1.2,
         ),
       );
+      if (!current()) return;
+      await _registerCategoryMarkers(map, _styleGeneration);
       if (!current()) return;
       _map = map;
       _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -170,7 +177,14 @@ class CatalogueMapLayer {
     'type': 'FeatureCollection',
     'features': features.map((feature) {
       final properties = rideMap(feature['properties']);
-      final marker = _markerNames[properties['marker_icon_url']];
+      final category = properties['category'];
+      final categoryKey = catalogueCategoryIcons.containsKey(category)
+          ? category
+          : 'other';
+      final categoryMarker = 'catalogue-category-$categoryKey';
+      final marker =
+          _markerNames[properties['marker_icon_url']] ??
+          (_categoryMarkers.contains(categoryMarker) ? categoryMarker : null);
       return marker == null
           ? feature
           : {
@@ -179,6 +193,67 @@ class CatalogueMapLayer {
             };
     }).toList(),
   });
+
+  Future<void> _registerCategoryMarkers(MapLibreMapController map, int style) =>
+      Future.wait(
+        catalogueCategoryIcons.entries.map((entry) async {
+          final recorder = ui.PictureRecorder();
+          final canvas = Canvas(recorder);
+          canvas.drawCircle(
+            const Offset(32, 32),
+            31,
+            Paint()..color = const Color(0xFFFFFFFF),
+          );
+          canvas.drawCircle(
+            const Offset(32, 32),
+            30,
+            Paint()
+              ..color = const Color(0xFF3344CC)
+              ..strokeWidth = 2
+              ..style = PaintingStyle.stroke,
+          );
+          final icon = entry.value;
+          final glyph = TextPainter(
+            text: TextSpan(
+              text: String.fromCharCode(icon.codePoint),
+              style: TextStyle(
+                fontSize: 38,
+                color: const Color(0xFF3344CC),
+                fontFamily: icon.fontFamily,
+                package: icon.fontPackage,
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          glyph.paint(
+            canvas,
+            Offset((64 - glyph.width) / 2, (64 - glyph.height) / 2),
+          );
+          glyph.dispose();
+          final picture = recorder.endRecording();
+          try {
+            final image = await picture.toImage(64, 64);
+            try {
+              final png = await image.toByteData(
+                format: ui.ImageByteFormat.png,
+              );
+              if (png == null || _styleGeneration != style) return;
+              final name = 'catalogue-category-${entry.key}';
+              await map.addImage(
+                name,
+                png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+              );
+              if (_styleGeneration == style) _categoryMarkers.add(name);
+            } finally {
+              image.dispose();
+            }
+          } catch (_) {
+            // Keep the coordinate dot if artwork registration fails.
+          } finally {
+            picture.dispose();
+          }
+        }),
+      );
 
   Future<void> _loadMarker(String url) => _loadingMarkers.putIfAbsent(url, () {
     final map = _map;
@@ -230,7 +305,7 @@ class CatalogueMapLayer {
         codec.dispose();
       }
     } catch (_) {
-      // The place remains visible as a dot if the icon is unavailable.
+      // Retain the category marker if the custom icon is unavailable.
     }
   }
 

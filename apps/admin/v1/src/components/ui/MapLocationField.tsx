@@ -4,6 +4,7 @@ import { InlineError } from "../feedback/StateCard";
 import { useAdminResource } from "../../lib/useAdminResource";
 import { AdminMap, overview, type MapPoint, type MapView } from "./AdminMap";
 import { Button } from "./Button";
+import { CatalogueMarkerIcon } from "./CatalogueMarkerIcon";
 import { Dialog } from "./Dialog";
 import { Field } from "./Field";
 import { Skeleton } from "./Skeleton";
@@ -13,6 +14,8 @@ type SearchResult = {
   lon: string;
   display_name: string;
   attribution?: string;
+  category?: string;
+  marker_icon_url?: string | null;
 };
 
 export function MapLocationField({
@@ -172,7 +175,16 @@ function LocationDialog({
                         setRequest(null);
                       }}
                     >
-                      <span>{result.display_name}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        {(result.marker_icon_url || result.category) && (
+                          <CatalogueMarkerIcon
+                            url={result.marker_icon_url}
+                            category={result.category}
+                            className="size-6 shrink-0 object-contain"
+                          />
+                        )}
+                        <span>{result.display_name}</span>
+                      </span>
                       {result.attribution === "GeoNames" && (
                         <span className="shrink-0 text-xs text-muted">
                           GeoNames

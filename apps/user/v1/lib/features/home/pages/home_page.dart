@@ -4,6 +4,7 @@ import 'package:user/features/demos/widgets/demo_launcher.dart';
 import 'package:user/features/home/controllers/home_controller.dart';
 import 'package:user/features/city_catalogue/catalogue_map_layer.dart';
 import 'package:user/features/city_catalogue/catalogue_map_credit.dart';
+import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
 import 'package:user/features/city_catalogue/catalogue_place_sheet.dart';
 import 'package:user/features/engagement/controllers/engagement_controller.dart';
 import 'package:user/features/engagement/repositories/engagement_repository.dart';
@@ -1987,6 +1988,8 @@ class HomePageState extends State<HomePage>
       return _buildLocationSuggestion(
         title: '${item['name']}',
         subtitle: '${item['address']}',
+        markerIconUrl: item['marker_icon_url'],
+        category: item['category'],
         onTap: () => _onSuggestionSelected(item),
       );
     }
@@ -2014,6 +2017,8 @@ class HomePageState extends State<HomePage>
     required String subtitle,
     required VoidCallback onTap,
     IconData icon = Icons.location_on,
+    Object? markerIconUrl,
+    Object? category,
     String? distance,
   }) => InkWell(
     onTap: onTap,
@@ -2022,7 +2027,12 @@ class HomePageState extends State<HomePage>
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
       child: Row(
         children: [
-          Icon(icon, size: 21, color: const Color(0xFFB5B8BF)),
+          CatalogueMarkerIcon(
+            url: markerIconUrl,
+            category: category,
+            size: 24,
+            fallback: Icon(icon, size: 21, color: const Color(0xFFB5B8BF)),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

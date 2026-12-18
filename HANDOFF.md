@@ -2,7 +2,11 @@
 
 ## Current checkpoint
 
-- **Latest work:** CITY-05. Shared geocode search combines published places and ordinary results. The admin editor can upload a custom icon and the shared admin and Flutter map layers draw it across zoom levels. [Local API, Chromium, Flutter and isolated PostGIS verification](TEST_REPORT.md#catalogue-search-and-markers--2026-12-18) passed. Changes are in the root worktree on `main`, based on `ada00e6`. No shared schema migration or deployment was performed. Hosted and physical-device acceptance can use an approved pilot place with an uploaded icon.
+- **Latest work:** CITY-07 reuses the published image above the map pin and in search, with category glyphs as fallback. New uploads apply crop rules at ingestion. Previously published image URLs retain their existing appearance until replaced and republished. [API, Chromium and Flutter verification](TEST_REPORT.md#catalogue-icon-presentation--2026-12-18) passed. Hosted and native device acceptance remain open.
+
+- **Latest work:** CITY-06. Bhagalpur's first catalogue release contains its sole approved place. The exact `Ladyluck` query returned it after commit in the configured API database. Signed-in UI acceptance is pending. The workspace changes for this operation are documentation only. [Release verification](TEST_REPORT.md#bhagalpur-catalogue-release--2026-12-18)
+
+- **Prior work:** CITY-05 shipped to `main` in `ed1cd76`. Shared geocode search combines published places and ordinary results. The admin editor uploads custom icons and the shared map layers draw them across zoom levels. [Local API, Chromium, Flutter and isolated PostGIS verification](TEST_REPORT.md#catalogue-search-and-markers--2026-12-18) passed. Native marker acceptance remains open.
 
 - **Latest checkpoint:** CITY-04 adds the shared source dropdown and optional source metadata for place drafts and CSV imports. Local verification is recorded in [TEST_REPORT.md](TEST_REPORT.md#catalogue-source-selection--2026-12-17). The change requires no database migration. Hosted acceptance remains separate from the requested push to `main`.
 
