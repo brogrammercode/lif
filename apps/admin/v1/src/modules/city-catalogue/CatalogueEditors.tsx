@@ -11,6 +11,7 @@ import { Button } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
 import { EditorSection } from "../../components/ui/EditorSection";
 import { Field } from "../../components/ui/Field";
+import { FileUpload } from "../../components/ui/FileUpload";
 import { Icon } from "../../components/ui/Icon";
 import { ImageUpload } from "../../components/ui/ImageUpload";
 import { MapLocationField } from "../../components/ui/MapLocationField";
@@ -19,6 +20,7 @@ import { useImageUpload } from "../../lib/useImageUpload";
 import {
   categories,
   emptySource,
+  placesSampleCsv,
   readPlacesCsv,
   writeCatalogue,
   type BatchPreview,
@@ -404,6 +406,15 @@ export function PlaceEditor({
           value={data.name}
           change={(text) => set("name", text)}
         />
+        <Field id={id + "-code"} label="Place code">
+          <input
+            id={id + "-code"}
+            className="field"
+            value={row?.code ?? ""}
+            placeholder="Assigned on save"
+            readOnly
+          />
+        </Field>
         <Field id={id + "-category"} label="Category">
           <select
             id={id + "-category"}
@@ -631,32 +642,51 @@ export function ImportEditor({
       description="Review up to 250 rows per CSV before creating drafts."
       onClose={close}
       button="Preview import"
-      submit={async () => {
-        if (!file || file.size > 512000)
-          throw new Error("Choose a CSV smaller than 500 KB.");
+      submit={async (signal) => {
+        if (
+          !file ||
+          !file.name.toLowerCase().endsWith(".csv") ||
+          !file.size ||
+          file.size > 512000
+        )
+          throw new Error("Choose a non-empty CSV file up to 500 KB.");
         preview(
-          await writeCatalogue<BatchPreview>(cityPath + "/imports", {
-            source,
-            rows: readPlacesCsv(await file.text()),
-          }),
+          await writeCatalogue<BatchPreview>(
+            cityPath + "/imports",
+            {
+              source,
+              rows: readPlacesCsv(await file.text()),
+            },
+            "POST",
+            { signal },
+          ),
         );
       }}
     >
       <SourceFields value={source} change={setSource} />
-      <Field
+      <FileUpload
         id={id}
         label="Places CSV"
-        hint="Max. 500 KB. Include name, category, address, latitude and longitude."
-      >
-        <input
-          id={id}
-          className="field"
-          type="file"
-          accept=".csv,text/csv"
-          required
-          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-        />
-      </Field>
+        file={file}
+        onSelect={setFile}
+        onRemove={() => setFile(null)}
+        accept=".csv,text/csv"
+        fileLabel="CSV"
+        limit="CSV only · Up to 500 KB"
+        hint="Leave the code and place ID blank for new places."
+        selectedStatus="Ready to preview"
+      />
+      <div>
+        <a
+          className="button button-secondary"
+          download="places-sample.csv"
+          href={
+            "data:text/csv;charset=utf-8," + encodeURIComponent(placesSampleCsv)
+          }
+        >
+          Export sample CSV
+        </a>
+      </div>
     </Editor>
   );
 }

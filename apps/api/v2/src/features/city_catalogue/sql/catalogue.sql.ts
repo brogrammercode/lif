@@ -99,7 +99,45 @@ export const detailPublished = `SELECT ${publicFields},
 export const lockCity =
   'SELECT id,version,publication_version,active_release_id FROM catalogue_cities WHERE id=$1 FOR UPDATE';
 export const stagePlace = `INSERT INTO catalogue_places(city_id,data,geom,search_name)
-  VALUES ($1,$2::jsonb,${pointSql('$3', '$4')},$5) RETURNING id,version`;
+  VALUES ($1,$2::jsonb,${pointSql('$3', '$4')},$5) RETURNING id,code,version`;
 export const applyEdit = `UPDATE catalogue_places SET data=$3::jsonb,
   geom=${pointSql('$4', '$5')},search_name=$6,version=version+1,approved=false
-  WHERE id=$1 AND city_id=$2 AND version=$7 RETURNING id,version`;
+  WHERE id=$1 AND city_id=$2 AND version=$7 RETURNING id,code,version`;
+
+export const importMatches = `WITH records AS MATERIALIZED (
+  SELECT r.*, ${pointSql('r.longitude', 'r.latitude')} AS geom
+  FROM ROWS FROM(jsonb_to_recordset($2::jsonb)
+    AS (longitude float8,latitude float8,name text,external_id text,source_name text,place_id text,code text))
+    WITH ORDINALITY AS r(longitude,latitude,name,external_id,source_name,place_id,code,ordinal)
+)
+SELECT ST_Covers(c.boundary,r.geom) AS inside,
+  CASE WHEN r.place_id IS NOT NULL AND by_id.id IS NULL OR r.code IS NOT NULL AND by_code.id IS NULL
+    OR (by_id.id IS NOT NULL AND by_code.id IS NOT NULL AND by_id.id<>by_code.id)
+    THEN NULL ELSE COALESCE(by_id.id,by_code.id) END AS target_id,
+  COALESCE(by_id.code,by_code.code) AS target_code,
+  COALESCE(by_id.version,by_code.version) AS target_version,
+  COALESCE(by_id.data,by_code.data) AS target_data,
+  EXISTS (SELECT 1 FROM catalogue_places p WHERE p.city_id=c.id
+    AND p.id IS DISTINCT FROM COALESCE(by_id.id,by_code.id) AND (
+      (r.external_id IS NOT NULL AND p.data->>'external_id'=r.external_id AND p.data->'source'->>'name'=r.source_name)
+      OR (lower(p.data->>'name')=r.name AND ST_DWithin(p.geom::geography,r.geom::geography,100))
+  )) AS duplicate,
+  ARRAY(SELECT earlier.ordinal::int FROM records earlier WHERE earlier.ordinal < r.ordinal
+    AND ((r.external_id IS NOT NULL AND earlier.external_id=r.external_id AND earlier.source_name=r.source_name)
+      OR (earlier.name=r.name AND ST_DWithin(earlier.geom::geography,r.geom::geography,100)))) AS earlier_duplicates
+FROM records r JOIN catalogue_cities c ON c.id=$1
+LEFT JOIN catalogue_places by_id ON by_id.id=r.place_id AND by_id.city_id=c.id
+LEFT JOIN catalogue_places by_code ON by_code.code=r.code AND by_code.city_id=c.id
+ORDER BY r.ordinal`;
+
+export const importPlaces = `INSERT INTO catalogue_places(city_id,data,geom,search_name)
+  SELECT $1,r.data,${pointSql("(r.data->>'longitude')", "(r.data->>'latitude')")},r.search
+  FROM ROWS FROM(jsonb_to_recordset($2::jsonb) AS (data jsonb,search text))
+    WITH ORDINALITY AS r(data,search,ordinal)
+  ORDER BY r.ordinal`;
+
+export const updateImportedPlaces = `UPDATE catalogue_places p SET data=r.data,
+  geom=${pointSql("(r.data->>'longitude')", "(r.data->>'latitude')")},
+  search_name=r.search,approved=false,version=p.version+1
+  FROM jsonb_to_recordset($2::jsonb) AS r(id text,data jsonb,search text)
+  WHERE p.city_id=$1 AND p.id=r.id`;

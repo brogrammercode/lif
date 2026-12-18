@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { readFile } from "node:fs/promises";
 
 test("creates a city from a GeoJSON export, then reviews and publishes a draft", async ({
   page,
@@ -15,6 +16,7 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   const cityId = "1797000000001";
   const placeId = "1797000000002";
   const releaseId = "1797000000003";
+  const batchId = "1797000000005";
   const markerIconUrl = "https://assets.example.test/place-icon.png";
   const markerImage = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0d8AAAAASUVORK5CYII=",
@@ -38,6 +40,18 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   );
   let approved = false;
   let published = false;
+  let appliedImport = false;
+  let stagedImport: {
+    id: string;
+    summary: {
+      total: number;
+      create: number;
+      update: number;
+      skipped: number;
+      duplicates: number;
+    };
+    checks: Record<string, unknown>[];
+  } | null = null;
   const geometry = {
     type: "Polygon",
     coordinates: [
@@ -110,6 +124,49 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
         },
       ]);
     const base = "/api/v2/admin/city-catalogue/cities";
+    const imports = `${base}/${cityId}/imports`;
+    if (path === imports && request.method() === "POST") {
+      const { rows } = request.postDataJSON();
+      expect(rows).toHaveLength(12);
+      expect(rows[0]).toMatchObject({
+        name: "Example Market",
+        line: 2,
+        address: "12 Market Road, Barari, Bhagalpur, Bihar 812003",
+      });
+      stagedImport = {
+        id: batchId,
+        summary: {
+          total: 12,
+          create: 11,
+          update: 0,
+          skipped: 1,
+          duplicates: 1,
+        },
+        checks: rows
+          .slice(0, 10)
+          .map(
+            (
+              { line, ...row }: { line: number; name: string },
+              index: number,
+            ) => ({
+              ...row,
+              row: line,
+              status: index === 2 ? "DUPLICATE" : "READY",
+            }),
+          ),
+      };
+      return reply({ ...stagedImport, applied_at: null });
+    }
+    if (path === imports) return reply({ rows: [], has_more: false });
+    if (path === `${imports}/${batchId}/apply`) {
+      appliedImport = true;
+      return reply({ id: batchId, created: 11, updated: 0, skipped: 1 });
+    }
+    if (path === `${imports}/${batchId}`)
+      return reply({
+        ...stagedImport,
+        applied_at: appliedImport ? "2026-12-18T08:00:00Z" : null,
+      });
     const city = {
       id: cityId,
       slug: "pilot-city",
@@ -453,4 +510,57 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
     .click();
   await page.getByRole("link", { name: "Releases", exact: true }).click();
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Imports", exact: true }).click();
+  await page.getByRole("button", { name: "Stage CSV" }).click();
+  const importer = page.getByRole("dialog", { name: "Stage place import" });
+  await expect(
+    importer.getByRole("button", { name: "Choose places csv" }),
+  ).toBeVisible();
+  await importer
+    .getByLabel("Source", { exact: true })
+    .selectOption("1More field survey");
+  const downloadEvent = page.waitForEvent("download");
+  await importer.getByRole("link", { name: "Export sample CSV" }).click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe("places-sample.csv");
+  const csv = await readFile((await download.path())!, "utf8");
+  expect(csv).toContain("Example Clinic");
+  const csvInput = importer.locator('input[type="file"]');
+  await csvInput.setInputFiles({
+    name: "broken.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("name,category\nBad,food"),
+  });
+  await importer.getByRole("button", { name: "Preview import" }).click();
+  await expect(
+    importer.getByText("Use unique headers", { exact: false }),
+  ).toBeVisible();
+  await csvInput.setInputFiles({
+    name: "places.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      csv +
+        Array.from({ length: 10 }, () => csv.trim().split(/\r?\n/)[1]).join(
+          "\r\n",
+        ),
+    ),
+  });
+  await importer.getByRole("button", { name: "Preview import" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Import preview" }),
+  ).toBeVisible();
+  const rows = page
+    .getByRole("list", { name: "CSV row preview" })
+    .getByRole("listitem");
+  await expect(rows).toHaveCount(10);
+  await expect(page.getByText("Showing first 10 rows · 2 more")).toBeVisible();
+  await expect(
+    page.getByText("Duplicate · skipped", { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(rows).toHaveCount(10);
+  await page.getByRole("button", { name: "Apply import" }).click();
+  await expect(
+    page.getByText("Import applied. Changes are ready for review."),
+  ).toBeVisible();
 });

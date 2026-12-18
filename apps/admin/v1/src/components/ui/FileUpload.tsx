@@ -15,6 +15,7 @@ export function FileUpload({
   fileLabel = "PDF",
   limit = "PDF only · Up to 3 MB",
   hint = "Preview only. The PDF uploads when you confirm approval.",
+  selectedStatus = "Ready for approval",
 }: {
   id: string;
   label: string;
@@ -28,6 +29,7 @@ export function FileUpload({
   fileLabel?: string;
   limit?: string;
   hint?: string;
+  selectedStatus?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -97,7 +99,7 @@ export function FileUpload({
               : "or click to browse your files"}
           </span>
           <span className="image-upload-status">
-            {file ? "Ready for approval" : limit}
+            {file ? selectedStatus : limit}
           </span>
         </span>
       </button>

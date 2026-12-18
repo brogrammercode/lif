@@ -1762,6 +1762,7 @@ model CatalogueCity {
 
 model CataloguePlace {
   id           String   @id @default(dbgenerated("next_entity_id()"))
+  code         String   @unique @default(dbgenerated("('L'::text || (nextval('catalogue_place_code_seq'::regclass))::text)"))
   city_id      String
   version      Int      @default(1)
   data         Json
@@ -1815,6 +1816,7 @@ model CatalogueImport {
   digest     String
   source     Json
   candidates Json
+  result     Json?
   applied_at DateTime? @db.Timestamptz(6)
   created_at DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
   city       CatalogueCity @relation(fields: [city_id], references: [id], onDelete: NoAction, onUpdate: Cascade)

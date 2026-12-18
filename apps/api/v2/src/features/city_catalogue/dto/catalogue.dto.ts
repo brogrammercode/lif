@@ -138,7 +138,18 @@ export const importInput = z
   .object({
     source,
     rows: z
-      .array(placeInput.omit({ source: true, meeting_points: true }))
+      .array(
+        placeInput.omit({ source: true, meeting_points: true }).extend({
+          place_id: opaqueIdSchema.optional(),
+          code: z
+            .string()
+            .trim()
+            .toUpperCase()
+            .regex(/^L[1-9][0-9]{0,18}$/)
+            .optional(),
+          line: z.number().int().min(2).max(512000).optional(),
+        }),
+      )
       .min(1)
       .max(250),
   })

@@ -1,5 +1,13 @@
 # 1More verification report
 
+## Place CSV import and codes · 2026-12-18
+
+- **CITY-12 · PASSED** — Admin `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts --workers=1 --timeout=65000`. Chromium covered shared upload, filled CSV download, malformed-header feedback, ten displayed rows out of twelve, duplicate status, reloadable preview and application.
+- **CITY-12 · PASSED** — API `npm run build:compile` and `npm run test:unit`. All 275 tests passed.
+- **CITY-12 · PASSED** — `node --import ./dist-tests/src/tests/setup.js scripts/smoke-city-catalogue.mjs lif_city12_test` against isolated PostGIS 16. Verified deterministic code backfill, duplicate and outside-city exclusion, code and ID matching, no-op import, stale version handling, applied preview retention and the existing publication workflow.
+- **CITY-12 · PASSED** — `npm run prisma:validate`, direct `npm run prisma:deploy`, inspected `prisma migrate diff`, `npm run prisma:push` and `npm run prisma:generate`. The configured `lif_test` database accepted the additive migration. Sync reported no further schema changes. Read-only verification found one place, one unique code `L1` for Ladyluck, and zero missing codes. [Neon connection reference](https://neon.com/faqs)
+- **CITY-12 · NOT RUN** — Hosted UI acceptance. Mobile UI is outside the import surface.
+
 ## Catalogue address display · 2026-12-18
 
 - **CITY-11 · PASSED** — Admin `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts --workers=1 --timeout=60000`. Two Chromium cases passed. The catalogue check covers a circular white-bordered image, the full address and the 8 px button gap.

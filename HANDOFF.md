@@ -2,6 +2,8 @@
 
 ## Current checkpoint
 
+- **Latest checkpoint:** CITY-12 added the shared uploader, filled sample download and reloadable import preview. Duplicate, invalid and stale rows are skipped. Explicit code and ID updates keep the same place identity. Backfill and schema sync ran against configured `lif_test`, with Ladyluck verified as `L1`. Hosted UI acceptance remains open. [Evidence](TEST_REPORT.md#place-csv-import-and-codes--2026-12-18)
+
 - **Latest checkpoint:** CITY-11 passed Chromium, API, PostGIS and Flutter checks. The push scope includes CITY-10 because it updates the same shared picker and geocode contract. Ladyluck's published address renders as `Ladyluck Barari, Bhagalpur` with the available fields. Use Add/Edit place, review and publication to update the address when complete source data is available. [Evidence](TEST_REPORT.md#catalogue-address-display--2026-12-18)
 
 - **Prior checkpoint:** CITY-10 passed local checks for the 50 m published-place radius, OSM precedence outside it, and locality or coordinate display during an outage. Existing coordinates remain the selected point. After rollout, verify a drag within 50 m of a published place and a drag beyond the radius in both clients. [Evidence](TEST_REPORT.md#dragged-pin-addresses--2026-12-18)

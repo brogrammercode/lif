@@ -13,7 +13,6 @@ import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { CatalogueMarkerIcon } from "../../components/ui/CatalogueMarkerIcon";
 import { CatalogPanel, TableLoading } from "../../components/ui/CatalogPanel";
-import { Dialog } from "../../components/ui/Dialog";
 import { Icon } from "../../components/ui/Icon";
 import { MapLocationDialog } from "../../components/ui/MapLocationField";
 import { EntityIdentityCopy } from "../../components/ui/VehicleIdentity";
@@ -46,7 +45,6 @@ type Action =
   | { type: "map"; cityId: string; view: MapView }
   | { type: "place"; draft: Draft | null }
   | { type: "suppress" | "approve" | "unapprove"; draft: Draft }
-  | { type: "preview"; batch: BatchPreview }
   | { type: "rollback"; release: Release }
   | { type: "decision"; report: Report; decision: "RESOLVED" | "REJECTED" };
 
@@ -76,6 +74,7 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
     Math.max(1, Number(params.get("city_page")) || 1),
   );
   const cityId = params.get("city") ?? "";
+  const batchId = tab === "Imports" ? params.get("batch") : null;
   const [page, setPage] = useState(1);
   const [action, setAction] = useState<Action | null>(null);
   const citiesPath = cataloguePath + `/cities?page=${cityPage}`;
@@ -135,17 +134,14 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
     await writeCatalogue(cityPath + path, data);
     saved();
   };
-  const openBatch = (id: string) => {
-    void save.run(
-      async () => {
-        const batch = await apiRequest<BatchPreview>(
-          cataloguePath + cityPath + `/imports/${id}`,
-        );
-        setAction({ type: "preview", batch });
-      },
-      () => {},
-    );
-  };
+  function openBatch(id: string) {
+    if (!city) return;
+    close();
+    const next = new URLSearchParams(params);
+    next.set("city", city.id);
+    next.set("batch", id);
+    setParams(next);
+  }
   const openPublish = () => {
     if (!city) return;
     void save.run(
@@ -185,6 +181,9 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
                     ? "Logo change waiting for publication"
                     : "Logo change waiting for review"}
                 </p>
+              )}
+              {row.code && (
+                <span className="text-xs text-muted">{row.code}</span>
               )}
             </EntityIdentityCopy>
           </div>
@@ -362,6 +361,25 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
         setAction({ type: "map", cityId: city.id, view });
       },
       () => {},
+    );
+  }
+
+  if (batchId) {
+    return (
+      <ImportPreview
+        key={`${cityId}/${batchId}`}
+        path={
+          cityPath ? `${cityPath}/imports/${encodeURIComponent(batchId)}` : null
+        }
+        cityName={city?.name}
+        unavailable={!loadingCities && !selected.loading && !city}
+        close={() => {
+          const next = new URLSearchParams(params);
+          next.delete("batch");
+          setParams(next);
+          list.refresh();
+        }}
+      />
     );
   }
 
@@ -560,19 +578,7 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
         <ImportEditor
           cityPath={cityPath}
           close={close}
-          preview={(batch) => {
-            list.refresh();
-            setAction({ type: "preview", batch });
-          }}
-        />
-      )}
-      {action?.type === "preview" && (
-        <ImportPreview
-          key={action.batch.id}
-          batch={action.batch}
-          cityPath={cityPath}
-          close={close}
-          saved={saved}
+          preview={(batch) => openBatch(batch.id)}
         />
       )}
       {(action?.type === "approve" || action?.type === "unapprove") && (
@@ -647,73 +653,165 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
   );
 }
 
+const importStatus: Record<string, string> = {
+  READY: "New draft",
+  UPDATE: "Update draft",
+  DUPLICATE: "Duplicate · skipped",
+  UNCHANGED: "Unchanged · skipped",
+  OUTSIDE_CITY: "Outside city · skipped",
+  IDENTITY_NOT_FOUND: "Code or ID mismatch · skipped",
+  TARGET_CHANGED: "Place changed since upload · skipped",
+};
+
 function ImportPreview({
-  batch,
-  cityPath,
+  path,
+  cityName,
+  unavailable,
   close,
-  saved,
 }: {
-  batch: BatchPreview;
-  cityPath: string;
+  path: string | null;
+  cityName?: string;
+  unavailable: boolean;
   close: () => void;
-  saved: () => void;
 }) {
   const save = useAdminSave();
-  const ready = batch.checks.filter((row) => row.status === "READY").length;
+  const url = path ? cataloguePath + path : null;
+  const resource = useAdminResource<BatchPreview>(url);
+  const batch = resource.dataPath === url ? resource.data : null;
+  const summary = batch?.summary;
   return (
-    <Dialog
-      title="Import preview"
-      description={
-        batch.applied_at
-          ? "Drafts have been created."
-          : `${ready} ready · ${batch.checks.length - ready} skipped`
-      }
-      compact
-      busy={save.busy}
-      onClose={close}
-    >
-      <div className="trip-dialog-body">
-        {save.error && <InlineError message={save.error} />}
-        <ul className="divide-y divide-line">
-          {batch.checks.map((check) => (
-            <li
-              key={check.row}
-              className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2"
-            >
-              <span className="min-w-0 break-words">
-                <span className="mr-2 text-xs text-muted">{check.row}.</span>
-                {check.name}
-              </span>
-              <Badge tone={check.status === "READY" ? "active" : "warning"}>
-                {check.status === "READY"
-                  ? "Ready"
-                  : check.status === "DUPLICATE"
-                    ? "Duplicate"
-                    : "Outside city"}
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="dialog-footer">
+    <div className="personal-page">
+      <PageHeading
+        eyebrow="App / Places / Imports"
+        title="Import preview"
+        description={
+          batch?.applied_at
+            ? "Import applied. Changes are ready for review."
+            : "Review which rows will create or update place drafts."
+        }
+      >
         <Button variant="secondary" disabled={save.busy} onClick={close}>
-          Close
+          <Icon name="arrowLeft" size={16} />
+          Back to imports
         </Button>
-        {!batch.applied_at && (
+        {batch && summary && !batch.applied_at && (
           <Button
             busy={save.busy}
-            disabled={ready === 0}
+            disabled={summary.create + summary.update === 0 || resource.loading}
             onClick={() =>
               void save.run(
-                () => writeCatalogue(cityPath + `/imports/${batch.id}/apply`),
-                saved,
+                (signal) =>
+                  writeCatalogue(path + "/apply", undefined, "POST", {
+                    signal,
+                  }),
+                resource.refresh,
               )
             }
           >
-            Create drafts
+            Apply import
           </Button>
         )}
-      </div>
-    </Dialog>
+      </PageHeading>
+      <CatalogPanel
+        title="CSV rows"
+        description={cityName ?? "Selected city"}
+        busy={resource.loading || save.busy}
+      >
+        <div className="grid gap-3 px-4 pb-4 sm:px-6">
+          {(save.error || resource.error || unavailable) && (
+            <InlineError
+              message={
+                save.error ||
+                resource.error ||
+                "The import city could not be opened."
+              }
+            />
+          )}
+          {batch && summary ? (
+            <>
+              <div className="flex flex-wrap gap-2" aria-label="Import totals">
+                <Badge tone="inactive">{summary.total} rows</Badge>
+                <Badge tone="active">{summary.create} new</Badge>
+                <Badge tone="active">{summary.update} updates</Badge>
+                <Badge tone="inactive">{summary.skipped} skipped</Badge>
+                {summary.duplicates > 0 && (
+                  <Badge tone="warning">{summary.duplicates} duplicates</Badge>
+                )}
+              </div>
+              <ul
+                aria-label="CSV row preview"
+                className="divide-y divide-line border-y border-line"
+              >
+                {batch.checks.map((check) => (
+                  <li
+                    key={check.row}
+                    className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3"
+                  >
+                    <div className="min-w-0 flex-1 basis-52 break-words">
+                      <div className="flex flex-wrap items-baseline gap-x-2">
+                        <span className="text-xs text-muted">
+                          Line {check.row}
+                        </span>
+                        <strong className="text-sm font-medium">
+                          {check.name}
+                        </strong>
+                        {check.code && (
+                          <span className="text-xs text-muted">
+                            {check.code}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs leading-[18px] text-muted">
+                        {check.address}
+                      </p>
+                      <p className="text-xs leading-[18px] text-muted">
+                        {[
+                          check.category,
+                          check.locality,
+                          `${check.latitude}, ${check.longitude}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                      {(check.aliases.length > 0 ||
+                        check.external_id ||
+                        check.place_id) && (
+                        <p className="text-xs leading-[18px] text-muted">
+                          {[
+                            check.aliases.join(", "),
+                            check.external_id &&
+                              `Source ID ${check.external_id}`,
+                            check.place_id && `Place ID ${check.place_id}`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                    <Badge
+                      tone={
+                        check.status === "READY" || check.status === "UPDATE"
+                          ? "active"
+                          : "warning"
+                      }
+                    >
+                      {importStatus[check.status] ?? check.status}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+              {summary.total > batch.checks.length && (
+                <p className="text-xs text-muted">
+                  Showing first {batch.checks.length} rows ·{" "}
+                  {summary.total - batch.checks.length} more
+                </p>
+              )}
+            </>
+          ) : !resource.error && !unavailable ? (
+            <TableLoading label="Loading import preview" rows={3} />
+          ) : null}
+        </div>
+      </CatalogPanel>
+    </div>
   );
 }

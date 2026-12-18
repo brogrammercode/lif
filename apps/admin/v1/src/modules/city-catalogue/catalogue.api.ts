@@ -63,6 +63,7 @@ export type Place = {
 };
 export type Draft = {
   id: string;
+  code?: string;
   version: number;
   approved: boolean;
   suppressed: boolean;
@@ -79,7 +80,29 @@ export type Batch = {
   source: Source;
 };
 export type BatchPreview = Pick<Batch, "id" | "applied_at"> & {
-  checks: { row: number; name: string; status: string }[];
+  summary: {
+    total: number;
+    create: number;
+    update: number;
+    skipped: number;
+    duplicates: number;
+  };
+  checks: (Pick<
+    Place,
+    | "name"
+    | "category"
+    | "address"
+    | "locality"
+    | "aliases"
+    | "latitude"
+    | "longitude"
+    | "external_id"
+  > & {
+    row: number;
+    code?: string | null;
+    place_id?: string;
+    status: string;
+  })[];
 };
 export type Report = {
   id: string;
@@ -141,6 +164,12 @@ export function readPlacesCsv(text: string) {
     );
     const latitude = Number(row.latitude),
       longitude = Number(row.longitude);
+    const code = row.code?.toUpperCase();
+    const aliases =
+      row.aliases
+        ?.split("|")
+        .map((value) => value.trim())
+        .filter(Boolean) ?? [];
     const category =
       row.category?.toLowerCase() === "railway_station"
         ? "station"
@@ -151,6 +180,12 @@ export function readPlacesCsv(text: string) {
       !row.address ||
       !row.latitude ||
       !row.longitude ||
+      row.name.length > 120 ||
+      row.address.length > 250 ||
+      (row.locality?.length ?? 0) > 100 ||
+      (row.external_id?.length ?? 0) > 150 ||
+      aliases.length > 16 ||
+      aliases.some((value) => value.length > 120) ||
       !Number.isFinite(latitude) ||
       !Number.isFinite(longitude) ||
       Math.abs(latitude) > 90 ||
@@ -161,19 +196,29 @@ export function readPlacesCsv(text: string) {
       throw new Error(
         `Check the name, category, address and coordinates on CSV line ${line}.`,
       );
+    if (code && !/^L[1-9][0-9]{0,18}$/.test(code))
+      throw new Error(`Use a place code like L1 on CSV line ${line}.`);
+    if ((row.place_id?.length ?? 0) > 100)
+      throw new Error(`Use an existing place ID on CSV line ${line}.`);
     return {
+      line,
+      code: code || undefined,
+      place_id: row.place_id || undefined,
       external_id: row.external_id || undefined,
       name: row.name,
       category,
       address: row.address,
       locality: row.locality ?? "",
-      aliases:
-        row.aliases
-          ?.split("|")
-          .map((value) => value.trim())
-          .filter(Boolean) ?? [],
+      aliases,
       latitude,
       longitude,
     };
   });
 }
+
+export const placesSampleCsv =
+  [
+    "name,category,address,locality,latitude,longitude,aliases,external_id,code,place_id",
+    'Example Market,market,"12 Market Road, Barari, Bhagalpur, Bihar 812003",Barari,25.2450,86.9840,Demo Bazaar,sample-market,,',
+    'Example Clinic,hospital,"8 River Road, Barari, Bhagalpur, Bihar 812003",Barari,25.2460,86.9910,Demo Clinic,sample-clinic,,',
+  ].join("\r\n") + "\r\n";

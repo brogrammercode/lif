@@ -65,6 +65,31 @@ try {
   await client.query(
     migration.replace(/^BEGIN;\s*/, '').replace(/COMMIT;\s*$/, ''),
   );
+  await client.query(`
+    INSERT INTO catalogue_cities(id,slug,name,boundary) VALUES
+      ('1796999999900','legacy-code-fixture','Legacy city',ST_Multi(ST_MakeEnvelope(80,20,81,21,4326)));
+    INSERT INTO catalogue_places(id,city_id,data,geom,search_name)
+      VALUES ('1796999999902','1796999999900','{}',ST_SetSRID(ST_MakePoint(80.5,20.5),4326),''),
+             ('1796999999901','1796999999900','{}',ST_SetSRID(ST_MakePoint(80.5,20.5),4326),'');
+  `);
+  const codeMigration = await readFile(
+    new URL(
+      '../prisma/migrations/202612180001_catalogue_place_codes/migration.sql',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  await client.query(
+    codeMigration.replace(/^BEGIN;\s*/, '').replace(/COMMIT;\s*$/, ''),
+  );
+  assert.deepEqual(
+    (
+      await client.query(
+        "SELECT code FROM catalogue_places WHERE city_id='1796999999900' ORDER BY id",
+      )
+    ).rows,
+    [{ code: 'L1' }, { code: 'L2' }],
+  );
   const db = {
     query: client.query.bind(client),
     transaction: (work) => work(db),
@@ -196,18 +221,109 @@ try {
           latitude: 20,
           longitude: 85,
         },
+        {
+          name: 'Fixture Clinic',
+          category: 'hospital',
+          address: 'Market Road',
+          latitude: 25.2103,
+          longitude: 86.91,
+        },
       ],
     }),
   );
   assert.deepEqual(
     staged.checks.map((row) => row.status),
-    ['READY', 'OUTSIDE_CITY'],
+    ['READY', 'OUTSIDE_CITY', 'DUPLICATE'],
   );
   assert.equal((await repo.applyImport(actor, city.id, staged.id)).created, 1);
+  assert.deepEqual((await repo.previewImport(city.id, staged.id)).summary, {
+    total: 3,
+    create: 1,
+    update: 0,
+    skipped: 2,
+    duplicates: 1,
+  });
   assert.equal(
     (await repo.applyImport(actor, city.id, staged.id)).replayed,
     true,
   );
+  const clinic = (await repo.list(city.id, 'places', 1)).rows.find(
+    (row) => row.data.name === 'Fixture Clinic',
+  );
+  assert.ok(clinic?.code);
+  const clinicRow = {
+    name: 'Fixture Clinic',
+    category: 'hospital',
+    address: 'Market Road, updated',
+    latitude: 25.21,
+    longitude: 86.91,
+    code: clinic.code,
+  };
+  const update = await repo.stage(
+    actor,
+    city.id,
+    importInput.parse({
+      source: { name: '1More field survey' },
+      rows: [
+        { ...clinicRow, place_id: draft.id },
+        { ...clinicRow, place_id: clinic.id },
+        ...Array.from({ length: 10 }, () => clinicRow),
+      ],
+    }),
+  );
+  assert.equal(update.checks.length, 10);
+  assert.deepEqual(
+    update.checks.slice(0, 3).map((check) => check.status),
+    ['IDENTITY_NOT_FOUND', 'UPDATE', 'DUPLICATE'],
+  );
+  assert.deepEqual(update.summary, {
+    total: 12,
+    create: 0,
+    update: 1,
+    skipped: 11,
+    duplicates: 10,
+  });
+  assert.equal((await repo.applyImport(actor, city.id, update.id)).updated, 1);
+  const editedClinic = (await repo.list(city.id, 'places', 1)).rows.find(
+    (row) => row.id === clinic.id,
+  );
+  assert.equal(editedClinic.code, clinic.code);
+  assert.equal(editedClinic.data.address, clinicRow.address);
+  const unchanged = await repo.stage(
+    actor,
+    city.id,
+    importInput.parse({
+      source: { name: '1More field survey' },
+      rows: [clinicRow],
+    }),
+  );
+  assert.equal(unchanged.checks[0].status, 'UNCHANGED');
+  assert.equal(
+    (await repo.applyImport(actor, city.id, unchanged.id)).skipped,
+    1,
+  );
+  const planned = await repo.stage(
+    actor,
+    city.id,
+    importInput.parse({
+      source: { name: '1More field survey' },
+      rows: [{ ...clinicRow, address: 'CSV correction awaiting apply' }],
+    }),
+  );
+  await repo.writePlace(
+    actor,
+    city.id,
+    {
+      ...editedClinic.data,
+      address: 'Operator correction after stage',
+    },
+    { id: clinic.id, version: editedClinic.version },
+  );
+  assert.equal(
+    (await repo.previewImport(city.id, planned.id)).checks[0].status,
+    'TARGET_CHANGED',
+  );
+  assert.equal((await repo.applyImport(actor, city.id, planned.id)).updated, 0);
   const approved = await repo.review(
     actor,
     city.id,

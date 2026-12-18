@@ -19,13 +19,19 @@ import type {
   CatalogueReference,
   searchQuery,
   viewportQuery,
-  importInput,
   correctionInput,
   publishInput,
   rollbackInput,
 } from './dto/catalogue.dto.js';
 import * as sql from './sql/catalogue.sql.js';
 import { catalogueAddress } from './catalogue-address.js';
+import {
+  planCatalogueImport,
+  type ImportCandidate,
+  type ImportInput,
+  type ImportMatch,
+  type ImportPreview,
+} from './catalogue-import.js';
 
 type CityVersion = {
   id: string;
@@ -39,7 +45,6 @@ type Draft = {
   approved: boolean;
   data: PlaceInput & { marker_icon_url?: string | null };
 };
-type ImportInput = z.output<typeof importInput>;
 type MeetingPoint = PlaceInput['meeting_points'][number];
 type PublicPlace = Omit<
   PlaceInput,
@@ -291,7 +296,7 @@ export class CityCatalogueRepository {
     page: number,
   ) {
     const queries = {
-      places: `SELECT p.id,p.version,p.approved,p.data,c.name AS city_name,(s.place_id IS NOT NULL) AS suppressed,
+      places: `SELECT p.id,p.code,p.version,p.approved,p.data,c.name AS city_name,(s.place_id IS NOT NULL) AS suppressed,
           CASE WHEN p.approved AND r.data=p.data THEN 'LIVE'
                WHEN p.approved THEN 'READY_TO_PUBLISH'
                WHEN r.place_id IS NOT NULL THEN 'CHANGES_PENDING'
@@ -477,20 +482,31 @@ export class CityCatalogueRepository {
       const digest = createHash('sha256')
         .update(JSON.stringify(batch))
         .digest('hex');
-      const candidates = batch.rows.map((place) => ({
+      const candidates: ImportCandidate[] = batch.rows.map((place) => ({
         ...place,
         source: batch.source,
         meeting_points: [],
       }));
-      const checks = await this.candidateChecks(tx, city, candidates);
-      const { rows } = await tx.query<{ id: string; applied_at: Date | null }>(
+      const matches = await this.importMatches(tx, city, candidates);
+      const { rows } = await tx.query<{
+        id: string;
+        applied_at: Date | null;
+        result: ImportPreview | null;
+        candidates: ImportCandidate[];
+      }>(
         `INSERT INTO catalogue_imports(city_id,digest,source,candidates) VALUES($1,$2,$3::jsonb,$4::jsonb)
-         ON CONFLICT(city_id,digest) DO UPDATE SET digest=EXCLUDED.digest RETURNING id,applied_at`,
+         ON CONFLICT(city_id,digest) DO UPDATE SET digest=EXCLUDED.digest
+         RETURNING id,applied_at,result,candidates`,
         [
           city,
           digest,
           JSON.stringify(batch.source),
-          JSON.stringify(candidates),
+          JSON.stringify(
+            candidates.map((candidate, index) => ({
+              ...candidate,
+              target_version: matches[index]?.target_version ?? null,
+            })),
+          ),
         ],
       );
       await this.audit(
@@ -501,7 +517,13 @@ export class CityCatalogueRepository {
         'STAGE_CATALOGUE_IMPORT',
         { rows: candidates.length },
       );
-      return { ...rows[0]!, checks };
+      const staged = rows[0]!;
+      return {
+        id: staged.id,
+        applied_at: staged.applied_at,
+        ...(staged.result ??
+          planCatalogueImport(staged.candidates, matches).preview),
+      };
     });
   }
 
@@ -511,7 +533,11 @@ export class CityCatalogueRepository {
       return {
         id,
         applied_at: batch.applied_at,
-        checks: await this.candidateChecks(tx, city, batch.candidates),
+        ...(batch.result ??
+          planCatalogueImport(
+            batch.candidates,
+            await this.importMatches(tx, city, batch.candidates),
+          ).preview),
       };
     }, 'REPEATABLE READ');
   }
@@ -520,44 +546,49 @@ export class CityCatalogueRepository {
     return this.mutate(actor, city, async (tx) => {
       const batch = await this.batch(tx, city, id);
       if (batch.applied_at) return { id, replayed: true };
-      const checks = await this.candidateChecks(tx, city, batch.candidates);
-      const ready = batch.candidates.filter(
-        (_, i) => checks[i]?.status === 'READY',
+      const { inserts, updates, preview } = planCatalogueImport(
+        batch.candidates,
+        await this.importMatches(tx, city, batch.candidates),
       );
-      if (!ready.length)
-        throw new AppError(
-          422,
-          'CATALOGUE_IMPORT_EMPTY',
-          'The import has no valid new places.',
-        );
-      await tx.query(
-        `INSERT INTO catalogue_places(city_id,data,geom,search_name)
-         SELECT $1,row.data,${sql.pointSql("(row.data->>'longitude')", "(row.data->>'latitude')")},row.search
-         FROM jsonb_to_recordset($2::jsonb) AS row(data jsonb,search text)`,
-        [
+      if (inserts.length)
+        await tx.query(sql.importPlaces, [
           city,
           JSON.stringify(
-            ready.map((data) => ({ data, search: searchName(data) })),
+            inserts.map((data) => ({ data, search: searchName(data) })),
           ),
-        ],
-      );
+        ]);
+      if (updates.length)
+        await tx.query(sql.updateImportedPlaces, [
+          city,
+          JSON.stringify(
+            updates.map(({ id: placeId, data }) => ({
+              id: placeId,
+              data,
+              search: searchName(data),
+            })),
+          ),
+        ]);
+      const result = {
+        created: inserts.length,
+        updated: updates.length,
+        skipped: preview.summary.skipped,
+      };
       await tx.query(
-        'UPDATE catalogue_imports SET applied_at=clock_timestamp() WHERE id=$1',
-        [id],
+        'UPDATE catalogue_imports SET applied_at=clock_timestamp(),result=$2::jsonb WHERE id=$1',
+        [id, JSON.stringify(preview)],
       );
-      await this.bump(tx, city);
+      if (inserts.length || updates.length) await this.bump(tx, city);
       await this.audit(
         tx,
         actor,
         id,
         'CatalogueImport',
         'APPLY_CATALOGUE_IMPORT',
-        { created: ready.length, skipped: checks.length - ready.length },
+        result,
       );
       return {
         id,
-        created: ready.length,
-        skipped: checks.length - ready.length,
+        ...result,
       };
     });
   }
@@ -764,8 +795,12 @@ export class CityCatalogueRepository {
   private async batch(tx: SqlClient, city: string, id: string) {
     const {
       rows: [batch],
-    } = await tx.query<{ candidates: PlaceInput[]; applied_at: Date | null }>(
-      'SELECT candidates,applied_at FROM catalogue_imports WHERE city_id=$1 AND id=$2',
+    } = await tx.query<{
+      candidates: ImportCandidate[];
+      applied_at: Date | null;
+      result: ImportPreview | null;
+    }>(
+      'SELECT candidates,applied_at,result FROM catalogue_imports WHERE city_id=$1 AND id=$2',
       [city, id],
     );
     if (!batch) throw missing();
@@ -787,49 +822,26 @@ export class CityCatalogueRepository {
         'Place and meeting points must be inside this city.',
       );
   }
-  private async candidateChecks(
+  private async importMatches(
     tx: SqlClient,
     city: string,
-    data: PlaceInput[],
+    data: ImportCandidate[],
   ) {
-    const seen = new Set<string>();
-    const { rows } = await tx.query<{ inside: boolean; duplicate: boolean }>(
-      `SELECT ST_Covers(c.boundary,${sql.pointSql('r.longitude', 'r.latitude')}) AS inside,
-        EXISTS (SELECT 1 FROM catalogue_places p WHERE p.city_id=c.id AND (
-         (r.external_id IS NOT NULL AND p.data->>'external_id'=r.external_id AND p.data->'source'->>'name'=r.source_name)
-         OR (lower(p.data->>'name')=r.name AND ST_DWithin(p.geom::geography,${sql.pointSql('r.longitude', 'r.latitude')}::geography,100))
-        )) AS duplicate
-       FROM catalogue_cities c CROSS JOIN ROWS FROM(jsonb_to_recordset($2::jsonb)
-         AS (longitude float8,latitude float8,name text,external_id text,source_name text))
-         WITH ORDINALITY AS r(longitude,latitude,name,external_id,source_name,ordinal)
-       WHERE c.id=$1 ORDER BY r.ordinal`,
-      [
-        city,
-        JSON.stringify(
-          data.map((p) => ({
-            ...p,
-            name: p.name.toLowerCase(),
-            source_name: p.source.name,
-          })),
-        ),
-      ],
-    );
-    return data.map((p, i) => {
-      const key = p.external_id
-        ? `external:${p.source.name}:${p.external_id}`
-        : [
-            normalizePlaceName(p.name),
-            p.latitude.toFixed(4),
-            p.longitude.toFixed(4),
-          ].join('/');
-      const status = !rows[i]?.inside
-        ? 'OUTSIDE_CITY'
-        : rows[i]?.duplicate || seen.has(key)
-          ? 'DUPLICATE'
-          : 'READY';
-      seen.add(key);
-      return { row: i + 1, name: p.name, status };
-    });
+    const { rows } = await tx.query<ImportMatch>(sql.importMatches, [
+      city,
+      JSON.stringify(
+        data.map((p) => ({
+          latitude: p.latitude,
+          longitude: p.longitude,
+          name: p.name.toLowerCase(),
+          external_id: p.external_id,
+          source_name: p.source.name,
+          place_id: p.place_id,
+          code: p.code,
+        })),
+      ),
+    ]);
+    return rows;
   }
   private async activate(
     tx: SqlClient,
