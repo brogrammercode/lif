@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { config } from '../../core/config.js';
 import type { z } from 'zod';
 import { AppError } from '../../core/error.js';
 import {
@@ -24,6 +25,7 @@ import type {
   rollbackInput,
 } from './dto/catalogue.dto.js';
 import * as sql from './sql/catalogue.sql.js';
+import { catalogueAddress } from './catalogue-address.js';
 
 type CityVersion = {
   id: string;
@@ -47,6 +49,7 @@ type PublicRow = {
   id: string;
   city_id: string;
   release_id: string;
+  city_name?: string;
   place: PublicPlace;
   meeting_points: Omit<MeetingPoint, 'evidence'>[];
 };
@@ -109,7 +112,11 @@ export class CityCatalogueRepository {
       normalized,
       query.limit,
     ]);
-    return rows.map(({ place, ...row }) => ({ ...row, ...place }));
+    return rows.map(({ place, city_name, ...row }) => ({
+      ...row,
+      ...place,
+      display_address: catalogueAddress(place, city_name),
+    }));
   }
 
   async viewport(query: z.output<typeof viewportQuery>) {
@@ -118,6 +125,10 @@ export class CityCatalogueRepository {
       latitude: number;
       longitude: number;
       attribution: string;
+      city_name?: string;
+      name: string;
+      address: string;
+      locality?: string;
     }>(sql.viewportPublished, [
       query.west,
       query.south,
@@ -128,12 +139,18 @@ export class CityCatalogueRepository {
     return {
       type: 'FeatureCollection',
       attributions: [...new Set(rows.map((r) => r.attribution))],
-      features: rows.map(({ latitude, longitude, id, ...properties }) => ({
-        type: 'Feature',
-        id,
-        geometry: { type: 'Point', coordinates: [longitude, latitude] },
-        properties: { id, ...properties },
-      })),
+      features: rows.map(
+        ({ latitude, longitude, id, city_name, ...properties }) => ({
+          type: 'Feature',
+          id,
+          geometry: { type: 'Point', coordinates: [longitude, latitude] },
+          properties: {
+            id,
+            ...properties,
+            display_address: catalogueAddress(properties, city_name),
+          },
+        }),
+      ),
     };
   }
 
@@ -155,14 +172,18 @@ export class CityCatalogueRepository {
       limit,
       normalized.split(' ').map((term) => `%${term}%`),
     ]);
-    return rows.map(({ place, ...row }) => ({
-      ...row,
-      ...place,
-      catalogue_place_id: row.id,
-      lat: String(place.latitude),
-      lon: String(place.longitude),
-      display_name: [place.name, place.address].filter(Boolean).join(', '),
-    }));
+    return rows.map(({ place, city_name, ...row }) => {
+      const address = catalogueAddress(place, city_name);
+      return {
+        ...row,
+        ...place,
+        catalogue_place_id: row.id,
+        lat: String(place.latitude),
+        lon: String(place.longitude),
+        display_name: address,
+        display_address: address,
+      };
+    });
   }
 
   async reverseLocation(latitude: number, longitude: number) {
@@ -171,21 +192,34 @@ export class CityCatalogueRepository {
     } = await this.db.query<{
       name: string;
       address: string;
-    }>(sql.reversePublishedLocation, [latitude, longitude]);
+      locality?: string;
+      city_name?: string;
+    }>(sql.reversePublishedLocation, [
+      latitude,
+      longitude,
+      config.geocode.catalogueRadiusMeters,
+    ]);
     if (!place) return null;
+    const { city_name, ...location } = place;
+    const address = catalogueAddress(place, city_name);
     return {
-      ...place,
+      ...location,
       lat: String(latitude),
       lon: String(longitude),
-      display_name: [place.name, place.address].filter(Boolean).join(', '),
+      display_name: address,
+      display_address: address,
     };
   }
 
   async detail(id: string, db: SqlClient = this.db) {
     const item = (await db.query<PublicRow>(sql.detailPublished, [id])).rows[0];
     if (!item) throw missing();
-    const { place, ...refs } = item;
-    return { ...refs, ...place };
+    const { place, city_name, ...refs } = item;
+    return {
+      ...refs,
+      ...place,
+      display_address: catalogueAddress(place, city_name),
+    };
   }
 
   async endpoint(
@@ -209,7 +243,10 @@ export class CityCatalogueRepository {
       throw invalidPoint();
     const name = point ? `${item.name} · ${point.name}` : item.name;
     return {
-      address: `${name}, ${item.address}`.slice(0, 300),
+      address: (point
+        ? `${point.name} · ${item.display_address}`
+        : item.display_address
+      ).slice(0, 300),
       latitude: point?.latitude ?? item.latitude,
       longitude: point?.longitude ?? item.longitude,
       catalogue: ref,
@@ -254,7 +291,7 @@ export class CityCatalogueRepository {
     page: number,
   ) {
     const queries = {
-      places: `SELECT p.id,p.version,p.approved,p.data,(s.place_id IS NOT NULL) AS suppressed,
+      places: `SELECT p.id,p.version,p.approved,p.data,c.name AS city_name,(s.place_id IS NOT NULL) AS suppressed,
           CASE WHEN p.approved AND r.data=p.data THEN 'LIVE'
                WHEN p.approved THEN 'READY_TO_PUBLISH'
                WHEN r.place_id IS NOT NULL THEN 'CHANGES_PENDING'
@@ -271,7 +308,20 @@ export class CityCatalogueRepository {
       corrections:
         "SELECT c.id,c.place_id,c.message,c.decision,c.created_at,p.data->>'name' AS place_name FROM catalogue_corrections c JOIN catalogue_places p ON p.id=c.place_id WHERE p.city_id=$1 ORDER BY c.decision IS NOT NULL,c.created_at DESC,c.id DESC",
     };
-    return this.page(queries[surface] + ' LIMIT $2 OFFSET $3', [city], page);
+    const result = await this.page(
+      queries[surface] + ' LIMIT $2 OFFSET $3',
+      [city],
+      page,
+    );
+    if (surface !== 'places') return result;
+    return {
+      ...result,
+      rows: result.rows.map(({ city_name, data, ...row }) => ({
+        ...row,
+        data,
+        display_address: catalogueAddress(data, city_name),
+      })),
+    };
   }
   private async page(statement: string, params: unknown[], page: number) {
     const { rows } = await this.db.query(statement, [

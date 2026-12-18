@@ -773,7 +773,9 @@ class HomePageState extends State<HomePage>
           return;
         }
         final displayName = data['display_name'] ?? '';
-        final shortName = displayName.split(',').first.trim();
+        final shortName = data['address_level'] == 'coordinates'
+            ? displayName.trim()
+            : displayName.split(',').first.trim();
         if (shortName.isEmpty) return;
 
         _isProgrammaticTextChange = true;
@@ -1359,7 +1361,7 @@ class HomePageState extends State<HomePage>
       _scheduleMapDataSync();
     }
     _routeSettleTimer?.cancel();
-    _routeSettleTimer = Timer(const Duration(seconds: 3), () async {
+    _routeSettleTimer = Timer(const Duration(milliseconds: 800), () async {
       final center = _pendingMapCenter;
       if (center == null || !mounted) return;
       final settledField =
@@ -1876,6 +1878,8 @@ class HomePageState extends State<HomePage>
                               '${pinDetails?['display_name'] ?? _searchControllerFor(selectedField).text}',
                           markerIcon: pinDetails?['marker_icon_url'],
                           category: pinDetails?['category'],
+                          addressLevel: pinDetails?['address_level'],
+                          attribution: pinDetails?['attribution'],
                         ),
                       if (_suggestions.isEmpty &&
                           !_isFetchingSuggestions &&

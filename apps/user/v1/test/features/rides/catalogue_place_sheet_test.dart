@@ -11,6 +11,42 @@ import 'package:user/features/city_catalogue/city_catalogue_repository.dart';
 
 void main() {
   testWidgets(
+    'pin details label approximate locality and keep plain coordinates readable',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: MapPinDetails(
+              point: LatLng(25.245, 86.984),
+              title: 'Barari',
+              address: 'Bhagalpur, Bihar',
+              addressLevel: 'locality',
+              attribution: 'GeoNames',
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.text('Approximate area · Bhagalpur, Bihar · GeoNames'),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: MapPinDetails(
+              point: LatLng(0, 0),
+              title: '0.000000, 0.000000',
+              address: '0.000000, 0.000000',
+              addressLevel: 'coordinates',
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Pinned location'), findsOneWidget);
+      expect(find.text('0.000000, 0.000000'), findsOneWidget);
+    },
+  );
+  testWidgets(
     'pin details show the selected address and exact displayed coordinates',
     (tester) async {
       await tester.pumpWidget(

@@ -37,6 +37,7 @@ export function TextField({
   min,
   max,
   step,
+  hint,
 }: {
   label: string;
   value: string;
@@ -46,10 +47,11 @@ export function TextField({
   min?: number;
   max?: number;
   step?: number;
+  hint?: string;
 }) {
   const id = useId();
   return (
-    <Field id={id} label={label}>
+    <Field id={id} label={label} hint={hint}>
       <input
         id={id}
         className="field"
@@ -424,6 +426,7 @@ export function PlaceEditor({
           label="Address"
           value={data.address}
           change={(text) => set("address", text)}
+          hint="Include the street or area, city, state and PIN code."
         />
         <TextField
           label="Alternate names (separate with |)"

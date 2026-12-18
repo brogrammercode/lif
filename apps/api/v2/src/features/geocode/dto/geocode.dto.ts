@@ -22,6 +22,7 @@ export const search_schema = z
 export const reverse_schema = z.object({
   latitude: latitude_schema,
   longitude: longitude_schema,
+  pin: z.literal('true').optional(),
 });
 export const route_schema = z.object({
   from_latitude: latitude_schema,

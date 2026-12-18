@@ -232,6 +232,8 @@ class _PickerState extends State<PlacePickerPage> {
                       : '${_selected['address'] ?? ''}',
                   markerIcon: _selected['marker_icon_url'],
                   category: _selected['category'],
+                  addressLevel: _selected['address_level'],
+                  attribution: _selected['attribution'],
                 )
               else
                 const MapLocationCopy(

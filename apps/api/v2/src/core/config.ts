@@ -127,11 +127,13 @@ if (!parsed_config.success) {
 const geocode: {
   primary: string;
   routing: string;
+  catalogueRadiusMeters: number;
   fallback?: string;
   autocomplete?: string;
 } = {
   primary: 'https://nominatim.openstreetmap.org',
   routing: 'https://router.project-osrm.org',
+  catalogueRadiusMeters: 50,
 };
 
 export const config = { ...parsed_config.data, geocode };

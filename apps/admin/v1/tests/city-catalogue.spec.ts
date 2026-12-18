@@ -130,12 +130,20 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
     if (path === base) return reply({ rows: [city], has_more: false });
     if (path === `${base}/${cityId}`)
       return reply({ ...city, bounds: [86.95, 25.24, 87.04, 25.28] });
-    if (path.endsWith("/geocode/reverse"))
+    if (path.endsWith("/geocode/reverse")) {
+      expect(url.searchParams.get("pin")).toBe("true");
+      const approximate = Number(url.searchParams.get("latitude")) > 25.255;
       return reply({
-        display_name: "Address at current pin, Pilot City",
+        display_name: approximate
+          ? "Barari, Bhagalpur, Bihar"
+          : "Address at current pin, Pilot City",
+        ...(approximate
+          ? { address_level: "locality", attribution: "GeoNames" }
+          : {}),
         lat: url.searchParams.get("latitude"),
         lon: url.searchParams.get("longitude"),
       });
+    }
     if (path === `${base}/${cityId}/places` && request.method() === "POST") {
       placePayload = request.postDataJSON();
       return reply({ id: placeId });
@@ -154,8 +162,11 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
                 ? "READY_TO_PUBLISH"
                 : "DRAFT",
             marker_icon_pending: Boolean(placePayload) && !published,
+            display_address:
+              "Pilot Railway Station Station Road, Pilot City, Bihar 812003",
             data: {
               name: "Pilot Railway Station",
+              address: "Station Road, Pilot City, Bihar 812003",
               locality: "City centre",
               meeting_points: [],
               marker_icon_url: placePayload ? markerIconUrl : null,
@@ -377,6 +388,22 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   });
   expect(placePayload?.meeting_points[0]?.longitude).toBeGreaterThan(87.0107);
   await page.setViewportSize({ width: 1120, height: 760 });
+  const placeRow = page.getByRole("listitem").filter({
+    hasText: "Pilot Railway Station Station Road, Pilot City, Bihar 812003",
+  });
+  await expect(placeRow).toBeVisible();
+  await expect(placeRow.locator("img")).toHaveClass(/rounded-full/);
+  await expect(placeRow.locator("img")).toHaveCSS("border-top-width", "2px");
+  await expect(placeRow.locator("img")).toHaveCSS(
+    "border-top-color",
+    "rgb(255, 255, 255)",
+  );
+  const mapButton = page.getByRole("button", { name: "Map", exact: true });
+  const addPlaceButton = page.getByRole("button", { name: "Add place" });
+  await expect(mapButton.locator("..")).toContainText("Add place");
+  const mapBox = await mapButton.boundingBox();
+  const addPlaceBox = await addPlaceButton.boundingBox();
+  expect(addPlaceBox!.x - mapBox!.x - mapBox!.width).toBe(8);
   await page
     .getByRole("button", { name: "Actions for Pilot Railway Station" })
     .click();
@@ -411,9 +438,12 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   await expect(
     page.getByText("Logo change waiting for publication"),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Explore map" }).click();
+  await page.getByRole("button", { name: "Map", exact: true }).click();
   const explorer = page.getByRole("dialog", { name: "Pilot City map" });
   await expect(explorer.getByRole("searchbox")).toBeVisible();
+  await expect(
+    explorer.getByText("Approximate area · Bhagalpur, Bihar · GeoNames"),
+  ).toBeVisible();
   await expect(
     explorer.getByRole("button", { name: "Confirm location" }),
   ).toHaveCount(0);

@@ -17,7 +17,7 @@ export const cityAt = `SELECT id,slug,name,active_release_id AS release_id,publi
     AND ${coversPoint('boundary', '$2', '$1')}
   ORDER BY ST_Area(boundary),id LIMIT 1`;
 
-const publicFields = `p.place_id AS id,p.city_id,p.release_id,
+const publicFields = `p.place_id AS id,p.city_id,p.release_id,c.name AS city_name,
   p.data - 'source' - 'meeting_points' - 'external_id' ||
     jsonb_build_object('attribution',p.data->'source'->>'attribution') AS place`;
 const verifiedPickup =
@@ -43,16 +43,24 @@ export const searchPublishedLocations = `WITH candidates AS (
   WHERE ${available}
   ORDER BY exact_rank, similarity DESC, distance NULLS LAST,p.place_id
   LIMIT $5
-) SELECT ${publicFields}, ${verifiedPickup} FROM matches p
+) SELECT ${publicFields}, ${verifiedPickup} FROM matches p JOIN catalogue_cities c ON c.id=p.city_id
   ORDER BY exact_rank, similarity DESC, distance NULLS LAST,p.place_id`;
 
-export const reversePublishedLocation = `SELECT p.place_id AS catalogue_place_id,p.release_id,
+export const reversePublishedLocation = `WITH anchor AS (
+  SELECT ${pointSql('$2', '$1')} AS point, $3::float8 / 110000 AS latitude_pad,
+    LEAST(180.0, $3::float8 / (110000 * GREATEST(0.00000001,
+      cos(radians(LEAST(90.0, abs($1::float8) + $3::float8 / 110000)))))) AS longitude_pad
+)
+SELECT p.place_id AS catalogue_place_id,p.release_id,
+  c.name AS city_name,p.data->>'locality' AS locality,
   p.data->>'name' AS name,p.data->>'address' AS address,p.data->>'category' AS category,
   p.data->>'marker_icon_url' AS marker_icon_url,p.data->'source'->>'attribution' AS attribution
-  ${published} WHERE ${available}
-    AND ST_DWithin(p.geom,${pointSql('$2', '$1')},0.00006)
-    AND ST_DWithin(p.geom::geography,${pointSql('$2', '$1')}::geography,7)
-  ORDER BY p.geom <-> ${pointSql('$2', '$1')},p.place_id LIMIT 1`;
+  ${published} CROSS JOIN anchor a WHERE ${available}
+    AND (p.geom && ST_Expand(a.point,a.longitude_pad,a.latitude_pad)
+      OR ($2::float8 + a.longitude_pad >= 180 AND p.geom && ST_Expand(ST_Translate(a.point,-360,0),a.longitude_pad,a.latitude_pad))
+      OR ($2::float8 - a.longitude_pad <= -180 AND p.geom && ST_Expand(ST_Translate(a.point,360,0),a.longitude_pad,a.latitude_pad)))
+    AND ST_DWithin(p.geom::geography,a.point::geography,$3)
+  ORDER BY ST_Distance(p.geom::geography,a.point::geography),p.place_id LIMIT 1`;
 
 export const searchPublished = `SELECT ${publicFields}, ${verifiedPickup}
   ${published} WHERE p.city_id=COALESCE($1::text,(
@@ -67,6 +75,7 @@ export const searchPublished = `SELECT ${publicFields}, ${verifiedPickup}
   LIMIT $6`;
 
 export const viewportPublished = `SELECT p.place_id AS id,p.city_id,p.release_id,
+  c.name AS city_name,p.data->>'locality' AS locality,
   p.data->>'name' AS name,p.data->>'category' AS category,
   p.data->>'address' AS address,
   p.data->>'marker_icon_url' AS marker_icon_url,

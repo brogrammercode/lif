@@ -2,7 +2,11 @@
 
 ## Current checkpoint
 
-- **Latest work:** CITY-09 adds the shared map explorer, vehicle-style result typography, selected pin details, full-bleed photo framing and bounded catalogue SQL. [Admin, API, Flutter and isolated PostGIS checks](TEST_REPORT.md#map-explorer-and-pin-details--2026-12-18) passed. Local worktree changes are based on `7cb2a31`. Physical-device and hosted acceptance remain open.
+- **Latest checkpoint:** CITY-11 passed Chromium, API, PostGIS and Flutter checks. The push scope includes CITY-10 because it updates the same shared picker and geocode contract. Ladyluck's published address renders as `Ladyluck Barari, Bhagalpur` with the available fields. Use Add/Edit place, review and publication to update the address when complete source data is available. [Evidence](TEST_REPORT.md#catalogue-address-display--2026-12-18)
+
+- **Prior checkpoint:** CITY-10 passed local checks for the 50 m published-place radius, OSM precedence outside it, and locality or coordinate display during an outage. Existing coordinates remain the selected point. After rollout, verify a drag within 50 m of a published place and a drag beyond the radius in both clients. [Evidence](TEST_REPORT.md#dragged-pin-addresses--2026-12-18)
+
+- **Prior work:** CITY-09 adds the shared map explorer, vehicle-style result typography, selected pin details, full-bleed photo framing and bounded catalogue SQL. [Admin, API, Flutter and isolated PostGIS checks](TEST_REPORT.md#map-explorer-and-pin-details--2026-12-18) passed.
 
 - **Latest work:** CITY-08. Published Ladyluck's approved WebP logo in Bhagalpur release `1797598107899`. Search and the zoom-4 viewport returned the live asset after commit. The catalogue now displays publication and logo-pending states with a direct publish action. [Configured DB, API, Chromium and isolated PostGIS checks](TEST_REPORT.md#catalogue-logo-publication--2026-12-18) passed. Signed-in device rendering remains open.
 

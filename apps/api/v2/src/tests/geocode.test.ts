@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, it, mock } from 'node:test';
 import { AppError } from '../core/error.js';
 import { config } from '../core/config.js';
+import { catalogueAddress } from '../features/city_catalogue/catalogue-address.js';
 import { GeocodeService } from '../features/geocode/geocode.service.js';
 import { GeocodeController } from '../features/geocode/geocode.controller.js';
 import type { CityCatalogueRepository } from '../features/city_catalogue/city-catalogue.repository.js';
@@ -10,6 +11,33 @@ import {
   route_schema,
 } from '../features/geocode/dto/geocode.dto.js';
 const { driving_route, reverse_geocode, search_places } = new GeocodeService();
+
+it('formats a curated address once, preserving its components and PIN', () => {
+  assert.equal(
+    catalogueAddress(
+      {
+        name: 'Lady Luck',
+        address: 'Barari, Bhagalpur, Bihar, 812003',
+      },
+      'Bhagalpur',
+    ),
+    'Lady Luck Barari, Bhagalpur, Bihar 812003',
+  );
+  assert.equal(
+    catalogueAddress(
+      {
+        name: 'Lady Luck',
+        address: 'Lady Luck Barari, Bhagalpur, Bihar 812003',
+      },
+      'Bhagalpur',
+    ),
+    'Lady Luck Barari, Bhagalpur, Bihar 812003',
+  );
+  assert.equal(
+    catalogueAddress({ name: 'Lady Luck', address: 'Barari' }, 'Bhagalpur'),
+    'Lady Luck Barari, Bhagalpur',
+  );
+});
 
 const input = {
   from_latitude: 12.9,
@@ -230,6 +258,69 @@ it('distinguishes a missing reverse address from a provider failure', async () =
     reverse_geocode({ latitude: 0, longitude: 0 }),
     hasCode('GEOCODE_NOT_FOUND'),
   );
+});
+
+it('uses published pins first and preserves dragged coordinates for normal provider results', async () => {
+  const curated = { ...place, catalogue_place_id: 'published' };
+  const catalogue = {
+    reverseLocation: async (latitude: number) =>
+      latitude === 12.9 ? curated : null,
+  } as unknown as CityCatalogueRepository;
+  const fetch = respond(place);
+  const controller = new GeocodeController(new GeocodeService(), catalogue);
+  assert.deepEqual(
+    (
+      await controller.reverse(
+        { latitude: 12.9, longitude: 77.5, pin: 'true' },
+        account,
+      )
+    ).data,
+    curated,
+  );
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.deepEqual(
+    (
+      await controller.reverse(
+        { latitude: 12.9006, longitude: 77.5, pin: 'true' },
+        account,
+      )
+    ).data,
+    { ...place, lat: '12.9006' },
+  );
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+it('returns a labelled nearby locality during a provider outage and keeps bare coordinates where no locality matches', async () => {
+  const catalogue = {
+    reverseLocation: async () => null,
+    resolveCity: async () => null,
+  } as unknown as CityCatalogueRepository;
+  const fetch = mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response(null, { status: 403 }),
+  );
+  const controller = new GeocodeController(new GeocodeService(), catalogue);
+  const nearby = await controller.reverse(
+    { latitude: 25.245, longitude: 86.984, pin: 'true' },
+    account,
+  );
+  assert.match(nearby.data.display_name, /Bhagalpur.*Bihar/);
+  assert.ok('address_level' in nearby.data);
+  assert.equal(nearby.data.address_level, 'locality');
+  assert.equal(nearby.data.lat, '25.245');
+  assert.equal(nearby.data.lon, '86.984');
+  const away = await controller.reverse(
+    { latitude: 0, longitude: 0, pin: 'true' },
+    account,
+  );
+  assert.deepEqual(away.data, {
+    lat: '0',
+    lon: '0',
+    display_name: '0.000000, 0.000000',
+    address_level: 'coordinates',
+  });
+  assert.equal(fetch.mock.callCount(), 1);
 });
 
 it('shares concurrent reverse lookups and serves an exact cached address during a provider outage', async (t) => {

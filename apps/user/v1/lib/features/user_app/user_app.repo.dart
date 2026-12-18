@@ -413,7 +413,11 @@ class UserAppRepository {
     _data(
           await _client.getData(
             '/geocode/reverse',
-            queryParameters: {'latitude': latitude, 'longitude': longitude},
+            queryParameters: {
+              'latitude': latitude,
+              'longitude': longitude,
+              'pin': 'true',
+            },
           ),
         )
         as Map,

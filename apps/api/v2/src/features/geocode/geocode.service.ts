@@ -183,7 +183,9 @@ export class GeocodeService {
         !fallback ||
         new URL(fallback).origin === new URL(config.geocode.primary).origin ||
         !(error instanceof AppError) ||
-        error.error_code !== 'GEOCODE_PROVIDER_ERROR'
+        !['GEOCODE_PROVIDER_ERROR', 'GEOCODE_NOT_FOUND'].includes(
+          error.error_code,
+        )
       )
         throw error;
       return this.parseReverse(
@@ -196,7 +198,7 @@ export class GeocodeService {
     if (isAddressNotFound(body))
       throw new AppError(422, 'GEOCODE_NOT_FOUND', GEOCODE_NOT_FOUND_ERROR);
     const result = provider_place_schema.safeParse(body);
-    if (!result.success)
+    if (!result.success || !result.data.display_name.trim())
       throw new AppError(502, 'GEOCODE_PROVIDER_ERROR', GEOCODE_PROVIDER_ERROR);
     return result.data;
   }

@@ -17,22 +17,33 @@ type SearchResult = {
   display_name: string;
   name?: string;
   address?: string | object;
+  display_address?: string;
   attribution?: string;
   category?: string;
   marker_icon_url?: string | null;
+  address_level?: "locality" | "coordinates";
 };
 
 function locationCopy(result: SearchResult) {
+  if (result.address_level === "coordinates")
+    return { title: "Pinned location", detail: "" };
   const [label, ...parts] = (result.display_name ?? "").split(",");
+  const detail =
+    result.display_address?.trim() ||
+    (typeof result.address === "string" && result.address.trim()
+      ? result.address
+      : parts
+          .map((part) => part.trim())
+          .filter(Boolean)
+          .join(", "));
   return {
     title: result.name?.trim() || label?.trim() || "Selected location",
     detail:
-      typeof result.address === "string" && result.address.trim()
-        ? result.address
-        : parts
-            .map((part) => part.trim())
+      result.address_level === "locality"
+        ? ["Approximate area", detail, result.attribution]
             .filter(Boolean)
-            .join(", "),
+            .join(" · ")
+        : detail,
   };
 }
 
@@ -136,9 +147,9 @@ export function MapLocationDialog({
   const coordinates = new URLSearchParams({
     latitude: view.latitude.toFixed(6),
     longitude: view.longitude.toFixed(6),
+    pin: "true",
   }).toString();
-  const requestedPin =
-    canConfirm && !selection && view.zoom >= 12 ? coordinates : "";
+  const requestedPin = canConfirm && !selection ? coordinates : "";
   const settledPin = useDebouncedText(requestedPin);
   const reversePath =
     requestedPin && requestedPin === settledPin
@@ -262,9 +273,11 @@ export function MapLocationDialog({
               ...properties,
               lat: String(latitude),
               lon: String(longitude),
-              display_name: [properties.name, properties.address]
-                .filter(Boolean)
-                .join(", "),
+              display_name:
+                properties.display_address ??
+                [properties.name, properties.address]
+                  .filter(Boolean)
+                  .join(", "),
             });
           }}
           onMove={(next) => {
@@ -291,9 +304,7 @@ export function MapLocationDialog({
               />
               <EntityIdentityCopy
                 title={
-                  location
-                    ? locationCopy(location).title
-                    : "Current pin location"
+                  location ? locationCopy(location).title : "Pinned location"
                 }
                 detail={
                   location
@@ -304,9 +315,7 @@ export function MapLocationDialog({
                           (reverse.dataPath !== reversePath &&
                             reverse.errorPath !== reversePath))
                       ? "Finding the address…"
-                      : view.zoom >= 12
-                        ? "Address unavailable"
-                        : undefined
+                      : undefined
                 }
               />
             </div>

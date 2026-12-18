@@ -1,5 +1,22 @@
 # 1More verification report
 
+## Catalogue address display · 2026-12-18
+
+- **CITY-11 · PASSED** — Admin `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts --workers=1 --timeout=60000`. Two Chromium cases passed. The catalogue check covers a circular white-bordered image, the full address and the 8 px button gap.
+- **CITY-11 · PASSED** — API `npm run build:compile` and `npm run test:unit`. All 275 tests passed, including duplicate place-name handling, PIN formatting and partial legacy addresses.
+- **CITY-11 · PASSED** — `node --import ./dist-tests/src/tests/setup.js scripts/smoke-city-catalogue.mjs lif_city11_test` against isolated PostGIS 16. Public search and viewport returned the same formatted address. A separate read-only check against the configured DB returned the same published Ladyluck address for search, details and reverse lookup.
+- **CITY-11 · PASSED** — Flutter `flutter analyze --no-pub` and `flutter test --no-pub test/features/rides/catalogue_place_sheet_test.dart test/features/rides/location_search_test.dart --reporter expanded`. Eight focused tests passed.
+- **CITY-11 · NOT RUN** — Hosted admin and physical-device UI verification. No database migration or address edit was needed.
+
+## Dragged pin addresses · 2026-12-18
+
+- **CITY-10 · PASSED** — API `npm run build:compile` and `npm run test:unit`. All 274 tests passed in the final run, including custom precedence, provider fallback, and exact coordinate retention.
+- **CITY-10 · PASSED** — Isolated PostGIS 16 fixture, `CATALOGUE_SMOKE_EXPLAIN=1 node --import ./dist-tests/src/tests/setup.js scripts/smoke-city-catalogue.mjs lif_pin_radius_test` with the flag set in the environment. It matched an offset of about 44 m and rejected about 51 m. With 5,000 synthetic points, the reverse query used the GiST index and took 0.164 ms in `EXPLAIN ANALYZE`. This timing covers SQL only.
+- **CITY-10 · PASSED** — Admin `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts --workers=1 --timeout=60000`. Two Chromium cases passed, including dragged-pin fallback rendering and the pin-mode request.
+- **CITY-10 · PASSED** — Flutter `flutter analyze --no-pub`, `flutter test --no-pub test/features/rides/location_search_test.dart test/features/rides/catalogue_place_sheet_test.dart --reporter expanded` (eight cases), and `flutter test --no-pub test/features/saved_places/shared_places_test.dart --name 'pasted maps pin|map explorer shows' --reporter expanded` (two cases).
+- **CITY-10 · PASSED** — Direct Nominatim reverse sample at a Bhagalpur pin returned HTTP 200 and a residential address. This was a provider sample.
+- **CITY-10 · NOT RUN** — Signed-in hosted and physical-device acceptance. No schema change was needed.
+
 ## Map explorer and pin details · 2026-12-18
 
 - **CITY-09 · PASSED** — Admin `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts --workers=1 --timeout=60000`. Two Chromium cases verified the reusable picker, dragged-address refresh, selected coordinates, read-only exploration and promotions coverage. The first pass caught a missing GeoNames accessible label in the updated row. The final run passed after restoring the label.

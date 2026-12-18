@@ -9,6 +9,7 @@ import {
   normalizePlaceName,
 } from '../city_catalogue/city-catalogue.repository.js';
 import { GeocodeSearchGuard } from './geocode-search.guard.js';
+import { reverseIndiaLocality } from './india-place-index.js';
 import {
   GEOCODE_REVERSE_MESSAGE,
   GEOCODE_SEARCH_MESSAGE,
@@ -105,10 +106,51 @@ export class GeocodeController {
         .catch(() => null);
       if (match) return success(match, GEOCODE_REVERSE_MESSAGE);
     }
-    return success(
-      await this.geocodeService.reverse_geocode(input),
-      GEOCODE_REVERSE_MESSAGE,
-    );
+    const coordinates = {
+      lat: String(input.latitude),
+      lon: String(input.longitude),
+    };
+    try {
+      const address = await this.geocodeService.reverse_geocode(input);
+      return success(
+        input.pin ? { ...address, ...coordinates } : address,
+        GEOCODE_REVERSE_MESSAGE,
+      );
+    } catch (error) {
+      if (
+        !input.pin ||
+        !(error instanceof AppError) ||
+        !['GEOCODE_PROVIDER_ERROR', 'GEOCODE_NOT_FOUND'].includes(
+          error.error_code,
+        )
+      )
+        throw error;
+      const nearby = reverseIndiaLocality(input);
+      if (nearby) return success(nearby, GEOCODE_REVERSE_MESSAGE);
+      const city = request.auth
+        ? await this.catalogue
+            .resolveCity(input.latitude, input.longitude)
+            .catch(() => null)
+        : null;
+      if (typeof city?.name === 'string')
+        return success(
+          {
+            ...coordinates,
+            name: city.name,
+            display_name: city.name,
+            address_level: 'locality',
+          },
+          GEOCODE_REVERSE_MESSAGE,
+        );
+      return success(
+        {
+          ...coordinates,
+          display_name: `${input.latitude.toFixed(6)}, ${input.longitude.toFixed(6)}`,
+          address_level: 'coordinates',
+        },
+        GEOCODE_REVERSE_MESSAGE,
+      );
+    }
   }
 
   @Get('route')

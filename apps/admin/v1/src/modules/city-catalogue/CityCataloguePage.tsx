@@ -172,18 +172,12 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
             <CatalogueMarkerIcon
               url={row.data.marker_icon_url}
               category={row.data.category}
-              className="size-7 shrink-0 object-contain"
+              className="size-8 shrink-0"
+              avatar
             />
             <EntityIdentityCopy
               title={row.data.name}
-              detail={[
-                row.data.locality || row.data.address,
-                row.data.meeting_points.length
-                  ? `${row.data.meeting_points.length} ${row.data.meeting_points.length === 1 ? "meeting point" : "meeting points"}`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              detail={row.display_address ?? row.data.address}
             >
               {row.marker_icon_pending && !row.suppressed && (
                 <p className="text-xs leading-[18px] text-muted">
@@ -392,7 +386,7 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
         busy={loadingCities || list.loading || preview.loading || save.busy}
         actions={
           city && tab === "Catalogue" ? (
-            <>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
               <Button
                 variant="secondary"
                 onClick={exploreMap}
@@ -400,13 +394,13 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
                 aria-haspopup="dialog"
               >
                 <MapIcon size={16} aria-hidden="true" />
-                Explore map
+                Map
               </Button>
               <Button onClick={() => setAction({ type: "place", draft: null })}>
                 <Icon name="plus" size={16} />
                 Add place
               </Button>
-            </>
+            </div>
           ) : city && tab === "Imports" ? (
             <Button onClick={() => setAction({ type: "import" })}>
               <Icon name="upload" size={16} />

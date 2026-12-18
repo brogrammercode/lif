@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { Logger } from '@nestjs/common';
-import type { SearchInput } from './dto/geocode.dto.js';
+import type { ReverseInput, SearchInput } from './dto/geocode.dto.js';
 
 type PlaceRow = [
   name: string,
@@ -22,6 +22,10 @@ type IndexedPlace = {
 
 const logger = new Logger('IndiaPlaceIndex');
 let index: Map<string, IndexedPlace[]> | undefined;
+let rows: PlaceRow[] | undefined;
+let localityIndex: Map<string, PlaceRow[]> | undefined;
+const localityRadiusKm = 8;
+const cellScale = 10;
 
 function normalize(value: string) {
   return value
@@ -52,39 +56,106 @@ function readSnapshot() {
 
 function buildIndex() {
   const result = new Map<string, IndexedPlace[]>();
+  for (const row of placeRows()) {
+    const [name, aliases, district, state, , , , code] = row;
+    const names = [name, ...aliases].map(normalize);
+    const context = [normalize(district), normalize(state), 'india'];
+    if (code === 'RSTN' || code === 'RSTP')
+      context.push('railway railroad station junction');
+    if (code === 'AIRP') context.push('airport');
+    const words = [
+      ...new Set([...names, ...context].flatMap((value) => value.split(' '))),
+    ];
+    const prefixes = new Set(
+      names
+        .flatMap((value) => value.split(' '))
+        .filter((word) => word.length >= 3)
+        .map((word) => word.slice(0, 3)),
+    );
+    const entry = { row, names, words };
+    for (const prefix of prefixes) {
+      const bucket = result.get(prefix);
+      if (bucket) bucket.push(entry);
+      else result.set(prefix, [entry]);
+    }
+  }
+  return result;
+}
+
+function placeRows() {
+  if (rows) return rows;
   try {
     const snapshot = JSON.parse(
       gunzipSync(readSnapshot()).toString('utf8'),
-    ) as {
-      places: PlaceRow[];
-    };
-    for (const row of snapshot.places) {
-      const [name, aliases, district, state, , , , code] = row;
-      const names = [name, ...aliases].map(normalize);
-      const context = [normalize(district), normalize(state), 'india'];
-      if (code === 'RSTN' || code === 'RSTP')
-        context.push('railway railroad station junction');
-      if (code === 'AIRP') context.push('airport');
-      const words = [
-        ...new Set([...names, ...context].flatMap((value) => value.split(' '))),
-      ];
-      const prefixes = new Set(
-        names
-          .flatMap((value) => value.split(' '))
-          .filter((word) => word.length >= 3)
-          .map((word) => word.slice(0, 3)),
-      );
-      const entry = { row, names, words };
-      for (const prefix of prefixes) {
-        const bucket = result.get(prefix);
-        if (bucket) bucket.push(entry);
-        else result.set(prefix, [entry]);
-      }
-    }
+    ) as { places: PlaceRow[] };
+    return (rows = snapshot.places);
   } catch {
     logger.error('Could not load the bundled India place index.');
+    return (rows = []);
   }
-  return result;
+}
+
+function buildLocalityIndex() {
+  const cells = new Map<string, PlaceRow[]>();
+  for (const row of placeRows()) {
+    if (!row[7].startsWith('PPL')) continue;
+    const key = `${Math.floor(row[4] * cellScale)}/${Math.floor(row[5] * cellScale)}`;
+    const bucket = cells.get(key);
+    if (bucket) bucket.push(row);
+    else cells.set(key, [row]);
+  }
+  return cells;
+}
+
+function placeLabels(...parts: string[]) {
+  const seen = new Set<string>();
+  return parts
+    .filter((part) => {
+      const key = normalize(part);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .join(', ');
+}
+
+export function reverseIndiaLocality({ latitude, longitude }: ReverseInput) {
+  if (latitude < 6 || latitude > 38 || longitude < 68 || longitude > 98)
+    return null;
+  const cells = (localityIndex ??= buildLocalityIndex());
+  const degrees = localityRadiusKm / 111.2;
+  const longitudeScale = Math.cos((latitude * Math.PI) / 180);
+  let bestDistance = degrees ** 2;
+  let best: PlaceRow | undefined;
+  for (
+    let y = Math.floor((latitude - degrees) * cellScale);
+    y <= Math.floor((latitude + degrees) * cellScale);
+    y++
+  ) {
+    for (
+      let x = Math.floor((longitude - degrees / longitudeScale) * cellScale);
+      x <= Math.floor((longitude + degrees / longitudeScale) * cellScale);
+      x++
+    ) {
+      for (const row of cells.get(`${y}/${x}`) ?? []) {
+        const distance =
+          (latitude - row[4]) ** 2 +
+          ((longitude - row[5]) * longitudeScale) ** 2;
+        if (distance >= bestDistance) continue;
+        best = row;
+        bestDistance = distance;
+      }
+    }
+  }
+  if (!best) return null;
+  return {
+    name: best[0],
+    display_name: placeLabels(best[0], best[2], best[3], 'India'),
+    lat: String(latitude),
+    lon: String(longitude),
+    attribution: 'GeoNames',
+    address_level: 'locality',
+  };
 }
 
 export function searchIndiaPlaces(input: SearchInput) {
@@ -140,16 +211,9 @@ export function searchIndiaPlaces(input: SearchInput) {
       suffix && !/\b(station|halt|junction|district|subdistrict)\b/i.test(name)
         ? `${name} ${suffix}`
         : name;
-    const seen = new Set<string>();
-    const parts = [label, district, state, 'India'].filter((part) => {
-      const key = normalize(part);
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
     return {
       name: label,
-      display_name: parts.join(', '),
+      display_name: placeLabels(label, district, state, 'India'),
       lat: String(latitude),
       lon: String(longitude),
       attribution: 'GeoNames',

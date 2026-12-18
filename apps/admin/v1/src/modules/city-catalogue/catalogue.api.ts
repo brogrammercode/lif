@@ -69,6 +69,7 @@ export type Draft = {
   publication_status?:
     "LIVE" | "READY_TO_PUBLISH" | "CHANGES_PENDING" | "DRAFT";
   marker_icon_pending?: boolean;
+  display_address?: string;
   data: Place;
 };
 export type Batch = {

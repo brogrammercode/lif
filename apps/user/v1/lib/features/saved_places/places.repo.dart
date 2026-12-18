@@ -124,15 +124,8 @@ class PlacesRepository {
     suggest: suggest,
   );
 
-  Future<Map<String, dynamic>> reverse(
-    double latitude,
-    double longitude,
-  ) async => _map(
-    await _client.getData(
-      '/geocode/reverse',
-      queryParameters: {'latitude': latitude, 'longitude': longitude},
-    ),
-  );
+  Future<Map<String, dynamic>> reverse(double latitude, double longitude) =>
+      UserAppRepository(client: _client).reversePlace(latitude, longitude);
   Future<Map<String, dynamic>> profile() => UserAppRepository().profile();
   Future<List<Map<String, dynamic>>> legacy() async =>
       (await UserAppRepository().savedPlaces())

@@ -57,16 +57,18 @@ export function CatalogueMarkerIcon({
   category,
   className,
   framePhoto = false,
+  avatar = false,
 }: {
   url?: string | null;
   category?: string;
   className: string;
   framePhoto?: boolean;
+  avatar?: boolean;
 }) {
   const [failedUrl, setFailedUrl] = useState<string>();
   const [photoUrl, setPhotoUrl] = useState<string>();
   useEffect(() => {
-    if (!framePhoto || !url) return;
+    if (avatar || !framePhoto || !url) return;
     let current = true;
     void isFullBleedPhoto(url).then((photo) => {
       if (current) setPhotoUrl(photo ? url : undefined);
@@ -74,7 +76,9 @@ export function CatalogueMarkerIcon({
     return () => {
       current = false;
     };
-  }, [framePhoto, url]);
+  }, [avatar, framePhoto, url]);
+  const framed = avatar || (framePhoto && url === photoUrl);
+  const frame = "rounded-full border-2 border-white bg-white shadow-sm";
   if (!url || url === failedUrl) {
     const Icon =
       category && Object.hasOwn(categoryIcons, category)
@@ -82,7 +86,7 @@ export function CatalogueMarkerIcon({
         : MapPin;
     return (
       <span
-        className={`${className} grid place-items-center rounded-full border border-line bg-white text-ink`}
+        className={`${className} grid place-items-center text-ink ${avatar ? frame : "rounded-full border border-line bg-white"}`}
       >
         <Icon aria-hidden="true" size={14} strokeWidth={1.7} />
       </span>
@@ -95,7 +99,7 @@ export function CatalogueMarkerIcon({
       draggable={false}
       referrerPolicy="no-referrer"
       onError={() => setFailedUrl(url)}
-      className={`${className}${framePhoto && url === photoUrl ? " rounded-full border-2 border-white object-cover! shadow-sm" : ""}`}
+      className={`${className}${framed ? ` ${frame} object-cover!` : ""}`}
     />
   );
 }

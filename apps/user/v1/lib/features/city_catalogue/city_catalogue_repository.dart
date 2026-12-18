@@ -27,10 +27,12 @@ class CityCatalogueRepository {
             'catalogue_place_id': place['id'],
             'lat': place['latitude'],
             'lon': place['longitude'],
-            'display_name': [
-              place['name'],
-              place['address'],
-            ].whereType<String>().join(', '),
+            'display_name':
+                place['display_address'] ??
+                [
+                  place['name'],
+                  place['address'],
+                ].whereType<String>().join(', '),
           },
         )
         .toList();

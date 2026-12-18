@@ -97,6 +97,8 @@ class PlacePickerController extends FeatureController {
         'address': address,
         'marker_icon_url': place['marker_icon_url'],
         'category': place['category'],
+        'address_level': place['address_level'],
+        'attribution': place['attribution'],
         'place_type': selected['place_type'] ?? 'OTHER',
       };
       results = [];
@@ -128,6 +130,8 @@ class PlacePickerController extends FeatureController {
         'address': '',
         'marker_icon_url': null,
         'category': null,
+        'address_level': null,
+        'attribution': null,
         'place_type': selected['place_type'] ?? 'OTHER',
       };
       resolving = true;
@@ -148,13 +152,19 @@ class PlacePickerController extends FeatureController {
             'address': address,
             'marker_icon_url': result['marker_icon_url'],
             'category': result['category'],
+            'address_level': result['address_level'],
+            'attribution': result['attribution'],
           },
         );
       } catch (_) {
         if (!isDisposed && generation == reverseGeneration) {
           update(
-            () => error =
-                'Address unavailable. You can enter it in the next step.',
+            () => selected = {
+              ...selected,
+              'address':
+                  '${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}',
+              'address_level': 'coordinates',
+            },
           );
         }
       } finally {

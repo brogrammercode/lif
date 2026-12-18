@@ -54,10 +54,17 @@ class _CataloguePlaceSheetState extends State<_CataloguePlaceSheet> {
     final title = point == null
         ? '${place['name']}'
         : "${place['name']} · ${point['name']}";
+    final address = place['display_address'];
+    final label = address == null
+        ? '$title, ${place['address']}'
+        : point == null
+        ? '$address'
+        : "${point['name']} · $address";
     Navigator.pop(context, <String, dynamic>{
-      'display_name': '$title, ${place['address']}',
+      'display_name': label,
       'name': title,
       'address': place['address'],
+      if (address != null) 'display_address': label,
       'marker_icon_url': place['marker_icon_url'],
       'category': place['category'],
       'lat': point?['latitude'] ?? place['latitude'],
@@ -152,7 +159,7 @@ class _CataloguePlaceSheetState extends State<_CataloguePlaceSheet> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${place['address']}',
+                              '${place['display_address'] ?? place['address']}',
                               style: const TextStyle(
                                 fontSize: 12,
                                 height: 1.35,

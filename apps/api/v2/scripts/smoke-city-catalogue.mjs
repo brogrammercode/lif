@@ -227,15 +227,18 @@ try {
   assert.equal((await draftState()).marker_icon_pending, false);
   assert.equal((await repo.search(search))[0]?.id, draft.id);
   const [suggestion] = await repo.searchLocations('Fixture Station', 5);
-  const reverse = await repo.reverseLocation(25.20001, 86.9);
+  const reverse = await repo.reverseLocation(25.2004, 86.9);
   assert.equal(reverse?.catalogue_place_id, draft.id);
   assert.equal(reverse?.address, 'Main Road');
-  assert.equal(reverse?.lat, '25.20001');
-  assert.equal(await repo.reverseLocation(25.201, 86.9), null);
+  assert.equal(reverse?.lat, '25.2004');
+  assert.equal(await repo.reverseLocation(25.20046, 86.9), null);
   assert.equal(suggestion.catalogue_place_id, draft.id);
   assert.equal(suggestion.release_id, first.id);
   assert.equal(suggestion.verified_pickup, true);
-  assert.equal(suggestion.display_name, 'Fixture Station, Main Road');
+  assert.equal(
+    suggestion.display_name,
+    'Fixture Station Main Road, Fixture City',
+  );
   assert.equal(suggestion.lat, '25.2');
   assert.equal(suggestion.lon, '86.9');
   assert.equal(suggestion.source, undefined);
@@ -249,6 +252,10 @@ try {
   );
   const overviewResult = await repo.viewport(overview);
   assert.equal(overviewResult.features[0]?.properties.address, 'Main Road');
+  assert.equal(
+    overviewResult.features[0]?.properties.display_address,
+    'Fixture Station Main Road, Fixture City',
+  );
   assert.equal(overviewResult.features.length, 1);
   assert.equal(
     overviewResult.features[0]?.properties.marker_icon_url,
@@ -403,7 +410,7 @@ try {
         searchPublishedLocations,
         [`%${term}%`, term, null, null, 5, [`%${term}%`]],
       ],
-      ['reverse', reversePublishedLocation, [25.141, 86.801]],
+      ['reverse', reversePublishedLocation, [25.141, 86.801, 50]],
       ['viewport', viewportPublished, [86.8, 25.14, 86.802, 25.142, 17]],
     ];
     for (const [label, sql, parameters] of probes) {

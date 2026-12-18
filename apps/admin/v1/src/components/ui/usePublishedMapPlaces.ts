@@ -9,6 +9,7 @@ export type PublishedMapPlaces = {
     properties: {
       name: string;
       address?: string;
+      display_address?: string;
       category?: string;
       marker_icon_url?: string | null;
     };

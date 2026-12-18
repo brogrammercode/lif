@@ -58,9 +58,11 @@ class MapLocationResult extends StatelessWidget {
     final parts = '${place['display_name'] ?? ''}'.split(',');
     final name = '${place['name'] ?? parts.first}'.trim();
     final address = place['address'];
-    final detail = address is String && address.isNotEmpty
-        ? address
-        : parts.skip(1).join(',').trim();
+    final detail =
+        place['display_address'] as String? ??
+        (address is String && address.isNotEmpty
+            ? address
+            : parts.skip(1).join(',').trim());
     final subtitle = [
       detail,
       if (place['attribution'] == 'GeoNames') 'GeoNames',
@@ -84,7 +86,7 @@ class MapLocationResult extends StatelessWidget {
               child: MapLocationCopy(
                 title: name.isEmpty ? 'Selected location' : name,
                 address: subtitle,
-                maxAddressLines: 2,
+                maxAddressLines: place['display_address'] == null ? 2 : null,
               ),
             ),
             if (distance != null) ...[
@@ -109,6 +111,8 @@ class MapPinDetails extends StatelessWidget {
   final String address;
   final Object? markerIcon;
   final Object? category;
+  final Object? addressLevel;
+  final Object? attribution;
   const MapPinDetails({
     super.key,
     required this.point,
@@ -116,6 +120,8 @@ class MapPinDetails extends StatelessWidget {
     required this.address,
     this.markerIcon,
     this.category,
+    this.addressLevel,
+    this.attribution,
   });
 
   @override
@@ -137,10 +143,18 @@ class MapPinDetails extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: MapLocationCopy(
-              title: title?.isNotEmpty == true
+              title: addressLevel != 'coordinates' && title?.isNotEmpty == true
                   ? title!
-                  : 'Current pin location',
-              address: address,
+                  : 'Pinned location',
+              address: switch (addressLevel) {
+                'locality' =>
+                  ['Approximate area', address, attribution]
+                      .whereType<String>()
+                      .where((part) => part.isNotEmpty)
+                      .join(' · '),
+                'coordinates' => '',
+                _ => address,
+              },
             ),
           ),
         ],
