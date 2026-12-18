@@ -56,6 +56,10 @@ class _CataloguePlaceSheetState extends State<_CataloguePlaceSheet> {
         : "${place['name']} · ${point['name']}";
     Navigator.pop(context, <String, dynamic>{
       'display_name': '$title, ${place['address']}',
+      'name': title,
+      'address': place['address'],
+      'marker_icon_url': place['marker_icon_url'],
+      'category': place['category'],
       'lat': point?['latitude'] ?? place['latitude'],
       'lon': point?['longitude'] ?? place['longitude'],
       'catalogue': <String, dynamic>{

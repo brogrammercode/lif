@@ -26,6 +26,7 @@ export type City = {
   version: number;
   publication_version: number;
   active_release_id: string | null;
+  bounds?: [number, number, number, number];
 };
 export type Source = {
   name: string;

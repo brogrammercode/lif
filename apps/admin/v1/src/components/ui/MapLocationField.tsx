@@ -1,22 +1,40 @@
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
+import { LocateFixed } from "lucide-react";
 import { InlineError } from "../feedback/StateCard";
-import { useAdminResource } from "../../lib/useAdminResource";
+import { useAdminResource, useDebouncedText } from "../../lib/useAdminResource";
 import { AdminMap, overview, type MapPoint, type MapView } from "./AdminMap";
 import { Button } from "./Button";
 import { CatalogueMarkerIcon } from "./CatalogueMarkerIcon";
 import { Dialog } from "./Dialog";
 import { Field } from "./Field";
 import { Skeleton } from "./Skeleton";
+import { EntityIdentityCopy } from "./VehicleIdentity";
 
 type SearchResult = {
   lat: string;
   lon: string;
   display_name: string;
+  name?: string;
+  address?: string | object;
   attribution?: string;
   category?: string;
   marker_icon_url?: string | null;
 };
+
+function locationCopy(result: SearchResult) {
+  const [label, ...parts] = (result.display_name ?? "").split(",");
+  return {
+    title: result.name?.trim() || label?.trim() || "Selected location",
+    detail:
+      typeof result.address === "string" && result.address.trim()
+        ? result.address
+        : parts
+            .map((part) => part.trim())
+            .filter(Boolean)
+            .join(", "),
+  };
+}
 
 export function MapLocationField({
   label,
@@ -58,7 +76,7 @@ export function MapLocationField({
       />
       {open &&
         createPortal(
-          <LocationDialog
+          <MapLocationDialog
             title={label}
             initial={start}
             context={context}
@@ -74,25 +92,28 @@ export function MapLocationField({
   );
 }
 
-function LocationDialog({
+export function MapLocationDialog({
   title,
   initial,
+  initialZoom = 17,
   context,
   close,
   confirm,
 }: {
   title: string;
   initial?: MapPoint | null;
+  initialZoom?: number;
   context?: string;
   close: () => void;
-  confirm: (point: MapPoint) => void;
+  confirm?: (point: MapPoint) => void;
 }) {
   const id = useId();
   const [view, setView] = useState<MapView>(
-    initial ? { ...initial, zoom: 17 } : overview,
+    initial ? { ...initial, zoom: initialZoom } : overview,
   );
   const [canConfirm, setCanConfirm] = useState(Boolean(initial));
   const [query, setQuery] = useState(context?.slice(0, 200) ?? "");
+  const [selection, setSelection] = useState<SearchResult | null>(null);
   const [typing, setTyping] = useState(false);
   const [request, setRequest] = useState<{
     term: string;
@@ -112,11 +133,47 @@ function LocationDialog({
       ? `/geocode/search?${new URLSearchParams({ q: term, limit: "5", suggest: String(request.suggest) })}`
       : null;
   const search = useAdminResource<SearchResult[]>(path);
+  const coordinates = new URLSearchParams({
+    latitude: view.latitude.toFixed(6),
+    longitude: view.longitude.toFixed(6),
+  }).toString();
+  const requestedPin =
+    canConfirm && !selection && view.zoom >= 12 ? coordinates : "";
+  const settledPin = useDebouncedText(requestedPin);
+  const reversePath =
+    requestedPin && requestedPin === settledPin
+      ? `/geocode/reverse?${settledPin}`
+      : null;
+  const reverse = useAdminResource<SearchResult>(reversePath);
+  const location =
+    selection ??
+    (reversePath && reverse.dataPath === reversePath ? reverse.data : null);
+  function choose(result: SearchResult) {
+    const latitude = Number(result.lat),
+      longitude = Number(result.lon);
+    if (
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      Math.abs(latitude) > 90 ||
+      Math.abs(longitude) > 180
+    )
+      return;
+    setSelection(result);
+    setView({ latitude, longitude, zoom: Math.max(view.zoom, 17) });
+    setCanConfirm(true);
+    setQuery(locationCopy(result).title);
+    setTyping(false);
+    setRequest(null);
+  }
   return (
     <Dialog
       compact
       title={title}
-      description="Drag the map or use the arrow keys to position the pin."
+      description={
+        confirm
+          ? "Drag the map or use the arrow keys to position the pin."
+          : "Search, select a marker or drag to explore published places."
+      }
       onClose={close}
     >
       <div className="trip-dialog-body">
@@ -163,28 +220,22 @@ function LocationDialog({
                   <li key={index}>
                     <button
                       type="button"
+                      aria-label={
+                        result.attribution === "GeoNames"
+                          ? `${result.display_name} GeoNames`
+                          : result.display_name
+                      }
                       className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] hover:bg-canvas focus-visible:-outline-offset-2"
-                      onClick={() => {
-                        setView({
-                          latitude: Number(result.lat),
-                          longitude: Number(result.lon),
-                          zoom: 17,
-                        });
-                        setCanConfirm(true);
-                        setTyping(false);
-                        setRequest(null);
-                      }}
+                      onClick={() => choose(result)}
                     >
-                      <span className="flex min-w-0 items-center gap-2">
-                        {(result.marker_icon_url || result.category) && (
-                          <CatalogueMarkerIcon
-                            url={result.marker_icon_url}
-                            category={result.category}
-                            className="size-6 shrink-0 object-contain"
-                          />
-                        )}
-                        <span>{result.display_name}</span>
-                      </span>
+                      <div className="vehicle-identity">
+                        <CatalogueMarkerIcon
+                          url={result.marker_icon_url}
+                          category={result.category}
+                          className="size-7 shrink-0 object-contain"
+                        />
+                        <EntityIdentityCopy {...locationCopy(result)} />
+                      </div>
                       {result.attribution === "GeoNames" && (
                         <span className="shrink-0 text-xs text-muted">
                           GeoNames
@@ -205,34 +256,89 @@ function LocationDialog({
         <AdminMap
           view={view}
           centrePin
+          onPlaceSelect={({ geometry, properties }) => {
+            const [longitude, latitude] = geometry.coordinates;
+            choose({
+              ...properties,
+              lat: String(latitude),
+              lon: String(longitude),
+              display_name: [properties.name, properties.address]
+                .filter(Boolean)
+                .join(", "),
+            });
+          }}
           onMove={(next) => {
             if (
               next.latitude !== view.latitude ||
               next.longitude !== view.longitude
-            )
+            ) {
               setCanConfirm(true);
+              setSelection(null);
+            }
             setView(next);
           }}
         />
-        {view.zoom < 12 && (
+        {canConfirm && (
+          <div
+            aria-live="polite"
+            className="grid gap-2 rounded-lg border border-line px-3 py-2.5"
+          >
+            <div className="vehicle-identity">
+              <CatalogueMarkerIcon
+                url={location?.marker_icon_url}
+                category={location?.category}
+                className="size-8 shrink-0 object-contain"
+              />
+              <EntityIdentityCopy
+                title={
+                  location
+                    ? locationCopy(location).title
+                    : "Current pin location"
+                }
+                detail={
+                  location
+                    ? locationCopy(location).detail
+                    : requestedPin &&
+                        (!reversePath ||
+                          reverse.loading ||
+                          (reverse.dataPath !== reversePath &&
+                            reverse.errorPath !== reversePath))
+                      ? "Finding the address…"
+                      : view.zoom >= 12
+                        ? "Address unavailable"
+                        : undefined
+                }
+              />
+            </div>
+            <p className="flex items-center gap-1.5 text-xs text-muted">
+              <LocateFixed size={14} aria-hidden="true" />
+              <span className="tabular-nums">
+                {view.latitude.toFixed(6)}, {view.longitude.toFixed(6)}
+              </span>
+            </p>
+          </div>
+        )}
+        {confirm && view.zoom < 12 && (
           <p className="field-hint">Zoom in to confirm the pin.</p>
         )}
       </div>
       <div className="dialog-footer">
         <Button variant="secondary" onClick={close}>
-          Cancel
+          {confirm ? "Cancel" : "Close"}
         </Button>
-        <Button
-          disabled={!canConfirm || view.zoom < 12}
-          onClick={() =>
-            confirm({
-              latitude: view.latitude,
-              longitude: view.longitude,
-            })
-          }
-        >
-          Confirm location
-        </Button>
+        {confirm && (
+          <Button
+            disabled={!canConfirm || view.zoom < 12}
+            onClick={() =>
+              confirm({
+                latitude: view.latitude,
+                longitude: view.longitude,
+              })
+            }
+          >
+            Confirm location
+          </Button>
+        )}
       </div>
     </Dialog>
   );

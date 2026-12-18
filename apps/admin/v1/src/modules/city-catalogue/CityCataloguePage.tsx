@@ -1,14 +1,22 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Map as MapIcon } from "lucide-react";
 import { InlineError } from "../../components/feedback/StateCard";
 import { PageHeading } from "../../components/layout/PageHeading";
 import { ActionMenu } from "../../components/ui/ActionMenu";
+import {
+  boundaryView,
+  overview,
+  type MapView,
+} from "../../components/ui/AdminMap";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { CatalogueMarkerIcon } from "../../components/ui/CatalogueMarkerIcon";
 import { CatalogPanel, TableLoading } from "../../components/ui/CatalogPanel";
 import { Dialog } from "../../components/ui/Dialog";
 import { Icon } from "../../components/ui/Icon";
+import { MapLocationDialog } from "../../components/ui/MapLocationField";
+import { EntityIdentityCopy } from "../../components/ui/VehicleIdentity";
 import { FilterSelect } from "../../components/ui/ManagementControls";
 import { apiRequest } from "../../lib/api-client";
 import { useAdminResource, useAdminSave } from "../../lib/useAdminResource";
@@ -35,6 +43,7 @@ type Page<T> = { rows: T[]; has_more: boolean };
 type Action =
   | { type: "city" | "import" }
   | { type: "publish"; cityId: string; snapshot: Preview }
+  | { type: "map"; cityId: string; view: MapView }
   | { type: "place"; draft: Draft | null }
   | { type: "suppress" | "approve" | "unapprove"; draft: Draft }
   | { type: "preview"; batch: BatchPreview }
@@ -159,19 +168,23 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
       const live = row.publication_status === "LIVE";
       return (
         <>
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="vehicle-identity">
             <CatalogueMarkerIcon
               url={row.data.marker_icon_url}
               category={row.data.category}
               className="size-7 shrink-0 object-contain"
             />
-            <div className="min-w-0 break-words">
-              <p className="font-medium">{row.data.name}</p>
-              <p className="text-xs leading-[18px] text-muted">
-                {row.data.locality || row.data.address}
-                {row.data.meeting_points.length > 0 &&
-                  ` · ${row.data.meeting_points.length} ${row.data.meeting_points.length === 1 ? "meeting point" : "meeting points"}`}
-              </p>
+            <EntityIdentityCopy
+              title={row.data.name}
+              detail={[
+                row.data.locality || row.data.address,
+                row.data.meeting_points.length
+                  ? `${row.data.meeting_points.length} ${row.data.meeting_points.length === 1 ? "meeting point" : "meeting points"}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            >
               {row.marker_icon_pending && !row.suppressed && (
                 <p className="text-xs leading-[18px] text-muted">
                   {row.approved
@@ -179,7 +192,7 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
                     : "Logo change waiting for review"}
                 </p>
               )}
-            </div>
+            </EntityIdentityCopy>
           </div>
           <Badge
             tone={
@@ -337,6 +350,27 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
     );
   }
 
+  function exploreMap() {
+    if (!city) return;
+    void save.run(
+      async (signal) => {
+        const detail = await apiRequest<City>(cataloguePath + cityPath, {
+          signal,
+        });
+        const view = detail.bounds
+          ? boundaryView([
+              [
+                { longitude: detail.bounds[0], latitude: detail.bounds[1] },
+                { longitude: detail.bounds[2], latitude: detail.bounds[3] },
+              ],
+            ])
+          : overview;
+        setAction({ type: "map", cityId: city.id, view });
+      },
+      () => {},
+    );
+  }
+
   return (
     <div className="personal-page">
       <PageHeading
@@ -358,10 +392,21 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
         busy={loadingCities || list.loading || preview.loading || save.busy}
         actions={
           city && tab === "Catalogue" ? (
-            <Button onClick={() => setAction({ type: "place", draft: null })}>
-              <Icon name="plus" size={16} />
-              Add place
-            </Button>
+            <>
+              <Button
+                variant="secondary"
+                onClick={exploreMap}
+                busy={save.busy}
+                aria-haspopup="dialog"
+              >
+                <MapIcon size={16} aria-hidden="true" />
+                Explore map
+              </Button>
+              <Button onClick={() => setAction({ type: "place", draft: null })}>
+                <Icon name="plus" size={16} />
+                Add place
+              </Button>
+            </>
           ) : city && tab === "Imports" ? (
             <Button onClick={() => setAction({ type: "import" })}>
               <Icon name="upload" size={16} />
@@ -507,6 +552,14 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
           row={action.draft}
           close={close}
           saved={saved}
+        />
+      )}
+      {action?.type === "map" && action.cityId === city?.id && (
+        <MapLocationDialog
+          title={`${city.name} map`}
+          initial={action.view}
+          initialZoom={action.view.zoom}
+          close={close}
         />
       )}
       {action?.type === "import" && (

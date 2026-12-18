@@ -6,6 +6,7 @@ import 'package:user/features/saved_places/controllers/saved_places_controller.d
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:user/core/network/api_result.dart';
+import 'package:user/features/city_catalogue/catalogue_location_widgets.dart';
 import 'package:user/features/saved_places/places.repo.dart';
 import 'package:user/features/saved_places/place_display.dart';
 import 'package:user/features/saved_places/pages/place_picker_page.dart';
@@ -412,30 +413,10 @@ class _SavedPlacesState extends State<SavedPlacesPage>
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            placeName(place),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            '${place['address'] ?? ''}',
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              color: RideTokens.muted,
-                                            ),
-                                          ),
-                                        ],
+                                      child: MapLocationCopy(
+                                        title: placeName(place),
+                                        address: '${place['address'] ?? ''}',
+                                        maxAddressLines: 2,
                                       ),
                                     ),
                                     const Icon(Icons.chevron_right),
@@ -630,6 +611,22 @@ class _SavedPlacesState extends State<SavedPlacesPage>
       mainAxisSize: MainAxisSize.min,
       children: [
         const ContextSupportAction(SupportEntryPoint.savedPlaces),
+        IconButton(
+          tooltip: 'Explore map',
+          icon: const Icon(Icons.map_outlined),
+          onPressed: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => PlacePickerPage(
+                repository: _repo,
+                initial: _places
+                    .where((place) => '${place['id']}' == _selected)
+                    .firstOrNull,
+                exploreOnly: true,
+                mapBuilder: widget.mapBuilder,
+              ),
+            ),
+          ),
+        ),
         IconButton(
           tooltip: 'Add a place',
           icon: const Icon(Icons.add),

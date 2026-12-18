@@ -2,6 +2,8 @@
 
 ## Current checkpoint
 
+- **Latest work:** CITY-09 adds the shared map explorer, vehicle-style result typography, selected pin details, full-bleed photo framing and bounded catalogue SQL. [Admin, API, Flutter and isolated PostGIS checks](TEST_REPORT.md#map-explorer-and-pin-details--2026-12-18) passed. Local worktree changes are based on `7cb2a31`. Physical-device and hosted acceptance remain open.
+
 - **Latest work:** CITY-08. Published Ladyluck's approved WebP logo in Bhagalpur release `1797598107899`. Search and the zoom-4 viewport returned the live asset after commit. The catalogue now displays publication and logo-pending states with a direct publish action. [Configured DB, API, Chromium and isolated PostGIS checks](TEST_REPORT.md#catalogue-logo-publication--2026-12-18) passed. Signed-in device rendering remains open.
 
 - **Latest work:** CITY-07 reuses the published image above the map pin and in search, with category glyphs as fallback. New uploads apply crop rules at ingestion. Previously published image URLs retain their existing appearance until replaced and republished. [API, Chromium and Flutter verification](TEST_REPORT.md#catalogue-icon-presentation--2026-12-18) passed. Hosted and native device acceptance remain open.

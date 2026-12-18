@@ -1,7 +1,7 @@
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/components/ui/solid_file_upload.dart';
-import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
+import 'package:user/features/city_catalogue/catalogue_location_widgets.dart';
 import 'package:user/features/saved_places/controllers/place_save_controller.dart';
 import 'package:user/features/saved_places/controllers/place_picker_controller.dart';
 import 'dart:async';
@@ -21,12 +21,14 @@ class PlacePickerPage extends StatefulWidget {
   final Map<String, dynamic>? initial;
   final Widget Function(PlaceMap)? mapBuilder;
   final Future<XFile?> Function()? selectPhoto;
+  final bool exploreOnly;
   const PlacePickerPage({
     super.key,
     required this.repository,
     this.initial,
     this.mapBuilder,
     this.selectPhoto,
+    this.exploreOnly = false,
   });
   @override
   State<PlacePickerPage> createState() => _PickerState();
@@ -66,7 +68,7 @@ class _PickerState extends State<PlacePickerPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(_controller.loadProfile());
+    if (!widget.exploreOnly) unawaited(_controller.loadProfile());
   }
 
   @override
@@ -151,7 +153,7 @@ class _PickerState extends State<PlacePickerPage> {
 
   @override
   Widget build(BuildContext context) => SolidPage(
-    title: 'Pick a Place',
+    title: widget.exploreOnly ? 'Explore map' : 'Pick a Place',
     resizeToAvoidBottomInset: false,
     child: LayoutBuilder(
       builder: (context, bounds) {
@@ -165,6 +167,7 @@ class _PickerState extends State<PlacePickerPage> {
         );
         final map = PlaceMap(
           onPicked: _picked,
+          onCatalogueSelected: _choose,
           target: _point,
           topInset: compact ? 0 : safe.top + 72,
           bottomInset: compact ? 0 : previewMaxHeight + safe.bottom + 24,
@@ -204,25 +207,9 @@ class _PickerState extends State<PlacePickerPage> {
                     child: ListView(
                       children: [
                         for (final result in _results)
-                          ListTile(
-                            leading: CatalogueMarkerIcon(
-                              url: result['marker_icon_url'],
-                              category: result['category'],
-                              size: 24,
-                              fallback: const Icon(
-                                Icons.place_outlined,
-                                size: 20,
-                              ),
-                            ),
-                            title: Text(
-                              '${result['display_name']}',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: result['attribution'] == 'GeoNames'
-                                ? const Text('GeoNames')
-                                : null,
-                            onTap: () => _choose(result),
+                          MapLocationResult(
+                            place: result,
+                            onPressed: () => _choose(result),
                           ),
                       ],
                     ),
@@ -236,52 +223,54 @@ class _PickerState extends State<PlacePickerPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                _point == null ? 'Choose your spot' : placeName(_selected),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  color: RideTokens.ink,
+              if (_point case final point?)
+                MapPinDetails(
+                  point: point,
+                  title: placeName(_selected),
+                  address: _resolving
+                      ? 'Finding this address…'
+                      : '${_selected['address'] ?? ''}',
+                  markerIcon: _selected['marker_icon_url'],
+                  category: _selected['category'],
+                )
+              else
+                const MapLocationCopy(
+                  title: 'Choose your spot',
+                  address: 'Drag the map or search for a place.',
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _resolving
-                    ? 'Finding this address…'
-                    : '${_selected['address'] ?? 'Drag the map or search for a place.'}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, color: RideTokens.muted),
-              ),
-              const SizedBox(height: 14),
-              SolidFileUpload(
-                label: 'Place photos (optional)',
-                files: [
-                  for (final url in placePhotos(_selected))
-                    SolidUploadFile(name: 'Place photo', imageUrl: url),
-                  for (final photo in _photos)
-                    SolidUploadFile(
-                      name: photo.name,
-                      path: photo.path,
-                      onRemove: () => setState(() => _photos.remove(photo)),
-                    ),
-                ],
-                image: true,
-                camera: false,
-                busy: _picking,
-                allowAdditional: true,
-                onChoose: _photos.length >= 3 ? null : _photo,
-                limitText:
-                    'Supported files: JPEG, PNG, or WebP · Max file size: 3 MB · Up to 3 photos',
-              ),
-              const SizedBox(height: 16),
-              SolidButton(
-                text: widget.initial?['id'] == null ? 'Continue' : 'Save place',
-                minHeight: 54,
-                onPressed: _point == null || _resolving || _searching
-                    ? null
-                    : _continue,
-              ),
+              if (!widget.exploreOnly) ...[
+                const SizedBox(height: 14),
+                SolidFileUpload(
+                  label: 'Place photos (optional)',
+                  files: [
+                    for (final url in placePhotos(_selected))
+                      SolidUploadFile(name: 'Place photo', imageUrl: url),
+                    for (final photo in _photos)
+                      SolidUploadFile(
+                        name: photo.name,
+                        path: photo.path,
+                        onRemove: () => setState(() => _photos.remove(photo)),
+                      ),
+                  ],
+                  image: true,
+                  camera: false,
+                  busy: _picking,
+                  allowAdditional: true,
+                  onChoose: _photos.length >= 3 ? null : _photo,
+                  limitText:
+                      'Supported files: JPEG, PNG, or WebP · Max file size: 3 MB · Up to 3 photos',
+                ),
+                const SizedBox(height: 16),
+                SolidButton(
+                  text: widget.initial?['id'] == null
+                      ? 'Continue'
+                      : 'Save place',
+                  minHeight: 54,
+                  onPressed: _point == null || _resolving || _searching
+                      ? null
+                      : _continue,
+                ),
+              ],
             ],
           ),
         );

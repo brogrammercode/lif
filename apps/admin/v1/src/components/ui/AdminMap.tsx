@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import { CatalogueMarkerIcon } from "./CatalogueMarkerIcon";
 import { Icon } from "./Icon";
-import { usePublishedMapPlaces } from "./usePublishedMapPlaces";
+import {
+  usePublishedMapPlaces,
+  type PublishedMapPlaces,
+} from "./usePublishedMapPlaces";
 
 export type MapPoint = { latitude: number; longitude: number };
 export type MapView = MapPoint & { zoom: number };
@@ -107,6 +110,7 @@ export function boundaryView(rings: MapPoint[][]): MapView {
 export function AdminMap({
   view,
   onMove,
+  onPlaceSelect,
   marker,
   centrePin = false,
   rings,
@@ -115,6 +119,7 @@ export function AdminMap({
 }: {
   view: MapView;
   onMove?: (view: MapView) => void;
+  onPlaceSelect?: (place: PublishedMapPlaces["features"][number]) => void;
   marker?: MapPoint;
   centrePin?: boolean;
   rings?: MapPoint[][];
@@ -270,6 +275,7 @@ export function AdminMap({
           className={`absolute inset-0 ${onMove ? "touch-none cursor-grab active:cursor-grabbing focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand" : ""}`}
           onPointerDown={(event) => {
             if (!onMove || !event.isPrimary || event.button !== 0) return;
+            if ((event.target as Element).closest("[data-map-place]")) return;
             event.currentTarget.setPointerCapture(event.pointerId);
             drag.current = {
               id: event.pointerId,
@@ -315,15 +321,23 @@ export function AdminMap({
             const key = `${Math.floor(x / 106)}/${Math.floor(y / 30)}`;
             const showLabel = !labels.has(key);
             labels.add(key);
+            const Tag = onPlaceSelect ? "button" : "span";
             return (
-              <span
+              <Tag
                 key={feature.id}
                 title={feature.properties.name}
-                className="pointer-events-none absolute -translate-y-1/2"
+                type={onPlaceSelect ? "button" : undefined}
+                aria-label={onPlaceSelect ? feature.properties.name : undefined}
+                data-map-place={onPlaceSelect ? "" : undefined}
+                onClick={
+                  onPlaceSelect ? () => onPlaceSelect(feature) : undefined
+                }
+                className={`absolute -translate-y-1/2 ${onPlaceSelect ? "cursor-pointer text-left" : "pointer-events-none"}`}
                 style={{ left: x, top: y }}
               >
                 <span className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-brand" />
                 <CatalogueMarkerIcon
+                  framePhoto
                   url={feature.properties.marker_icon_url}
                   category={feature.properties.category}
                   className="absolute bottom-[calc(50%+5px)] size-6 max-w-none -translate-x-1/2 object-contain"
@@ -333,7 +347,7 @@ export function AdminMap({
                     {feature.properties.name}
                   </span>
                 )}
-              </span>
+              </Tag>
             );
           })}
           {rings && (

@@ -18,6 +18,7 @@ Use [TASKS.md](TASKS.md) for the active queue and [TEST_REPORT.md](TEST_REPORT.m
 | 18 December 2026 · Bhagalpur first release (CITY-06) | Confirmed that the missing result was caused by the absence of a live release. Published the city's sole approved place with an audit entry and verified its exact query after commit. |
 | 18 December 2026 · catalogue icon presentation (CITY-07) | Search results and map pins share the published custom icon. Upload processing gives photos a circular crop and keeps PNG and transparent artwork uncropped. Category glyphs cover places without a custom image, including Ladyluck's `food` category. |
 | 18 December 2026 · catalogue logo publication (CITY-08) | Published Ladyluck's approved logo in Bhagalpur release `1797598107899`. Catalogue rows now report whether the current data is live and show a direct publish action for approved changes. |
+| 18 December 2026 · map explorer and pin details (CITY-09) | Added Places map exploration, reusable selected-pin details and vehicle-style location rows. Full-bleed map photos use an avatar treatment. Near-pin address lookup shares the published catalogue and the search query bounds response work after ranking. |
 | 14 December 2026 · workflow initialization (ENG-01/02/03) | Inspected the checked-in applications, source styles, 46 migrations and 275 manifest routes. Replaced root agent instructions and created the six peer records. The user selected retention of the four proposed cleanup files with historical notices. |
 
 ## Documentation migration inventory

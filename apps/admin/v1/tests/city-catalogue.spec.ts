@@ -91,6 +91,8 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
           lat: "25.25",
           lon: "87.01",
           display_name: "Station, Pilot City",
+          name: "Station",
+          address: "Station Road, Pilot City",
           catalogue_place_id: placeId,
           marker_icon_url: markerIconUrl,
         },
@@ -126,6 +128,14 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
       return reply({ id: city.id });
     }
     if (path === base) return reply({ rows: [city], has_more: false });
+    if (path === `${base}/${cityId}`)
+      return reply({ ...city, bounds: [86.95, 25.24, 87.04, 25.28] });
+    if (path.endsWith("/geocode/reverse"))
+      return reply({
+        display_name: "Address at current pin, Pilot City",
+        lat: url.searchParams.get("latitude"),
+        lon: url.searchParams.get("longitude"),
+      });
     if (path === `${base}/${cityId}/places` && request.method() === "POST") {
       placePayload = request.postDataJSON();
       return reply({ id: placeId });
@@ -317,6 +327,10 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
       .locator("svg.lucide-hospital"),
   ).toBeVisible();
   await catalogueResult.click();
+  await expect(
+    placePicker.getByText("Station Road, Pilot City", { exact: true }),
+  ).toBeVisible();
+  await expect(placePicker.getByText("25.250000, 87.010000")).toBeVisible();
   await placePicker.getByRole("button", { name: "Confirm location" }).click();
   await editor.getByRole("button", { name: "Add meeting point" }).click();
   await editor.getByLabel("Gate 1 name").fill("Gate A");
@@ -334,6 +348,9 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
     steps: 4,
   });
   await page.mouse.up();
+  await expect(
+    gatePicker.getByText("Address at current pin", { exact: true }),
+  ).toBeVisible();
   await gatePicker.getByRole("button", { name: "Confirm location" }).click();
   await editor
     .getByLabel("Source", { exact: true })
@@ -394,6 +411,16 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   await expect(
     page.getByText("Logo change waiting for publication"),
   ).toHaveCount(0);
+  await page.getByRole("button", { name: "Explore map" }).click();
+  const explorer = page.getByRole("dialog", { name: "Pilot City map" });
+  await expect(explorer.getByRole("searchbox")).toBeVisible();
+  await expect(
+    explorer.getByRole("button", { name: "Confirm location" }),
+  ).toHaveCount(0);
+  await explorer
+    .getByRole("button", { name: "Close", exact: true })
+    .last()
+    .click();
   await page.getByRole("link", { name: "Releases", exact: true }).click();
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
 });

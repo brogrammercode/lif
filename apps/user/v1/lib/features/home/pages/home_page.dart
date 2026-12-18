@@ -4,7 +4,7 @@ import 'package:user/features/demos/widgets/demo_launcher.dart';
 import 'package:user/features/home/controllers/home_controller.dart';
 import 'package:user/features/city_catalogue/catalogue_map_layer.dart';
 import 'package:user/features/city_catalogue/catalogue_map_credit.dart';
-import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
+import 'package:user/features/city_catalogue/catalogue_location_widgets.dart';
 import 'package:user/features/city_catalogue/catalogue_place_sheet.dart';
 import 'package:user/features/engagement/controllers/engagement_controller.dart';
 import 'package:user/features/engagement/repositories/engagement_repository.dart';
@@ -70,6 +70,7 @@ class HomePageState extends State<HomePage>
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   CatalogueMapLayer? _catalogueLayer;
+  final _pinDetails = <SearchField, Map<String, dynamic>>{};
   LatLng get _fromLocation => _controller.fromLocation;
   set _fromLocation(LatLng value) {
     if (_controller.fromLocation != value) _controller.pickupCatalogue = null;
@@ -628,6 +629,7 @@ class HomePageState extends State<HomePage>
       _controller.dropoffCatalogue = null;
     }
     final generation = ++_searchGeneration;
+    _pinDetails.remove(field);
 
     if (_debounce?.isActive ?? false) _debounce!.cancel();
     _pendingSuggestions = null;
@@ -776,6 +778,7 @@ class HomePageState extends State<HomePage>
 
         _isProgrammaticTextChange = true;
         setState(() {
+          _pinDetails[targetField] = data;
           if (targetField == SearchField.from) {
             _setSearchText(_fromController, shortName);
           } else if (targetField == SearchField.to) {
@@ -1184,6 +1187,7 @@ class HomePageState extends State<HomePage>
     final newLoc = LatLng(lat, lon);
 
     setState(() {
+      _pinDetails[field] = rideMap(suggestion);
       _suggestions = [];
       _isFetchingSuggestions = false;
       _invalidateRouteChoice();
@@ -1324,11 +1328,16 @@ class HomePageState extends State<HomePage>
   }
 
   void _onMapCameraMove(CameraPosition position) {
+    final previousTarget = _lastMapCameraPosition?.target;
     _lastMapCameraPosition = position;
     final pickField =
         _mapPickField ??
         (_activeField == SearchField.none ? null : _activeField);
-    if (_isProgrammaticMapMove || pickField == null) return;
+    if (_isProgrammaticMapMove ||
+        pickField == null ||
+        previousTarget == position.target) {
+      return;
+    }
     _pendingMapCenter = position.target;
     _routeRequestGeneration++;
     if (!_isMapDragging && mounted) {
@@ -1336,6 +1345,7 @@ class HomePageState extends State<HomePage>
       _searchGeneration++;
       setState(() {
         _isMapDragging = true;
+        _pinDetails.remove(pickField);
         _isFetchingSuggestions = false;
         _invalidateRouteChoice();
         if (pickField == SearchField.from) {
@@ -1723,6 +1733,7 @@ class HomePageState extends State<HomePage>
         selectedPoint != null &&
         _searchControllerFor(selectedField).text.trim().isNotEmpty &&
         !_isMapDragging;
+    final pinDetails = _pinDetails[selectedField];
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final screenHeight = MediaQuery.sizeOf(context).height;
     final available = math.max(
@@ -1855,7 +1866,20 @@ class HomePageState extends State<HomePage>
                       if (_isFetchingSuggestions) const RideFlowSkeleton(),
                       if (_suggestions.isNotEmpty)
                         ..._suggestions.map(_buildSuggestionRow),
-                      if (_suggestions.isEmpty && !_isFetchingSuggestions)
+                      if (selectionReady &&
+                          _suggestions.isEmpty &&
+                          !_isFetchingSuggestions)
+                        MapPinDetails(
+                          point: selectedPoint,
+                          title: pinDetails?['name']?.toString(),
+                          address:
+                              '${pinDetails?['display_name'] ?? _searchControllerFor(selectedField).text}',
+                          markerIcon: pinDetails?['marker_icon_url'],
+                          category: pinDetails?['category'],
+                        ),
+                      if (_suggestions.isEmpty &&
+                          !_isFetchingSuggestions &&
+                          !selectionReady)
                         for (final place in _savedPlaces.take(3))
                           _buildSavedPlaceSuggestion(place),
                     ] else ...[
@@ -1971,11 +1995,13 @@ class HomePageState extends State<HomePage>
   }
 
   Widget _buildSavedPlaceSuggestion(Map<String, dynamic> place) =>
-      _buildLocationSuggestion(
-        title: '${place['label'] ?? place['name'] ?? 'Saved place'}',
-        subtitle: '${place['address'] ?? ''}',
-        icon: Icons.bookmark_outline,
-        onTap: () => _onSuggestionSelected({
+      MapLocationResult(
+        place: {
+          'name': place['label'] ?? place['name'] ?? 'Saved place',
+          'address': place['address'],
+        },
+        fallbackIcon: Icons.bookmark_outline,
+        onPressed: () => _onSuggestionSelected({
           'display_name': place['address'] ?? place['label'],
           'lat': '${place['latitude']}',
           'lon': '${place['longitude']}',
@@ -1984,96 +2010,11 @@ class HomePageState extends State<HomePage>
 
   Widget _buildSuggestionRow(dynamic raw) {
     final item = rideMap(raw);
-    if (item['catalogue_place_id'] is String) {
-      return _buildLocationSuggestion(
-        title: '${item['name']}',
-        subtitle: '${item['address']}',
-        markerIconUrl: item['marker_icon_url'],
-        category: item['category'],
-        onTap: () => _onSuggestionSelected(item),
-      );
-    }
-    final fullName = '${item['display_name'] ?? ''}'.trim();
-    final parts = fullName.split(',').map((part) => part.trim()).toList();
-    final title = parts.isEmpty || parts.first.isEmpty
-        ? 'Suggested location'
-        : parts.first;
-    final address = parts.skip(1).where((part) => part.isNotEmpty).join(', ');
-    final subtitle = [
-      if (address.isNotEmpty) address,
-      if (item['attribution'] == 'GeoNames') 'GeoNames',
-    ].join(' · ');
-    final distance = item['distance'] ?? item['distance_text'];
-    return _buildLocationSuggestion(
-      title: title,
-      subtitle: subtitle,
-      distance: distance == null ? null : '$distance',
-      onTap: () => _onSuggestionSelected(item),
+    return MapLocationResult(
+      place: item,
+      onPressed: () => _onSuggestionSelected(item),
     );
   }
-
-  Widget _buildLocationSuggestion({
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    IconData icon = Icons.location_on,
-    Object? markerIconUrl,
-    Object? category,
-    String? distance,
-  }) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(12),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-      child: Row(
-        children: [
-          CatalogueMarkerIcon(
-            url: markerIconUrl,
-            category: category,
-            size: 24,
-            fallback: Icon(icon, size: 21, color: const Color(0xFFB5B8BF)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-
-                if (subtitle.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: RideTokens.muted,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (distance != null) ...[
-            const SizedBox(width: 8),
-            Text(
-              distance,
-              style: const TextStyle(fontSize: 12, color: RideTokens.muted),
-            ),
-          ],
-        ],
-      ),
-    ),
-  );
 
   Widget _endpointRow(
     String label,

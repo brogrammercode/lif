@@ -288,9 +288,7 @@ class CatalogueMapLayer {
       try {
         final frame = await codec.getNextFrame();
         try {
-          final png = await frame.image.toByteData(
-            format: ui.ImageByteFormat.png,
-          );
+          final png = await _markerPng(frame.image);
           if (png == null || _styleGeneration != style) return;
           final name = 'catalogue-marker-${_nextMarker++}';
           await map.addImage(
@@ -306,6 +304,48 @@ class CatalogueMapLayer {
       }
     } catch (_) {
       // Retain the category marker if the custom icon is unavailable.
+    }
+  }
+
+  Future<ByteData?> _markerPng(ui.Image source) async {
+    final rgba = await source.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final lastColumn = source.width - 1;
+    final lastRow = source.width * (source.height - 1);
+    final corners = [0, lastColumn, lastRow, lastRow + lastColumn];
+    if (rgba == null ||
+        corners.any((pixel) => rgba.getUint8(pixel * 4 + 3) < 250)) {
+      return source.toByteData(format: ui.ImageByteFormat.png);
+    }
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    const center = Offset(32, 30);
+    final outline = Path()
+      ..addOval(Rect.fromCircle(center: center, radius: 29));
+    canvas.drawShadow(outline, const Color(0x600D1524), 4, false);
+    canvas.drawCircle(center, 29, Paint()..color = const Color(0xFFFFFFFF));
+    final inner = Rect.fromCircle(center: center, radius: 25);
+    canvas.clipPath(Path()..addOval(inner));
+    final side = math.min(source.width, source.height).toDouble();
+    canvas.drawImageRect(
+      source,
+      Rect.fromCenter(
+        center: Offset(source.width / 2, source.height / 2),
+        width: side,
+        height: side,
+      ),
+      inner,
+      Paint()..filterQuality = FilterQuality.high,
+    );
+    final picture = recorder.endRecording();
+    try {
+      final image = await picture.toImage(64, 64);
+      try {
+        return await image.toByteData(format: ui.ImageByteFormat.png);
+      } finally {
+        image.dispose();
+      }
+    } finally {
+      picture.dispose();
     }
   }
 

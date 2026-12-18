@@ -165,6 +165,22 @@ export class CityCatalogueRepository {
     }));
   }
 
+  async reverseLocation(latitude: number, longitude: number) {
+    const {
+      rows: [place],
+    } = await this.db.query<{
+      name: string;
+      address: string;
+    }>(sql.reversePublishedLocation, [latitude, longitude]);
+    if (!place) return null;
+    return {
+      ...place,
+      lat: String(latitude),
+      lon: String(longitude),
+      display_name: [place.name, place.address].filter(Boolean).join(', '),
+    };
+  }
+
   async detail(id: string, db: SqlClient = this.db) {
     const item = (await db.query<PublicRow>(sql.detailPublished, [id])).rows[0];
     if (!item) throw missing();
@@ -224,7 +240,9 @@ export class CityCatalogueRepository {
 
   async city(id: string) {
     const { rows } = await this.db.query(
-      'SELECT id,slug,name,timezone,version,publication_version,active_release_id FROM catalogue_cities WHERE id=$1',
+      `SELECT id,slug,name,timezone,version,publication_version,active_release_id,
+       ARRAY[ST_XMin(boundary),ST_YMin(boundary),ST_XMax(boundary),ST_YMax(boundary)] AS bounds
+       FROM catalogue_cities WHERE id=$1`,
       [id],
     );
     if (!rows[0]) throw missing();

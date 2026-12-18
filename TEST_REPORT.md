@@ -1,5 +1,13 @@
 # 1More verification report
 
+## Map explorer and pin details · 2026-12-18
+
+- **CITY-09 · PASSED** — Admin `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts --workers=1 --timeout=60000`. Two Chromium cases verified the reusable picker, dragged-address refresh, selected coordinates, read-only exploration and promotions coverage. The first pass caught a missing GeoNames accessible label in the updated row. The final run passed after restoring the label.
+- **CITY-09 · PASSED** — API `npm run build:compile` and `npm run test:unit`. All 272 tests passed, including the route manifest and image alpha and border checks. PostgreSQL source remains parameterized. No schema change was needed.
+- **CITY-09 · PASSED** — In an isolated PostGIS 16 fixture, ran `CATALOGUE_SMOKE_EXPLAIN=1 node --import ./dist-tests/src/tests/setup.js scripts/smoke-city-catalogue.mjs lif_map_read_test`. Published and draft visibility, exact coordinate retention, address fallback boundary, rollback and suppression passed. With 5,000 synthetic places, `EXPLAIN ANALYZE` measured search at 29.353 ms, nearby lookup at 0.077 ms, and a narrow viewport at 0.165 ms. The latter two used the GiST geometry index. Search improved from 42.565 ms in the preceding fixture run. These are local SQL timings and exclude API and network time.
+- **CITY-09 · PASSED** — `flutter analyze --no-pub`, plus focused Flutter tests in `location_search_test.dart`, `catalogue_place_sheet_test.dart`, and `rider_booking_controller_test.dart` (nine tests). `flutter test --no-pub test/features/saved_places/shared_places_test.dart --name 'pasted maps pin|map explorer shows' --reporter expanded` passed two cases for exact pin details and read-only mobile browsing.
+- **CITY-09 · NOT RUN** — Hosted map acceptance and physical-device MapLibre rendering. This change is in the local workspace. No rollout or shared database migration was performed.
+
 ## Catalogue logo publication · 2026-12-18
 
 - **CITY-08 · PASSED** — Scoped read-only checks with `node --env-file=.env --input-type=module -` found the logo on the approved Ladyluck draft and absent from the active Bhagalpur snapshot. The uploaded WebP returned HTTP 200. An audited maintenance transaction published the sole approved place into release `1797598107899`, after verifying its pin differed by less than one centimetre and other place details were unchanged. The exact search query and zoom-4 viewport returned the logo after commit.

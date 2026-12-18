@@ -8,6 +8,7 @@ export type PublishedMapPlaces = {
     geometry: { coordinates: [number, number] };
     properties: {
       name: string;
+      address?: string;
       category?: string;
       marker_icon_url?: string | null;
     };

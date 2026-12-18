@@ -18,6 +18,7 @@ class PlaceMap extends StatefulWidget {
   final String? selectedId;
   final ValueChanged<String>? onSelected;
   final ValueChanged<LatLng>? onPicked;
+  final ValueChanged<Map<String, dynamic>>? onCatalogueSelected;
   final LatLng? target;
   final double bottomInset, topInset;
   final int recenter;
@@ -28,6 +29,7 @@ class PlaceMap extends StatefulWidget {
     this.selectedId,
     this.onSelected,
     this.onPicked,
+    this.onCatalogueSelected,
     this.target,
     this.bottomInset = 0,
     this.topInset = 0,
@@ -47,6 +49,7 @@ class _PlaceMapState extends State<PlaceMap> {
   Map<String, Offset> _markerOffsets = {};
   int _cameraGeneration = 0;
   int _viewVersion = 0;
+  int _tapGeneration = 0;
   final Set<String> _avatarIcons = {};
   Timer? _styleTimeout;
   @override
@@ -451,7 +454,39 @@ class _PlaceMapState extends State<PlaceMap> {
   }
 
   Future<void> _tap(math.Point<double> point, LatLng coordinate) async {
+    final tap = ++_tapGeneration;
+    final catalogue = _catalogue;
     if (widget.onPicked != null) {
+      if (widget.onCatalogueSelected != null && catalogue != null) {
+        final id = await catalogue.placeAt(point);
+        if (!mounted ||
+            tap != _tapGeneration ||
+            !identical(catalogue, _catalogue)) {
+          return;
+        }
+        if (id != null) {
+          try {
+            final place = await catalogue.repository.detail(id);
+            if (!mounted ||
+                tap != _tapGeneration ||
+                !identical(catalogue, _catalogue)) {
+              return;
+            }
+            widget.onCatalogueSelected?.call({
+              ...place,
+              'lat': place['latitude'],
+              'lon': place['longitude'],
+              'display_name': [
+                place['name'],
+                place['address'],
+              ].whereType<String>().join(', '),
+            });
+            return;
+          } catch (_) {
+            if (!mounted || tap != _tapGeneration) return;
+          }
+        }
+      }
       await _move(coordinate);
       return;
     }
@@ -501,6 +536,7 @@ class _PlaceMapState extends State<PlaceMap> {
         trackCameraPosition: true,
         onMapClick: _tap,
         onCameraMove: (position) {
+          if (_camera != position.target) _tapGeneration++;
           _camera = position.target;
           if (widget.onPicked == null && !_cameraAnimating && mounted) {
             setState(() => _cameraAnimating = true);

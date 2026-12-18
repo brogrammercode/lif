@@ -94,9 +94,17 @@ export class GeocodeController {
   }
 
   @Get('reverse')
+  @UseGuards(GeocodeSearchGuard)
   async reverse(
     @Query(new ZodValidationPipe(reverse_schema)) input: ReverseInput,
+    @Req() request: Pick<Request, 'auth'>,
   ) {
+    if (request.auth) {
+      const match = await this.catalogue
+        .reverseLocation(input.latitude, input.longitude)
+        .catch(() => null);
+      if (match) return success(match, GEOCODE_REVERSE_MESSAGE);
+    }
     return success(
       await this.geocodeService.reverse_geocode(input),
       GEOCODE_REVERSE_MESSAGE,

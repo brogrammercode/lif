@@ -95,6 +95,8 @@ class PlacePickerController extends FeatureController {
         ...selected,
         'name': '${place['name'] ?? address.split(',').first}',
         'address': address,
+        'marker_icon_url': place['marker_icon_url'],
+        'category': place['category'],
         'place_type': selected['place_type'] ?? 'OTHER',
       };
       results = [];
@@ -124,6 +126,8 @@ class PlacePickerController extends FeatureController {
         ...selected,
         'name': 'Selected location',
         'address': '',
+        'marker_icon_url': null,
+        'category': null,
         'place_type': selected['place_type'] ?? 'OTHER',
       };
       resolving = true;
@@ -142,6 +146,8 @@ class PlacePickerController extends FeatureController {
             ...selected,
             'name': '${result['name'] ?? address.split(',').first}',
             'address': address,
+            'marker_icon_url': result['marker_icon_url'],
+            'category': result['category'],
           },
         );
       } catch (_) {

@@ -1,5 +1,5 @@
 import 'package:user/components/ui/app_error_snackbar.dart';
-import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
+import 'package:user/features/city_catalogue/catalogue_location_widgets.dart';
 import 'package:user/features/saved_places/controllers/saved_place_editor_controller.dart';
 import 'package:user/components/ui/glass_dropdown.dart';
 import 'package:user/components/ui/app_skeleton.dart';
@@ -192,30 +192,19 @@ class _PlaceEditorState extends State<SavedPlaceEditor> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: LiquidGlassSurface(
                         padding: EdgeInsets.zero,
-                        child: ListTile(
-                          leading: CatalogueMarkerIcon(
-                            url: place['marker_icon_url'],
-                            category: place['category'],
-                            size: 24,
-                            fallback: const Icon(
-                              Icons.location_on_outlined,
-                              color: GlassTokens.accent,
-                            ),
-                          ),
-                          title: Text(
-                            '${place['display_name']}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: place['attribution'] == 'GeoNames'
-                              ? const Text('GeoNames')
-                              : null,
-                          onTap: () => _choose(place),
+                        child: MapLocationResult(
+                          place: place,
+                          onPressed: () => _choose(place),
                         ),
                       ),
                     );
                   },
                 ),
+              ),
+            if (_selected case final point?)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: MapPinDetails(point: point, address: _address.text),
               ),
             if (_selected == null && !_searching && _results.isEmpty)
               const Text(

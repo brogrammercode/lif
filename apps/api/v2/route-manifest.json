@@ -756,7 +756,7 @@
     "handler": "reverse",
     "method": "get",
     "path": "geocode/reverse",
-    "guards": [],
+    "guards": ["GeocodeSearchGuard"],
     "idempotent": false
   },
   {

@@ -1,13 +1,42 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/core/network/dio_client.dart';
 import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
+import 'package:user/features/city_catalogue/catalogue_location_widgets.dart';
 import 'package:user/features/city_catalogue/catalogue_place_sheet.dart';
 import 'package:user/features/city_catalogue/city_catalogue_repository.dart';
 
 void main() {
+  testWidgets(
+    'pin details show the selected address and exact displayed coordinates',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: MapPinDetails(
+              title: 'Pilot Clinic',
+              address: 'Main Road, Bhagalpur',
+              point: LatLng(25.25, 87.01),
+              category: 'hospital',
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Main Road, Bhagalpur'), findsOneWidget);
+      expect(find.text('25.250000, 87.010000'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.text('Pilot Clinic')).style?.fontSize,
+        16,
+      );
+      expect(
+        tester.widget<Text>(find.text('Main Road, Bhagalpur')).style?.fontSize,
+        13,
+      );
+    },
+  );
   testWidgets('a catalogue place without an upload shows its category icon', (
     tester,
   ) async {

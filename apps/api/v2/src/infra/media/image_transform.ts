@@ -24,18 +24,45 @@ export const convert_image_to_webp = async (
       failOn: 'warning',
     });
     if (markerSize !== undefined) {
-      const { format, hasAlpha } = await pipeline.metadata();
-      const photo = format !== 'png' && !hasAlpha;
+      const { hasAlpha } = await pipeline.metadata();
+      const corners = hasAlpha
+        ? await pipeline
+            .clone()
+            .resize(4, 4, { fit: 'fill' })
+            .toColourspace('srgb')
+            .ensureAlpha()
+            .raw()
+            .toBuffer()
+        : null;
+      const photo =
+        !corners ||
+        [3, 15, 51, 63].every((index) => (corners[index] ?? 0) >= 250);
       pipeline.resize(markerSize, markerSize, {
         fit: photo ? 'cover' : 'contain',
         background: { r: 0, g: 0, b: 0, alpha: 0 },
       });
       if (photo) {
-        const centre = markerSize / 2;
-        const mask = Buffer.from(
-          `<svg xmlns="http://www.w3.org/2000/svg" width="${markerSize}" height="${markerSize}"><circle cx="${centre}" cy="${centre}" r="${centre}" fill="white"/></svg>`,
-        );
-        pipeline.ensureAlpha().composite([{ input: mask, blend: 'dest-in' }]);
+        const layer = (content: string) =>
+          Buffer.from(
+            `<svg xmlns="http://www.w3.org/2000/svg" width="${markerSize}" height="${markerSize}" viewBox="0 0 64 64">${content}</svg>`,
+          );
+        pipeline.ensureAlpha().composite([
+          {
+            input: layer('<circle cx="32" cy="30" r="27" fill="white"/>'),
+            blend: 'dest-in',
+          },
+          {
+            input: layer(
+              '<ellipse cx="32" cy="57" rx="23" ry="4" fill="#182030" opacity=".16"/>',
+            ),
+            blend: 'dest-over',
+          },
+          {
+            input: layer(
+              '<circle cx="32" cy="30" r="27" fill="none" stroke="white" stroke-width="4"/>',
+            ),
+          },
+        ]);
       }
     }
     converted = await pipeline

@@ -7,6 +7,11 @@ import pg from 'pg';
 import { CityCatalogueRepository } from '../dist/src/features/city_catalogue/city-catalogue.repository.js';
 import { CityCatalogueService } from '../dist/src/features/city_catalogue/city-catalogue.service.js';
 import {
+  reversePublishedLocation,
+  searchPublishedLocations,
+  viewportPublished,
+} from '../dist/src/features/city_catalogue/sql/catalogue.sql.js';
+import {
   cityInput,
   importInput,
   placeInput,
@@ -162,6 +167,7 @@ try {
   });
   assert.equal((await repo.search(search)).length, 0);
   assert.deepEqual(await repo.searchLocations('Fixture Station', 5), []);
+  assert.equal(await repo.reverseLocation(25.2, 86.9), null);
   const overview = viewportQuery.parse({
     west: -180,
     south: -85,
@@ -221,6 +227,11 @@ try {
   assert.equal((await draftState()).marker_icon_pending, false);
   assert.equal((await repo.search(search))[0]?.id, draft.id);
   const [suggestion] = await repo.searchLocations('Fixture Station', 5);
+  const reverse = await repo.reverseLocation(25.20001, 86.9);
+  assert.equal(reverse?.catalogue_place_id, draft.id);
+  assert.equal(reverse?.address, 'Main Road');
+  assert.equal(reverse?.lat, '25.20001');
+  assert.equal(await repo.reverseLocation(25.201, 86.9), null);
   assert.equal(suggestion.catalogue_place_id, draft.id);
   assert.equal(suggestion.release_id, first.id);
   assert.equal(suggestion.verified_pickup, true);
@@ -237,6 +248,7 @@ try {
     draft.id,
   );
   const overviewResult = await repo.viewport(overview);
+  assert.equal(overviewResult.features[0]?.properties.address, 'Main Road');
   assert.equal(overviewResult.features.length, 1);
   assert.equal(
     overviewResult.features[0]?.properties.marker_icon_url,
@@ -366,6 +378,51 @@ try {
   await assert.rejects(repo.endpoint(reference, 'PICKUP'), {
     error_code: 'CATALOGUE_POINT_CHANGED',
   });
+  if (process.env.CATALOGUE_SMOKE_EXPLAIN === '1') {
+    await client.query(
+      `
+      WITH candidates AS (
+        SELECT 'sample-' || n ID, md5(n::text) AS name,
+          ST_SetSRID(ST_MakePoint(86.801 + (n%100)*.001, 25.101 + (n/100)*.001),4326) AS geom
+        FROM generate_series(1,5000) n
+      ), seeded AS (
+        INSERT INTO catalogue_places(id,city_id,data,geom,search_name,approved)
+        SELECT id,$1,jsonb_build_object('name',name,'address','Fixture Lane','min_zoom',16,'priority',50,'meeting_points','[]'::jsonb),geom,name,true
+        FROM candidates RETURNING id,city_id,data,geom,search_name
+      ) INSERT INTO catalogue_release_places(city_id,release_id,place_id,data,geom,search_name)
+        SELECT city_id,$2,id,data,geom,search_name FROM seeded
+    `,
+      [city.id, first.id],
+    );
+    await client.query('ANALYZE catalogue_release_places');
+    const term = (await client.query("SELECT md5('4000') AS name")).rows[0]
+      .name;
+    const probes = [
+      [
+        'search',
+        searchPublishedLocations,
+        [`%${term}%`, term, null, null, 5, [`%${term}%`]],
+      ],
+      ['reverse', reversePublishedLocation, [25.141, 86.801]],
+      ['viewport', viewportPublished, [86.8, 25.14, 86.802, 25.142, 17]],
+    ];
+    for (const [label, sql, parameters] of probes) {
+      const result = await client.query(
+        'EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ' + sql,
+        parameters,
+      );
+      const [report] = result.rows[0]['QUERY PLAN'];
+      const indexes = new Set();
+      const collect = (node) => {
+        if (node['Index Name']) indexes.add(node['Index Name']);
+        for (const child of node.Plans ?? []) collect(child);
+      };
+      collect(report.Plan);
+      console.log(
+        `${label}: ${report['Execution Time']} ms, ${[...indexes].join(', ')}`,
+      );
+    }
+  }
   console.log(
     'City catalogue PostgreSQL smoke passed: draft, import, review, publish, search, map, gate, correction, rollback and suppression.',
   );

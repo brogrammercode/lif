@@ -52,13 +52,10 @@ export function VehicleIdentity({
         fallback={fallback}
         contain
       />
-      <div className="vehicle-identity-copy">
-        <strong className="vehicle-identity-name">{title}</strong>
-        {(detail ?? vehicle?.plate_number) && (
-          <span className="vehicle-identity-detail">
-            {detail ?? vehicle?.plate_number}
-          </span>
-        )}
+      <EntityIdentityCopy
+        title={title}
+        detail={detail ?? vehicle?.plate_number}
+      >
         {(badges || vehicle?.vehicle_category?.name) && (
           <div className="vehicle-identity-badges">
             {badges ?? (
@@ -66,7 +63,25 @@ export function VehicleIdentity({
             )}
           </div>
         )}
-      </div>
+      </EntityIdentityCopy>
+    </div>
+  );
+}
+
+export function EntityIdentityCopy({
+  title,
+  detail,
+  children,
+}: {
+  title: ReactNode;
+  detail?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="vehicle-identity-copy">
+      <strong className="vehicle-identity-name">{title}</strong>
+      {detail && <span className="vehicle-identity-detail">{detail}</span>}
+      {children}
     </div>
   );
 }

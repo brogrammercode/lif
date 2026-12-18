@@ -319,6 +319,39 @@ void main() {
     },
   );
   testWidgets(
+    'map explorer shows the published marker details without a save action',
+    (tester) async {
+      viewport(tester, const Size(390, 844));
+      final repo = PlaceFixture();
+      PlaceMap? map;
+      await tester.pumpWidget(
+        glass.shell(
+          PlacePickerPage(
+            repository: repo,
+            exploreOnly: true,
+            mapBuilder: (value) {
+              map = value;
+              return fakeMap(value);
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      map!.onCatalogueSelected!({
+        'name': 'Published Gate',
+        'display_name': 'Published Gate, Barari Road',
+        'lat': '25.24',
+        'lon': '86.96',
+        'category': 'landmark',
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('25.240000, 86.960000'), findsOneWidget);
+      expect(find.text('Published Gate'), findsOneWidget);
+      expect(find.text('Continue'), findsNothing);
+      expect(repo.inputs, isEmpty);
+    },
+  );
+  testWidgets(
     'map picker uses selected coordinates and saves only on final submit',
     (tester) async {
       viewport(tester, const Size(390, 844));

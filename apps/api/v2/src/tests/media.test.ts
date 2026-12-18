@@ -60,6 +60,10 @@ it('renders an opaque catalogue photo as a circular thumbnail', async () => {
   assert.deepEqual([info.width, info.height, info.channels], [64, 64, 4]);
   assert.equal(data[3], 0);
   assert.equal(data[(32 * 64 + 32) * 4 + 3], 255);
+  assert.deepEqual(
+    [...data.subarray((30 * 64 + 5) * 4, (30 * 64 + 5) * 4 + 4)],
+    [255, 255, 255, 255],
+  );
 });
 
 it('accepts exactly one validated avatar source and preserves legacy URL clients', async () => {

@@ -23,18 +23,36 @@ const publicFields = `p.place_id AS id,p.city_id,p.release_id,
 const verifiedPickup =
   "EXISTS (SELECT 1 FROM jsonb_array_elements(p.data->'meeting_points') m WHERE (m->>'verified')::boolean) AS verified_pickup";
 
-export const searchPublishedLocations = `SELECT ${publicFields}, ${verifiedPickup}
+export const searchPublishedLocations = `WITH candidates AS (
+  SELECT p.release_id,p.place_id ${published} WHERE p.search_name LIKE $1 ESCAPE '!'
+  UNION
+  SELECT p.release_id,p.place_id ${published} WHERE length($2)>=4 AND p.search_name %> $2
+  UNION
+  SELECT p.release_id,p.place_id ${published}
+  WHERE cardinality($6::text[])>1 AND p.search_name LIKE ANY($6::text[]) AND NOT EXISTS (
+    SELECT 1 FROM unnest($6::text[]) AS terms(pattern)
+    WHERE (p.search_name || ' ' || lower(c.name)) NOT LIKE terms.pattern
+  )
+), matches AS MATERIALIZED (
+  SELECT p.place_id,p.city_id,p.release_id,p.data,
+    CASE WHEN lower(p.data->>'name')=$2 THEN 0
+         WHEN p.search_name LIKE $1 ESCAPE '!' THEN 1 ELSE 2 END AS exact_rank,
+    word_similarity($2,p.search_name) AS similarity,
+    p.geom <-> ${pointSql('$4', '$3')} AS distance
+  FROM candidates JOIN catalogue_release_places p USING (release_id,place_id)
+  WHERE ${available}
+  ORDER BY exact_rank, similarity DESC, distance NULLS LAST,p.place_id
+  LIMIT $5
+) SELECT ${publicFields}, ${verifiedPickup} FROM matches p
+  ORDER BY exact_rank, similarity DESC, distance NULLS LAST,p.place_id`;
+
+export const reversePublishedLocation = `SELECT p.place_id AS catalogue_place_id,p.release_id,
+  p.data->>'name' AS name,p.data->>'address' AS address,p.data->>'category' AS category,
+  p.data->>'marker_icon_url' AS marker_icon_url,p.data->'source'->>'attribution' AS attribution
   ${published} WHERE ${available}
-  AND (p.search_name LIKE $1 ESCAPE '!' OR (length($2)>=4 AND $2 <% p.search_name)
-    OR (p.search_name LIKE ANY($6::text[]) AND NOT EXISTS (
-      SELECT 1 FROM unnest($6::text[]) AS terms(pattern)
-      WHERE (p.search_name || ' ' || lower(c.name)) NOT LIKE terms.pattern
-    )))
-  ORDER BY CASE WHEN lower(p.data->>'name')=$2 THEN 0
-                WHEN p.search_name LIKE $1 ESCAPE '!' THEN 1 ELSE 2 END,
-    word_similarity($2,p.search_name) DESC,
-    p.geom <-> ${pointSql('$4', '$3')} NULLS LAST,p.place_id
-  LIMIT $5`;
+    AND ST_DWithin(p.geom,${pointSql('$2', '$1')},0.00006)
+    AND ST_DWithin(p.geom::geography,${pointSql('$2', '$1')}::geography,7)
+  ORDER BY p.geom <-> ${pointSql('$2', '$1')},p.place_id LIMIT 1`;
 
 export const searchPublished = `SELECT ${publicFields}, ${verifiedPickup}
   ${published} WHERE p.city_id=COALESCE($1::text,(
@@ -50,6 +68,7 @@ export const searchPublished = `SELECT ${publicFields}, ${verifiedPickup}
 
 export const viewportPublished = `SELECT p.place_id AS id,p.city_id,p.release_id,
   p.data->>'name' AS name,p.data->>'category' AS category,
+  p.data->>'address' AS address,
   p.data->>'marker_icon_url' AS marker_icon_url,
   p.data->'source'->>'attribution' AS attribution,
   ST_X(p.geom) AS longitude,ST_Y(p.geom) AS latitude
