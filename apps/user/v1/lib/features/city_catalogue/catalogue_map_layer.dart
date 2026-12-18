@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:user/core/network/dio_client.dart';
@@ -10,6 +12,7 @@ import 'package:user/features/rides/ride_display.dart';
 class CatalogueMapLayer {
   static const _source = 'city-catalogue-source';
   static const _dot = 'city-catalogue-dots';
+  static const _icon = 'city-catalogue-icons';
   static const _label = 'city-catalogue-names';
   static const _empty = <String, dynamic>{
     'type': 'FeatureCollection',
@@ -18,6 +21,10 @@ class CatalogueMapLayer {
   final CityCatalogueRepository repository;
   final attributions = ValueNotifier<List<String>>([]);
   MapLibreMapController? _map;
+  final _markerNames = <String, String>{};
+  final _loadingMarkers = <String, Future<void>>{};
+  int _styleGeneration = 0;
+  int _nextMarker = 0;
   int _generation = 0;
   bool _disposed = false;
   String? _viewport;
@@ -36,6 +43,10 @@ class CatalogueMapLayer {
   Future<void> attach(MapLibreMapController map, {bool load = true}) async {
     if (_disposed) return;
     final generation = ++_generation;
+    _styleGeneration++;
+    _markerNames.clear();
+    _loadingMarkers.clear();
+    _nextMarker = 0;
     bool current() => !_disposed && generation == _generation;
     _map = null;
     _viewport = null;
@@ -56,11 +67,23 @@ class CatalogueMapLayer {
       if (!current()) return;
       await map.addSymbolLayer(
         _source,
+        _icon,
+        const SymbolLayerProperties(
+          iconImage: ['get', 'marker_image'],
+          iconSize: .375,
+          iconAllowOverlap: true,
+          iconIgnorePlacement: true,
+        ),
+        filter: ['has', 'marker_image'],
+      );
+      if (!current()) return;
+      await map.addSymbolLayer(
+        _source,
         _label,
         const SymbolLayerProperties(
           textField: ['get', 'name'],
           textSize: 12,
-          textOffset: [0, .8],
+          textOffset: [0, 1.1],
           textAnchor: 'top',
           textColor: '#171B2B',
           textHaloColor: '#FFFFFF',
@@ -93,15 +116,7 @@ class CatalogueMapLayer {
       if (!current()) return;
       final sw = bounds.southwest;
       final ne = bounds.northeast;
-      if (zoom < 12 ||
-          sw.longitude >= ne.longitude ||
-          ne.longitude - sw.longitude > 1 ||
-          ne.latitude - sw.latitude > 1) {
-        _viewport = null;
-        await map.setGeoJsonSource(_source, _empty);
-        if (current()) attributions.value = [];
-        return;
-      }
+      if (sw.latitude >= ne.latitude) return;
       final key = [
         zoom.floor(),
         ...[
@@ -120,32 +135,109 @@ class CatalogueMapLayer {
       }
       final result = await repository.viewport(
         bounds,
-        zoom.clamp(12, 24).toDouble(),
+        zoom.clamp(0, 24).toDouble(),
       );
       if (!current()) return;
-      await map.setGeoJsonSource(_source, {
-        'type': 'FeatureCollection',
-        'features': result['features'] ?? const [],
-      });
+      final features = rideMaps(result['features']);
+      await _setFeatures(map, features);
       if (!current()) return;
       attributions.value = (result['attributions'] as List? ?? const [])
           .whereType<String>()
           .toList();
-      _viewport = key;
-      _fetchedAt = DateTime.now();
-    } catch (_) {
-      if (current()) {
-        try {
-          await map.setGeoJsonSource(_source, _empty);
-        } catch (_) {}
-        if (current()) attributions.value = [];
+      final pending = features
+          .map((feature) => rideMap(feature['properties'])['marker_icon_url'])
+          .whereType<String>()
+          .where((url) => !_markerNames.containsKey(url))
+          .toSet()
+          .toList();
+      for (var start = 0; start < pending.length && current(); start += 8) {
+        await Future.wait(pending.skip(start).take(8).map(_loadMarker));
+        if (current()) await _setFeatures(map, features);
       }
+      if (current()) {
+        _viewport = key;
+        _fetchedAt = DateTime.now();
+      }
+    } catch (_) {
+      // Keep the last published viewport while a refresh is unavailable.
+    }
+  }
+
+  Future<void> _setFeatures(
+    MapLibreMapController map,
+    List<Map<String, dynamic>> features,
+  ) => map.setGeoJsonSource(_source, {
+    'type': 'FeatureCollection',
+    'features': features.map((feature) {
+      final properties = rideMap(feature['properties']);
+      final marker = _markerNames[properties['marker_icon_url']];
+      return marker == null
+          ? feature
+          : {
+              ...feature,
+              'properties': {...properties, 'marker_image': marker},
+            };
+    }).toList(),
+  });
+
+  Future<void> _loadMarker(String url) => _loadingMarkers.putIfAbsent(url, () {
+    final map = _map;
+    final style = _styleGeneration;
+    return _registerMarker(url, map, style).whenComplete(() {
+      if (_styleGeneration == style) _loadingMarkers.remove(url);
+    });
+  });
+
+  Future<void> _registerMarker(
+    String url,
+    MapLibreMapController? map,
+    int style,
+  ) async {
+    final uri = Uri.tryParse(url);
+    if (map == null ||
+        uri == null ||
+        uri.scheme != 'https' ||
+        !uri.hasAuthority) {
+      return;
+    }
+    try {
+      final data = await NetworkAssetBundle(
+        uri,
+      ).load(url).timeout(const Duration(seconds: 4));
+      if (_styleGeneration != style) return;
+      final codec = await ui.instantiateImageCodec(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        targetWidth: 64,
+        targetHeight: 64,
+      );
+      try {
+        final frame = await codec.getNextFrame();
+        try {
+          final png = await frame.image.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
+          if (png == null || _styleGeneration != style) return;
+          final name = 'catalogue-marker-${_nextMarker++}';
+          await map.addImage(
+            name,
+            png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+          );
+          if (_styleGeneration == style) _markerNames[url] = name;
+        } finally {
+          frame.image.dispose();
+        }
+      } finally {
+        codec.dispose();
+      }
+    } catch (_) {
+      // The place remains visible as a dot if the icon is unavailable.
     }
   }
 
   Future<String?> placeAt(math.Point<double> point) async {
     try {
       final features = await _map?.queryRenderedFeatures(point, [
+        _icon,
         _dot,
         _label,
       ], null);
@@ -160,6 +252,7 @@ class CatalogueMapLayer {
   void detach() {
     _refreshTimer?.cancel();
     _generation++;
+    _styleGeneration++;
     _map = null;
     _viewport = null;
     if (!_disposed) attributions.value = [];

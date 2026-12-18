@@ -15,6 +15,11 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   const cityId = "1797000000001";
   const placeId = "1797000000002";
   const releaseId = "1797000000003";
+  const markerIconUrl = "https://assets.example.test/place-icon.png";
+  const markerImage = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0d8AAAAASUVORK5CYII=",
+    "base64",
+  );
   let placePayload:
     | {
         latitude: number;
@@ -25,11 +30,11 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   await page.route("https://tile.openstreetmap.org/**", (route) =>
     route.fulfill({
       contentType: "image/png",
-      body: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0d8AAAAASUVORK5CYII=",
-        "base64",
-      ),
+      body: markerImage,
     }),
+  );
+  await page.route(markerIconUrl, (route) =>
+    route.fulfill({ contentType: "image/png", body: markerImage }),
   );
   let approved = false;
   let published = false;
@@ -51,15 +56,43 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   };
   await page.route("**/api/v2/**", async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const url = new URL(request.url());
+    const path = url.pathname;
     const reply = (data: unknown) =>
       route.fulfill({ json: { status: "success", data } });
     if (path.endsWith("/auth/refresh"))
       return reply({ user: admin, access_token: token });
     if (path.endsWith("/auth/me")) return reply(admin);
+    if (path.endsWith("/city-catalogue/viewport"))
+      return reply({
+        features:
+          Number(url.searchParams.get("zoom")) < 12
+            ? [
+                {
+                  id: placeId,
+                  geometry: { coordinates: [87.01, 25.25] },
+                  properties: {
+                    name: "Station",
+                    marker_icon_url: markerIconUrl,
+                  },
+                },
+              ]
+            : [],
+        attributions: [],
+      });
     if (path.endsWith("/geocode/search"))
       return reply([
-        { lat: "25.25", lon: "87.01", display_name: "Station, Pilot City" },
+        {
+          lat: "25.25",
+          lon: "87.01",
+          display_name: "Station, Pilot City",
+          catalogue_place_id: placeId,
+        },
+        {
+          lat: "25.28",
+          lon: "87.03",
+          display_name: "Station Road, Pilot City",
+        },
       ]);
     const base = "/api/v2/admin/city-catalogue/cities";
     const city = {
@@ -189,6 +222,16 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   await editor.getByText("Map display", { exact: true }).click();
   await expect(editor.getByLabel("Map priority")).toBeVisible();
   await editor
+    .getByLabel("Custom marker icon (optional)", { exact: true })
+    .setInputFiles({
+      name: "station.png",
+      mimeType: "image/png",
+      buffer: markerImage,
+    });
+  await expect(
+    editor.getByAltText("Custom marker icon (optional) preview"),
+  ).toBeVisible();
+  await editor
     .getByRole("button", { name: "Add meeting point" })
     .scrollIntoViewIfNeeded();
   await expect(footer).toBeInViewport();
@@ -214,6 +257,13 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   await expect(
     placePicker.getByRole("button", { name: "Confirm location" }),
   ).toBeDisabled();
+  await expect(
+    placePicker.locator(`img[src="${markerIconUrl}"]`),
+  ).toBeVisible();
+  await placePicker.getByRole("button", { name: "Zoom out" }).click();
+  await expect(
+    placePicker.locator(`img[src="${markerIconUrl}"]`),
+  ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(placePicker).toHaveCount(0);
   await expect(editor).toBeVisible();
@@ -221,6 +271,9 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
     .getByRole("button", { name: "Pick from map · Place location" })
     .click();
   await placePicker.getByRole("searchbox").press("Enter");
+  await expect(
+    placePicker.getByRole("button", { name: "Station Road, Pilot City" }),
+  ).toBeVisible();
   await placePicker
     .getByRole("button", { name: "Station, Pilot City" })
     .click();
@@ -253,6 +306,10 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   expect(placePayload).toMatchObject({
     latitude: 25.25,
     longitude: 87.01,
+    marker_icon_upload: {
+      file_name: "station.png",
+      data_url: `data:image/png;base64,${markerImage.toString("base64")}`,
+    },
     source: {
       name: "1More field survey",
       reference: "",

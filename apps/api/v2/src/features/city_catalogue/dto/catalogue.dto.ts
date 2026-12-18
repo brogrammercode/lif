@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { image_upload_schema } from '../../../infra/media/image_upload.js';
 import { opaqueIdSchema } from '../../../common/dto/opaque-id.dto.js';
 
 const label = z.string().trim().min(1).max(120);
@@ -107,8 +108,12 @@ export const placeInput = z
     meeting_points: z.array(point).max(12).default([]),
   })
   .strict();
+export const placeWrite = placeInput.extend({
+  marker_icon_upload: image_upload_schema.optional(),
+  remove_marker_icon: z.boolean().optional(),
+});
 const version = z.number().int().min(1);
-export const placeUpdate = z.object({ version, place: placeInput }).strict();
+export const placeUpdate = z.object({ version, place: placeWrite }).strict();
 export const reviewInput = z
   .object({ version, approved: z.boolean(), reason })
   .strict();
@@ -164,16 +169,12 @@ export const viewportQuery = z
     east: queryCoordinate(longitude),
     south: queryCoordinate(latitude),
     north: queryCoordinate(latitude),
-    zoom: z.coerce.number().min(12).max(24),
+    zoom: z.coerce.number().min(0).max(24),
   })
   .strict()
   .refine(
-    (b) =>
-      b.west < b.east &&
-      b.south < b.north &&
-      b.east - b.west <= 1 &&
-      b.north - b.south <= 1,
-    'Choose a smaller map area.',
+    (b) => b.west !== b.east && b.south < b.north,
+    'Choose a valid map area.',
   );
 export const catalogueReference = z
   .object({

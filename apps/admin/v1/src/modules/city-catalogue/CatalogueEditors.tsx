@@ -12,8 +12,10 @@ import { Dialog } from "../../components/ui/Dialog";
 import { EditorSection } from "../../components/ui/EditorSection";
 import { Field } from "../../components/ui/Field";
 import { Icon } from "../../components/ui/Icon";
+import { ImageUpload } from "../../components/ui/ImageUpload";
 import { MapLocationField } from "../../components/ui/MapLocationField";
 import { useAdminSave } from "../../lib/useAdminResource";
+import { useImageUpload } from "../../lib/useImageUpload";
 import {
   categories,
   emptySource,
@@ -152,7 +154,7 @@ function Editor({
   title: string;
   description?: string;
   onClose: () => void;
-  submit: () => Promise<unknown>;
+  submit: (signal: AbortSignal) => Promise<unknown>;
   button?: string;
   children: ReactNode;
 }) {
@@ -328,7 +330,11 @@ export function PlaceEditor({
   close: () => void;
   saved: () => void;
 }) {
-  const [data, setData] = useState(row?.data ?? defaultPlace);
+  const [data, setData] = useState(() => {
+    const { marker_icon_url: _existing, ...fields } = row?.data ?? defaultPlace;
+    return fields;
+  });
+  const markerIcon = useImageUpload(row?.data.marker_icon_url ?? null);
   const [position, setPosition] = useState<MapPoint | null>(
     row
       ? {
@@ -358,11 +364,15 @@ export function PlaceEditor({
       title={row ? "Edit place" : "Add place"}
       description="Save as a draft for review."
       onClose={close}
-      submit={async () => {
+      submit={async (signal) => {
         if (!position) throw new Error("Pick the place location on the map.");
+        if (markerIcon.selecting)
+          throw new Error("Wait for the marker icon to open.");
         const payload = {
           ...data,
           ...position,
+          marker_icon_upload: await markerIcon.serialize(signal),
+          remove_marker_icon: markerIcon.removed || undefined,
           aliases: alias
             .split("|")
             .map((name) => name.trim())
@@ -381,6 +391,7 @@ export function PlaceEditor({
           cityPath + "/places" + (row ? `/${row.id}` : ""),
           row ? { version: row.version, place: payload } : payload,
           row ? "PATCH" : "POST",
+          { signal, timeoutMs: markerIcon.file ? 90_000 : undefined },
         );
         saved();
       }}
@@ -451,17 +462,19 @@ export function PlaceEditor({
       >
         <summary className="cursor-pointer font-medium">Map display</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <TextField
-            label="Minimum map zoom"
-            type="number"
-            min={12}
-            max={20}
-            step={1}
-            value={String(data.min_zoom)}
-            change={(text) =>
-              set("min_zoom", Number(text || defaultPlace.min_zoom))
-            }
-          />
+          {!markerIcon.preview && (
+            <TextField
+              label="Minimum map zoom"
+              type="number"
+              min={12}
+              max={20}
+              step={1}
+              value={String(data.min_zoom)}
+              change={(text) =>
+                set("min_zoom", Number(text || defaultPlace.min_zoom))
+              }
+            />
+          )}
           <TextField
             label="Map priority"
             type="number"
@@ -473,6 +486,16 @@ export function PlaceEditor({
               set("priority", Number(text || defaultPlace.priority))
             }
           />
+        </div>
+        <div className="mt-3">
+          <ImageUpload
+            id={id + "-marker-icon"}
+            label="Custom marker icon (optional)"
+            image={markerIcon}
+          />
+          <p className="field-hint">
+            Custom icons appear at every zoom after the place is published.
+          </p>
         </div>
       </details>
       <div className="border-t border-line pt-3">

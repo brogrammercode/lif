@@ -47,20 +47,24 @@ class CityCatalogueRepository {
   Future<Map<String, dynamic>> viewport(
     LatLngBounds bounds,
     double zoom,
-  ) async => rideMap(
-    ApiResult.unwrap(
-      await _client.getData(
-        '/city-catalogue/viewport',
-        queryParameters: {
-          'west': bounds.southwest.longitude,
-          'south': bounds.southwest.latitude,
-          'east': bounds.northeast.longitude,
-          'north': bounds.northeast.latitude,
-          'zoom': zoom,
-        },
+  ) async {
+    final west = bounds.southwest.longitude;
+    final east = bounds.northeast.longitude;
+    return rideMap(
+      ApiResult.unwrap(
+        await _client.getData(
+          '/city-catalogue/viewport',
+          queryParameters: {
+            'west': west == east ? -180 : west,
+            'south': bounds.southwest.latitude,
+            'east': west == east ? 180 : east,
+            'north': bounds.northeast.latitude,
+            'zoom': zoom,
+          },
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   static String correctionKey() {
     final random = Random.secure();

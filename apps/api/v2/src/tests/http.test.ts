@@ -821,6 +821,14 @@ it('keeps the larger image-body allowance on both versions and route casing', as
       json({ ...category, description: large }, token('admin', 'ADMIN')),
     );
     assert.equal(result.response.status, 422, version);
+    const catalogue_upload = await request(
+      `/api/${version}/admin/city-catalogue/cities/1797000000001/places`,
+      json(
+        { marker_icon_upload: { file_name: 'icon.png', data_url: large } },
+        token('admin', 'ADMIN'),
+      ),
+    );
+    assert.equal(catalogue_upload.response.status, 422, version);
     const vehicle_upload = await request(
       `/api/${version}/driver/vehicle-verification/assets`,
       json({
@@ -864,12 +872,17 @@ it('rejects unbounded ride pagination before querying and accepts validated defa
   assert.deepEqual(query.mock.calls[0]?.arguments, ['rider', 1, 20]);
 });
 
-it('serves bundled place suggestions over the signed-in search route', async () => {
-  mock.method(
-    app.get(CityCatalogueRepository),
-    'searchLocations',
-    async () => [],
-  );
+it('serves published and bundled suggestions together over the signed-in search route', async () => {
+  const curated = {
+    lat: '25.25',
+    lon: '86.98',
+    display_name: 'Fixture Terminal, Bhagalpur',
+    catalogue_place_id: '1797000000001',
+    release_id: '1797000000002',
+  };
+  mock.method(app.get(CityCatalogueRepository), 'searchLocations', async () => [
+    curated,
+  ]);
   const upstream = mock.method(
     app.get(GeocodeService),
     'provider_request',
@@ -891,6 +904,7 @@ it('serves bundled place suggestions over the signed-in search route', async () 
     display_name: string;
     attribution: string;
   }[];
+  assert.deepEqual(places[0], curated);
   assert.ok(
     places.some(
       (place) =>

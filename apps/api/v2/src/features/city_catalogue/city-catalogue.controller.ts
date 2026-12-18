@@ -15,6 +15,7 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import { AdminGuard, AuthGuard } from '../../core/guards.js';
 import { success } from '../../core/response.js';
 import { CityCatalogueRepository } from './city-catalogue.repository.js';
+import { CityCatalogueService } from './city-catalogue.service.js';
 import {
   cityQuery,
   searchQuery,
@@ -22,7 +23,7 @@ import {
   correctionInput,
   pageQuery,
   cityInput,
-  placeInput,
+  placeWrite,
   placeUpdate,
   reviewInput,
   reasonInput,
@@ -85,7 +86,10 @@ export class CityCatalogueController {
 @Controller('admin/city-catalogue')
 @UseGuards(AuthGuard, AdminGuard)
 export class AdminCityCatalogueController {
-  constructor(private readonly catalogue: CityCatalogueRepository) {}
+  constructor(
+    private readonly catalogue: CityCatalogueRepository,
+    private readonly catalogueService: CityCatalogueService,
+  ) {}
   @Get('cities')
   async cities(
     @Query(new ZodValidationPipe(pageQuery)) query: z.output<typeof pageQuery>,
@@ -162,10 +166,10 @@ export class AdminCityCatalogueController {
   async createPlace(
     @CurrentUserId() actor: string,
     @Param('city', new ZodValidationPipe(opaqueIdSchema)) city: string,
-    @Body(new ZodValidationPipe(placeInput)) input: z.output<typeof placeInput>,
+    @Body(new ZodValidationPipe(placeWrite)) input: z.output<typeof placeWrite>,
   ) {
     return success(
-      await this.catalogue.writePlace(actor, city, input),
+      await this.catalogueService.savePlace(actor, city, input),
       'Catalogue updated',
     );
   }
@@ -179,7 +183,7 @@ export class AdminCityCatalogueController {
     input: z.output<typeof placeUpdate>,
   ) {
     return success(
-      await this.catalogue.writePlace(actor, city, input.place, {
+      await this.catalogueService.savePlace(actor, city, input.place, {
         id,
         version: input.version,
       }),

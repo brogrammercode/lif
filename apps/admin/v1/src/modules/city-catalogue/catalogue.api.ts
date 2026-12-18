@@ -54,6 +54,7 @@ export type Place = {
   latitude: number;
   longitude: number;
   min_zoom: number;
+  marker_icon_url?: string | null;
   priority: number;
   precision: string;
   source: Source;
@@ -107,8 +108,13 @@ export function writeCatalogue<T>(
   path: string,
   value?: unknown,
   method = "POST",
+  options?: { signal?: AbortSignal; timeoutMs?: number },
 ) {
-  return apiRequest<T>(cataloguePath + path, { method, data: value });
+  return apiRequest<T>(cataloguePath + path, {
+    method,
+    data: value,
+    ...options,
+  });
 }
 
 export function readPlacesCsv(text: string) {

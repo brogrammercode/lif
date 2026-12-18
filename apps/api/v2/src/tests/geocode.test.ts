@@ -66,13 +66,20 @@ it('serves a published place ahead of the provider and keeps its booking referen
     { q: 'Barari', limit: 5, suggest: true },
     account,
   );
-  assert.deepEqual(result.data, [curated]);
+  assert.deepEqual(result.data[0], curated);
+  assert.ok(
+    result.data.slice(1).some((item) => item.attribution === 'GeoNames'),
+  );
   assert.deepEqual(
     (await controller.search({ q: 'Barari', limit: 5, suggest: true }, {}))
       .data,
     [],
   );
   assert.equal(upstream.mock.callCount(), 0);
+  assert.deepEqual(
+    (await controller.search({ q: 'Zqx Fixture', limit: 5 }, account)).data,
+    [curated],
+  );
 });
 
 it('skips public autocomplete and keeps search usable when the provider rejects a request', async (t) => {

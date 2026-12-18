@@ -35,14 +35,14 @@ type Draft = {
   id: string;
   version: number;
   approved: boolean;
-  data: PlaceInput;
+  data: PlaceInput & { marker_icon_url?: string | null };
 };
 type ImportInput = z.output<typeof importInput>;
 type MeetingPoint = PlaceInput['meeting_points'][number];
 type PublicPlace = Omit<
   PlaceInput,
   'source' | 'meeting_points' | 'external_id'
-> & { attribution: string };
+> & { attribution: string; marker_icon_url?: string | null };
 type PublicRow = {
   id: string;
   city_id: string;
@@ -153,6 +153,7 @@ export class CityCatalogueRepository {
       latitude ?? null,
       longitude ?? null,
       limit,
+      normalized.split(' ').map((term) => `%${term}%`),
     ]);
     return rows.map(({ place, ...row }) => ({
       ...row,
@@ -294,6 +295,7 @@ export class CityCatalogueRepository {
     city: string,
     input: PlaceInput,
     edit?: { id: string; version: number },
+    markerIconUrl?: string | null,
   ) {
     return this.mutate(actor, city, async (tx) => {
       const before = edit
@@ -319,6 +321,10 @@ export class CityCatalogueRepository {
       }
       const data = {
         ...input,
+        marker_icon_url:
+          markerIconUrl === undefined
+            ? before?.data.marker_icon_url
+            : markerIconUrl,
         meeting_points: await Promise.all(
           input.meeting_points.map(async (point) => ({
             ...point,

@@ -2,6 +2,8 @@
 
 ## Current checkpoint
 
+- **Latest work:** CITY-05. Shared geocode search combines published places and ordinary results. The admin editor can upload a custom icon and the shared admin and Flutter map layers draw it across zoom levels. [Local API, Chromium, Flutter and isolated PostGIS verification](TEST_REPORT.md#catalogue-search-and-markers--2026-12-18) passed. Changes are in the root worktree on `main`, based on `ada00e6`. No shared schema migration or deployment was performed. Hosted and physical-device acceptance can use an approved pilot place with an uploaded icon.
+
 - **Latest checkpoint:** CITY-04 adds the shared source dropdown and optional source metadata for place drafts and CSV imports. Local verification is recorded in [TEST_REPORT.md](TEST_REPORT.md#catalogue-source-selection--2026-12-17). The change requires no database migration. Hosted acceptance remains separate from the requested push to `main`.
 
 - **Prior implementation:** MAP-DATA-02. The shared search checks the published catalogue and then bundled GeoNames India data before any provider fallback. Packaged data returned Barari and signed-in HTTP, admin and Flutter checks passed. Commit `2b1a846`. See [verification](TEST_REPORT.md#location-search-fallback--2026-12-17).

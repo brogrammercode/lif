@@ -25,7 +25,11 @@ const verifiedPickup =
 
 export const searchPublishedLocations = `SELECT ${publicFields}, ${verifiedPickup}
   ${published} WHERE ${available}
-  AND (p.search_name LIKE $1 ESCAPE '!' OR (length($2)>=4 AND $2 <% p.search_name))
+  AND (p.search_name LIKE $1 ESCAPE '!' OR (length($2)>=4 AND $2 <% p.search_name)
+    OR (p.search_name LIKE ANY($6::text[]) AND NOT EXISTS (
+      SELECT 1 FROM unnest($6::text[]) AS terms(pattern)
+      WHERE (p.search_name || ' ' || lower(c.name)) NOT LIKE terms.pattern
+    )))
   ORDER BY CASE WHEN lower(p.data->>'name')=$2 THEN 0
                 WHEN p.search_name LIKE $1 ESCAPE '!' THEN 1 ELSE 2 END,
     word_similarity($2,p.search_name) DESC,
@@ -46,11 +50,17 @@ export const searchPublished = `SELECT ${publicFields}, ${verifiedPickup}
 
 export const viewportPublished = `SELECT p.place_id AS id,p.city_id,p.release_id,
   p.data->>'name' AS name,p.data->>'category' AS category,
+  p.data->>'marker_icon_url' AS marker_icon_url,
   p.data->'source'->>'attribution' AS attribution,
   ST_X(p.geom) AS longitude,ST_Y(p.geom) AS latitude
-  ${published} WHERE p.geom && ST_MakeEnvelope($1,$2,$3,$4,4326)
-  AND (p.data->>'min_zoom')::integer <= $5 AND ${available}
-  ORDER BY (p.data->>'priority')::integer DESC,p.place_id LIMIT 300`;
+  ${published} WHERE (
+    ($1::float8 < $3::float8 AND p.geom && ST_MakeEnvelope($1,$2,$3,$4,4326)) OR
+    ($1 > $3 AND (p.geom && ST_MakeEnvelope($1,$2,180,$4,4326)
+      OR p.geom && ST_MakeEnvelope(-180,$2,$3,$4,4326)))
+  ) AND (p.data->>'marker_icon_url' IS NOT NULL OR (p.data->>'min_zoom')::integer <= $5)
+  AND ${available}
+  ORDER BY (p.data->>'marker_icon_url' IS NOT NULL) DESC,
+    (p.data->>'priority')::integer DESC,p.place_id LIMIT 300`;
 
 export const detailPublished = `SELECT ${publicFields},
   COALESCE((SELECT jsonb_agg(m - 'evidence' ORDER BY n)

@@ -1,5 +1,13 @@
 # 1More verification report
 
+## Catalogue search and markers · 2026-12-18
+
+- **CITY-05 · PASSED** — API `npm run build:compile` and `npm run test:unit`. All 271 tests passed. Coverage includes the signed-in mixed search response, preservation of catalogue references when the provider fails, route-specific upload validation, and transparent 64 px WebP conversion. The build retained the PostgreSQL-only runtime check.
+- **CITY-05 · PASSED** — Admin `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts --workers=1 --timeout=60000`. Two Chromium cases passed. Catalogue coverage verified the low-zoom marker before search, a zoom-out, published and ordinary suggestions in the same picker, and the uploaded image in the draft request. Tiles and API responses used fixtures.
+- **CITY-05 · PASSED** — API `node --import ./dist-tests/src/tests/setup.js scripts/smoke-city-catalogue.mjs lif_city_icons_test` against an isolated loopback PostGIS 16 fixture. Verified reordered location terms, unpublished draft isolation, exact marker coordinates at zoom 1, viewport scoping, icon removal after publication and restoration on rollback. Upload used a fixture. Database work was rolled back and the container was stopped.
+- **CITY-05 · PASSED** — Flutter `flutter analyze --no-pub` and `flutter test --no-pub test/features/rides/catalogue_place_sheet_test.dart test/features/rides/location_search_test.dart test/features/rides/rider_booking_controller_test.dart --reporter expanded`. All seven focused tests passed, covering the search delay, location selection and booking references.
+- **CITY-05 · NOT RUN** — Live Cloudinary upload, hosted API and native MapLibre rendering on a physical device. Icons use the existing place JSON, so no shared database migration is required.
+
 ## Location search fallback · 2026-12-17
 
 - **MAP-DATA-02 · PASSED** — API `npm run build` copied the GeoNames snapshot alongside the compiled lookup. A direct call through the compiled module returned `Barari, Bhagalpur, Bihar, India`. `npm run test:unit` passed 270 cases, including real bundled coordinates with the provider offline and a signed-in prefix search over HTTP.

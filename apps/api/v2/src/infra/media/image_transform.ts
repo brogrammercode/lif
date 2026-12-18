@@ -8,6 +8,7 @@ import {
 } from './image_upload.js';
 export const convert_image_to_webp = async (
   image: ImageUpload,
+  markerSize?: number,
 ): Promise<string> => {
   const validated = image_upload_schema.parse(image);
   const source = Buffer.from(
@@ -16,12 +17,18 @@ export const convert_image_to_webp = async (
   );
   let converted: Buffer;
   try {
-    converted = await sharp(source, {
-      animated: true,
+    const pipeline = sharp(source, {
+      animated: markerSize === undefined,
       autoOrient: true,
       limitInputPixels: MAX_IMAGE_PIXELS,
       failOn: 'warning',
-    })
+    });
+    if (markerSize !== undefined)
+      pipeline.resize(markerSize, markerSize, {
+        fit: 'contain',
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      });
+    converted = await pipeline
       .webp({ quality: 85, alphaQuality: 100, effort: 4 })
       .timeout({ seconds: 10 })
       .toBuffer();

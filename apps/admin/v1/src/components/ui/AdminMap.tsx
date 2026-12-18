@@ -155,21 +155,21 @@ export function AdminMap({
   const originX = position.x - size.width / 2;
   const originY = position.y - size.height / 2;
   const tileCount = 2 ** view.zoom;
+  const world = tileCount * tileSize;
   const southwest = shift(view, -size.width / 2, size.height / 2);
   const northeast = shift(view, size.width / 2, -size.height / 2);
+  const west = size.width >= world ? -180 : southwest.longitude;
+  const east = size.width >= world ? 180 : northeast.longitude;
   const viewport =
     visible &&
     size.width &&
     size.height &&
-    view.zoom >= 12 &&
-    southwest.longitude < northeast.longitude &&
-    southwest.latitude < northeast.latitude &&
-    northeast.longitude - southwest.longitude <= 1 &&
-    northeast.latitude - southwest.latitude <= 1
+    west !== east &&
+    southwest.latitude < northeast.latitude
       ? `/city-catalogue/viewport?${new URLSearchParams({
-          west: southwest.longitude.toFixed(6),
+          west: west.toFixed(6),
           south: southwest.latitude.toFixed(6),
-          east: northeast.longitude.toFixed(6),
+          east: east.toFixed(6),
           north: northeast.latitude.toFixed(6),
           zoom: String(view.zoom),
         })}`
@@ -306,7 +306,10 @@ export function AdminMap({
           {catalogue?.features?.map((feature) => {
             const [longitude, latitude] = feature.geometry.coordinates;
             const point = project({ longitude, latitude }, view.zoom);
-            const x = point.x - originX,
+            const x =
+                point.x +
+                Math.round((position.x - point.x) / world) * world -
+                originX,
               y = point.y - originY;
             const key = `${Math.floor(x / 106)}/${Math.floor(y / 30)}`;
             const showLabel = !labels.has(key);
@@ -315,12 +318,29 @@ export function AdminMap({
               <span
                 key={feature.id}
                 title={feature.properties.name}
-                className="pointer-events-none absolute flex -translate-y-1/2 items-center gap-1"
+                className="pointer-events-none absolute -translate-y-1/2"
                 style={{ left: x, top: y }}
               >
-                <span className="size-2 shrink-0 rounded-full border border-white bg-brand" />
+                <span className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-brand" />
+                {feature.properties.marker_icon_url && (
+                  <img
+                    src={feature.properties.marker_icon_url}
+                    alt=""
+                    draggable={false}
+                    referrerPolicy="no-referrer"
+                    onError={(event) => {
+                      event.currentTarget.hidden = true;
+                    }}
+                    onLoad={(event) => {
+                      event.currentTarget.hidden = false;
+                    }}
+                    className="absolute top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 object-contain"
+                  />
+                )}
                 {showLabel && (
-                  <span className="max-w-28 truncate rounded bg-white/95 px-1 text-xs text-ink">
+                  <span
+                    className={`block max-w-28 truncate rounded bg-white/95 px-1 text-xs text-ink ${feature.properties.marker_icon_url ? "ml-3.5" : "ml-1.5"}`}
+                  >
                     {feature.properties.name}
                   </span>
                 )}

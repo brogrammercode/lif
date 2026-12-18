@@ -5,11 +5,12 @@ import {
   CityCatalogueController,
 } from './city-catalogue.controller.js';
 import { CityCatalogueRepository } from './city-catalogue.repository.js';
+import { CityCatalogueService } from './city-catalogue.service.js';
 
 @Module({
   imports: [DatabaseModule],
   controllers: [CityCatalogueController, AdminCityCatalogueController],
-  providers: [CityCatalogueRepository],
+  providers: [CityCatalogueRepository, CityCatalogueService],
   exports: [CityCatalogueRepository],
 })
 export class CityCatalogueModule {}

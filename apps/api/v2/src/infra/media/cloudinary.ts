@@ -16,6 +16,7 @@ type ImageScope =
   | 'vehicle-categories'
   | 'users'
   | 'places'
+  | 'city-place-icons'
   | 'vehicle-brands'
   | 'vehicle-models'
   | 'promotional-offers'
@@ -117,7 +118,10 @@ export class CloudinaryService {
     image: ImageUpload,
     scope: ImageScope,
   ): Promise<UploadedImage> => {
-    const webp_data_url = await convert_image_to_webp(image);
+    const webp_data_url = await convert_image_to_webp(
+      image,
+      scope === 'city-place-icons' ? 64 : undefined,
+    );
     const public_id = `1more-admin/${scope}/${randomUUID()}`;
     let result: Record<string, unknown>;
     try {

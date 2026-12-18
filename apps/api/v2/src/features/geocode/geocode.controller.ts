@@ -4,7 +4,10 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import { GeocodeService } from './geocode.service.js';
 import { success } from '../../core/response.js';
 import { AppError } from '../../core/error.js';
-import { CityCatalogueRepository } from '../city_catalogue/city-catalogue.repository.js';
+import {
+  CityCatalogueRepository,
+  normalizePlaceName,
+} from '../city_catalogue/city-catalogue.repository.js';
 import { GeocodeSearchGuard } from './geocode-search.guard.js';
 import {
   GEOCODE_REVERSE_MESSAGE,
@@ -18,6 +21,18 @@ import {
   type RouteInput,
   type SearchInput,
 } from './dto/geocode.dto.js';
+
+const locationKey = (place: {
+  display_name: string;
+  lat: string;
+  lon: string;
+}) =>
+  [
+    normalizePlaceName(place.display_name.split(',')[0] ?? ''),
+    Number(place.lat).toFixed(5),
+    Number(place.lon).toFixed(5),
+  ].join('|');
+
 @Controller('geocode')
 export class GeocodeController {
   private readonly logger = new Logger(GeocodeController.name);
@@ -48,10 +63,19 @@ export class GeocodeController {
             return [];
           })
       : [];
-    if (curated.length) return success(curated, GEOCODE_SEARCH_MESSAGE);
+    if (curated.length >= input.limit)
+      return success(curated, GEOCODE_SEARCH_MESSAGE);
     try {
+      const ordinary = await this.geocodeService.search_places(input);
+      const seen = new Set(curated.map(locationKey));
+      const additional = ordinary.filter((place) => {
+        const key = locationKey(place);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
       return success(
-        await this.geocodeService.search_places(input),
+        [...curated, ...additional].slice(0, input.limit),
         GEOCODE_SEARCH_MESSAGE,
       );
     } catch (error) {
@@ -60,10 +84,12 @@ export class GeocodeController {
         error.error_code !== 'GEOCODE_PROVIDER_ERROR'
       )
         throw error;
-      return success(
-        [],
-        'Address provider unavailable. Select a point on the map.',
-      );
+      return curated.length
+        ? success(curated, GEOCODE_SEARCH_MESSAGE)
+        : success(
+            [],
+            'Address provider unavailable. Select a point on the map.',
+          );
     }
   }
 

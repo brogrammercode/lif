@@ -39,6 +39,15 @@ const code = (expected: string) => (error: unknown) =>
   error instanceof AppError && error.error_code === expected;
 afterEach(() => mock.restoreAll());
 
+it('resizes a catalogue icon to a square WebP with transparent padding', async () => {
+  const result = await convert_image_to_webp(await input(), 64);
+  const metadata = await sharp(buffer(result)).metadata();
+  assert.equal(metadata.format, 'webp');
+  assert.equal(metadata.width, 64);
+  assert.equal(metadata.height, 64);
+  assert.equal(metadata.hasAlpha, true);
+});
+
 it('accepts exactly one validated avatar source and preserves legacy URL clients', async () => {
   const image = await input();
   assert.deepEqual(avatar_schema.parse({ image_upload: image }), {

@@ -5,10 +5,12 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { CityCatalogueRepository } from '../dist/src/features/city_catalogue/city-catalogue.repository.js';
+import { CityCatalogueService } from '../dist/src/features/city_catalogue/city-catalogue.service.js';
 import {
   cityInput,
   importInput,
   placeInput,
+  placeWrite,
   searchQuery,
   viewportQuery,
 } from '../dist/src/features/city_catalogue/dto/catalogue.dto.js';
@@ -63,6 +65,14 @@ try {
     transaction: (work) => work(db),
   };
   const repo = new CityCatalogueRepository(db);
+  const markerIcon = 'https://example.test/station-icon.webp';
+  const catalogue = new CityCatalogueService(repo, {
+    upload_image: async (image, scope) => {
+      assert.equal(image.file_name, 'station.png');
+      assert.equal(scope, 'city-place-icons');
+      return { url: markerIcon, public_id: 'fixture-icon' };
+    },
+  });
   const actor = 'fixture-admin';
   const source = {
     name: 'GeoNames',
@@ -107,7 +117,18 @@ try {
       },
     ],
   });
-  const draft = await repo.writePlace(actor, city.id, station);
+  const draft = await catalogue.savePlace(
+    actor,
+    city.id,
+    placeWrite.parse({
+      ...station,
+      marker_icon_upload: {
+        file_name: 'station.png',
+        data_url:
+          'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0d8AAAAASUVORK5CYII=',
+      },
+    }),
+  );
   assert.match(draft.id, /^\d{13}$/);
   const unconfirmed = placeInput.parse({
     ...station,
@@ -135,6 +156,14 @@ try {
   });
   assert.equal((await repo.search(search)).length, 0);
   assert.deepEqual(await repo.searchLocations('Fixture Station', 5), []);
+  const overview = viewportQuery.parse({
+    west: -180,
+    south: -85,
+    east: 180,
+    north: 85,
+    zoom: 1,
+  });
+  assert.deepEqual((await repo.viewport(overview)).features, []);
   const staged = await repo.stage(
     actor,
     city.id,
@@ -191,6 +220,27 @@ try {
   assert.equal(suggestion.lon, '86.9');
   assert.equal(suggestion.source, undefined);
   assert.equal(suggestion.meeting_points, undefined);
+  assert.equal(suggestion.marker_icon_upload, undefined);
+  assert.equal(suggestion.marker_icon_url, markerIcon);
+  assert.equal(
+    (await repo.searchLocations('Station City Fixture', 5))[0]
+      ?.catalogue_place_id,
+    draft.id,
+  );
+  const overviewResult = await repo.viewport(overview);
+  assert.equal(overviewResult.features.length, 1);
+  assert.equal(
+    overviewResult.features[0]?.properties.marker_icon_url,
+    markerIcon,
+  );
+  assert.deepEqual(
+    overviewResult.features[0]?.geometry.coordinates,
+    [86.9, 25.2],
+  );
+  assert.deepEqual(
+    (await repo.viewport({ ...overview, west: 120, east: -120 })).features,
+    [],
+  );
   assert.equal((await repo.resolveCity(25.2, 86.9))?.id, city.id);
   assert.equal(await repo.resolveCity(20, 85), null);
   const viewport = viewportQuery.parse({
@@ -227,12 +277,13 @@ try {
     'RESOLVED',
     'Survey verified',
   );
-  const edited = await repo.writePlace(
+  const edited = await catalogue.savePlace(
     actor,
     city.id,
     {
       ...station,
       name: 'Fixture Station Updated',
+      remove_marker_icon: true,
       meeting_points: [
         {
           ...station.meeting_points[0],
@@ -274,6 +325,7 @@ try {
     (await repo.viewport(viewport)).features[0]?.properties.name,
     'Fixture Station Updated',
   );
+  assert.deepEqual((await repo.viewport(overview)).features, []);
   await assert.rejects(repo.endpoint(reference, 'PICKUP'), {
     error_code: 'CATALOGUE_POINT_CHANGED',
   });
@@ -282,6 +334,10 @@ try {
     reason: 'Restore first release',
   });
   assert.equal((await repo.endpoint(reference, 'PICKUP')).latitude, 25.201);
+  assert.equal(
+    (await repo.viewport(overview)).features[0]?.properties.marker_icon_url,
+    markerIcon,
+  );
   assert.equal(
     (await repo.searchLocations('Fixture Station', 5))[0]?.release_id,
     first.id,
