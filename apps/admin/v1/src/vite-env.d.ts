@@ -5,10 +5,9 @@ interface GoogleIdentity {
     id: {
       initialize(options: {
         client_id: string;
-        callback?: (response: { credential?: string }) => void;
         auto_select?: boolean;
-        ux_mode?: "popup" | "redirect";
-        login_uri?: string;
+        ux_mode: "redirect";
+        login_uri: string;
       }): void;
       renderButton(
         element: HTMLElement,
@@ -18,6 +17,7 @@ interface GoogleIdentity {
           width: number;
           text: string;
           shape: string;
+          click_listener?: () => void;
         },
       ): void;
       disableAutoSelect(): void;

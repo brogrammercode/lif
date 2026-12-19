@@ -10,6 +10,7 @@ import {
 import { restoreBrowserSession, safeMessage } from "../../lib/api-client";
 import { SESSION_ENDED, SESSION_UPDATED } from "../../lib/session";
 import type { AdminUser } from "../../types/domain";
+import { isGoogleReturn } from "./auth-redirect";
 
 type AuthState = {
   user: AdminUser | null;
@@ -35,7 +36,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setReady(false);
     setRestoreError(null);
     try {
-      const session = await restoreBrowserSession();
+      const session = await restoreBrowserSession({
+        afterGoogleReturn: isGoogleReturn(),
+      });
       if (version === requestVersion.current) setUser(session?.user ?? null);
     } catch (error) {
       if (version === requestVersion.current)

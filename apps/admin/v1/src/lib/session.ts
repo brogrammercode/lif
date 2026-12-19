@@ -42,8 +42,7 @@ export const rememberAccessToken = (value: string, user?: AdminUser) => {
   if (user)
     window.dispatchEvent(new CustomEvent(SESSION_UPDATED, { detail: user }));
 };
-// An explicit sign-in starts a new identity epoch. Responses issued before it
-// must not clear or refresh this newly established session.
+// A completed sign-in invalidates requests from the previous identity.
 export const rememberSignedInSession = (value: string, user: AdminUser) => {
   sessionVersion++;
   rememberAccessToken(value, user);

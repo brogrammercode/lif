@@ -1,5 +1,4 @@
 export const AUTH_PATHS = {
-  GOOGLE: "/admin/auth/google",
   ME: "/admin/auth/me",
   LOGOUT: "/admin/auth/logout",
 } as const;

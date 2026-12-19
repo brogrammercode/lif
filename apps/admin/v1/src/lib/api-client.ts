@@ -6,6 +6,7 @@ import {
   getSessionVersion,
   isSessionRestoreBlocked,
   rememberAccessToken,
+  rememberSignedInSession,
   withBrowserSessionLock,
 } from "./session";
 import type { BrowserSession } from "../types/domain";
@@ -144,13 +145,17 @@ async function send<T>(
 }
 
 let refreshing: Promise<BrowserSession | null> | null = null;
-export function restoreBrowserSession(): Promise<BrowserSession | null> {
-  if (isSessionRestoreBlocked()) return Promise.resolve(null);
+export function restoreBrowserSession({
+  afterGoogleReturn = false,
+}: { afterGoogleReturn?: boolean } = {}): Promise<BrowserSession | null> {
+  // The return marker permits a cookie check. Only a valid server session
+  // clears the local restore block.
+  const blocked = () => !afterGoogleReturn && isSessionRestoreBlocked();
+  if (blocked()) return Promise.resolve(null);
   if (refreshing) return refreshing;
   const version = getSessionVersion();
   const result = withBrowserSessionLock(async () => {
-    if (version !== getSessionVersion() || isSessionRestoreBlocked())
-      return null;
+    if (version !== getSessionVersion() || blocked()) return null;
     try {
       return readBrowserSession(
         await send<unknown>("/admin/auth/refresh", {
@@ -178,13 +183,12 @@ export function restoreBrowserSession(): Promise<BrowserSession | null> {
   });
   refreshing = result
     .then((session) => {
-      if (
-        !session ||
-        version !== getSessionVersion() ||
-        isSessionRestoreBlocked()
-      )
-        return null;
-      rememberAccessToken(session.access_token, session.user);
+      if (!session || version !== getSessionVersion() || blocked()) return null;
+      if (afterGoogleReturn) {
+        rememberSignedInSession(session.access_token, session.user);
+      } else {
+        rememberAccessToken(session.access_token, session.user);
+      }
       return session;
     })
     .finally(() => {

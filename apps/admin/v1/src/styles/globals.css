@@ -1322,20 +1322,6 @@ tbody tr:hover {
   height: 40px;
   border-radius: 999px;
 }
-.auth-loading-spinner {
-  width: 15px;
-  height: 15px;
-  flex: 0 0 15px;
-  border: 2px solid #1a1a1a35;
-  border-top-color: var(--color-brand);
-  border-radius: 50%;
-  animation: auth-spin 700ms linear infinite;
-}
-@keyframes auth-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 .skeleton-workspace {
   min-height: 100dvh;
   display: grid;

@@ -2,7 +2,9 @@
 
 ## Current checkpoint
 
-- **Latest checkpoint:** MAP-DIGIPIN-01 adds India Post DIGIPIN entry, derived pin codes and copy controls to the shared API, admin map and Flutter rider and saved-place flows. Local tests passed. Changes are uncommitted on `main` based on `b434e7b`. A hosted and native-device pilot follows an authorized release. Driver trip display, sharing links and CSV support are separate follow-up items. [Architecture](context/DIGIPIN_ARCHITECTURE.md), [evidence](TEST_REPORT.md#digipin-map-entry--2026-12-19)
+- **Latest checkpoint:** ID-02 moves desktop admin Google sign-in to the existing redirect callback used by mobile browsers. A successful return permits server cookie verification even after a previous expired-session marker. The browser restores the requested workspace page. Browser fixtures and API tests passed. Live Google acceptance remains open. [Evidence](TEST_REPORT.md#admin-google-redirect-on-all-browsers--2026-12-19)
+
+- **Previous checkpoint:** MAP-DIGIPIN-01 adds India Post DIGIPIN entry, derived pin codes and copy controls to the shared API, admin map and Flutter rider and saved-place flows. Local tests passed. The code is on `main` in `ce0b279`. A hosted and native-device pilot follows an authorized release. Driver trip display, sharing links and CSV support are separate follow-up items. [Architecture](context/DIGIPIN_ARCHITECTURE.md), [evidence](TEST_REPORT.md#digipin-map-entry--2026-12-19)
 
 - **Latest checkpoint:** CITY-13 adds the shared circular avatar and category badge in admin and mobile. The Flutter painter also renders MapLibre sprites. Marker details use the published-place endpoint, with browse and selection actions appropriate to the map. Hosted admin and native-device acceptance remain open. [Evidence](TEST_REPORT.md#place-avatars-and-marker-details--2026-12-19)
 

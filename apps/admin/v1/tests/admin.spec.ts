@@ -221,79 +221,160 @@ test("unauthenticated direct route returns to login", async ({ page }) => {
   await page.screenshot({ path: ".artifacts/admin-login.png", fullPage: true });
 });
 
-test("Google denial can be retried, successful login opens the workspace, and logout clears the session", async ({
+for (const browser of ["desktop", "mobile"]) {
+  test(`Google sign-in works with popups blocked on ${browser}`, async ({
+    page,
+  }) => {
+    if (browser === "mobile")
+      await page.setViewportSize({ width: 390, height: 844 });
+    const destination = `${path}?from=fixture#workspace`;
+    await page.addInitScript(
+      ({ mobile }) => {
+        if (mobile) {
+          Object.defineProperty(navigator, "userAgent", {
+            value: "Fixture iPhone",
+          });
+        }
+        window.open = () => {
+          throw new Error("Browser blocked the popup");
+        };
+        let configuration: Parameters<
+          NonNullable<typeof window.google>["accounts"]["id"]["initialize"]
+        >[0];
+        window.google = {
+          accounts: {
+            id: {
+              initialize: (options) => {
+                configuration = options;
+              },
+              renderButton: (element, options) => {
+                const button = document.createElement("button");
+                button.textContent = "Continue with Google";
+                button.onclick = () => {
+                  if (configuration.ux_mode !== "redirect") {
+                    window.open("https://accounts.google.com");
+                    return;
+                  }
+                  options.click_listener?.();
+                  const google = new URL(
+                    "https://accounts.google.com/fixture-signin",
+                  );
+                  google.searchParams.set("login_uri", configuration.login_uri);
+                  window.location.assign(google.href);
+                };
+                element.replaceChildren(button);
+              },
+              disableAutoSelect: () => undefined,
+            },
+          },
+        };
+      },
+      { mobile: browser === "mobile" },
+    );
+
+    await page.route(
+      "https://accounts.google.com/fixture-signin?**",
+      (route) => {
+        const loginUri = new URL(route.request().url()).searchParams.get(
+          "login_uri",
+        );
+        expect(new URL(loginUri!).pathname).toBe(
+          "/api/v2/admin/auth/google/redirect",
+        );
+        return route.fulfill({
+          contentType: "text/html",
+          body: `<form method="post" action="${loginUri}"><input name="credential" value="test-only-identity"></form><script>document.forms[0].submit()</script>`,
+        });
+      },
+    );
+    const cookie =
+      "fixture-admin-session=valid; HttpOnly; SameSite=Strict; Path=/api/v2/admin/auth";
+    let attempts = 0;
+    await page.route("**/api/v2/**", async (route) => {
+      const request = route.request();
+      const endpoint = new URL(request.url()).pathname;
+      const signedIn = (await request.headerValue("cookie"))?.includes(
+        "fixture-admin-session=valid",
+      );
+      if (endpoint.endsWith("/auth/google/redirect")) {
+        expect(request.method()).toBe("POST");
+        expect(request.postData()).toBe("credential=test-only-identity");
+        attempts++;
+        return route.fulfill({
+          status: 303,
+          headers:
+            attempts === 1
+              ? { location: "/login?google_error=denied" }
+              : { location: "/login?google=success", "set-cookie": cookie },
+        });
+      }
+      if (endpoint.endsWith("/auth/refresh")) {
+        return route.fulfill(
+          signedIn
+            ? {
+                json: {
+                  status: "success",
+                  data: { access_token: token, user },
+                },
+              }
+            : { status: 401, json: { status: "error", message: "No session" } },
+        );
+      }
+      return route.fulfill({
+        headers: endpoint.endsWith("/auth/logout")
+          ? { "set-cookie": `${cookie}; Max-Age=0` }
+          : {},
+        json: {
+          status: "success",
+          data: endpoint.endsWith("/vehicle-categories")
+            ? [category("sedan", "Sedan")]
+            : null,
+        },
+      });
+    });
+    await page.goto(destination);
+    await expect(page).toHaveURL(/\/login$/);
+    expect(
+      await page.evaluate(() =>
+        localStorage.getItem("onemore-admin-restore-blocked"),
+      ),
+    ).toBe("1");
+    await page.getByRole("button", { name: "Continue with Google" }).click();
+    await expect(page.getByRole("alert")).toContainText("does not have access");
+    await page.getByRole("button", { name: "Continue with Google" }).click();
+    await expect(page).toHaveURL(
+      (url) => url.pathname + url.search + url.hash === destination,
+    );
+    expect(
+      await page.evaluate(() => localStorage.length + sessionStorage.length),
+    ).toBe(0);
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Sign out", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/login$/);
+    expect(page.context().pages()).toHaveLength(1);
+  });
+}
+
+test("a Google return without a server session stays on sign-in", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    let callback: (response: { credential?: string }) => void;
-    window.google = {
-      accounts: {
-        id: {
-          initialize: (options) => {
-            callback = options.callback!;
-          },
-          renderButton: (element) => {
-            const button = document.createElement("button");
-            button.textContent = "Continue with Google";
-            button.onclick = () =>
-              callback({ credential: "test-only-identity" });
-            element.replaceChildren(button);
-          },
-          disableAutoSelect: () => undefined,
-        },
-      },
-    };
-  });
-  let attempts = 0;
-  await page.route("**/api/v2/**", (route) => {
-    const endpoint = new URL(route.request().url()).pathname;
-    if (endpoint.endsWith("/auth/google")) {
-      attempts++;
-      return route.fulfill(
-        attempts === 1
-          ? {
-              status: 403,
-              json: {
-                status: "error",
-                error_code: "ADMIN_ACCESS_DENIED",
-                message: "This account does not have admin access.",
-              },
-            }
-          : {
-              json: { status: "success", data: { access_token: token, user } },
-            },
-      );
-    }
-    if (endpoint.endsWith("/auth/refresh"))
-      return route.fulfill({
-        status: 401,
-        json: { status: "error", message: "No session" },
-      });
-    return route.fulfill({
-      json: {
-        status: "success",
-        data: endpoint.endsWith("/vehicle-categories")
-          ? [category("sedan", "Sedan")]
-          : null,
-      },
-    });
-  });
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Continue with Google" }).click();
-  await expect(page.getByRole("alert")).toContainText(
-    "does not have admin access",
+  await page.addInitScript(() =>
+    localStorage.setItem("onemore-admin-restore-blocked", "1"),
   );
-  await page.getByRole("button", { name: "Continue with Google" }).click();
-  await expect(page).toHaveURL(new RegExp(`${path}$`));
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Sign out", exact: true })
-    .click();
+  await page.route("**/api/v2/admin/auth/refresh", (route) =>
+    route.fulfill({
+      status: 401,
+      json: { status: "error", message: "No session" },
+    }),
+  );
+  await page.goto("/login?google=success");
+  await expect(page.getByRole("alert")).toContainText(
+    "Google sign-in could not be completed",
+  );
   await expect(page).toHaveURL(/\/login$/);
-  expect(
-    await page.evaluate(() => localStorage.length + sessionStorage.length),
-  ).toBe(0);
 });
 
 test("desktop and mobile workspace remain bounded, including editor dialog", async ({

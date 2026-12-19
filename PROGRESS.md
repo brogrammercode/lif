@@ -24,6 +24,7 @@ Use [TASKS.md](TASKS.md) for the active queue and [TEST_REPORT.md](TEST_REPORT.m
 | 18 December 2026 · place CSV import (CITY-12) | Added the shared uploader, filled sample CSV, ten-row preview and batch totals. Apply skips duplicates and stale edits and uses an explicit code or ID for updates. Backfilled place codes in the configured `lif_test` database. |
 | 19 December 2026 · place avatars and marker details (CITY-13) | Added reusable circular avatars and category badges to place results, markers and detail views. Map taps open the published address, coordinates and verified entrances. Booking and saved-place pickers retain their selection actions. |
 | 19 December 2026 · DIGIPIN map entry (MAP-DIGIPIN-01) | Added the India Post grid codec and map search integration. A code selects its grid-cell centre, and changed pins show their derived code. Existing address fallbacks, catalogue gates and coordinate-based writes remain available. |
+| 19 December 2026 · admin Google redirect (ID-02) | Routed Google sign-in through the same full-page callback on admin desktop and mobile browsers. A verified callback restores the requested workspace page and replaces the earlier session. |
 | 14 December 2026 · workflow initialization (ENG-01/02/03) | Inspected the checked-in applications, source styles, 46 migrations and 275 manifest routes. Replaced root agent instructions and created the six peer records. The user selected retention of the four proposed cleanup files with historical notices. |
 
 ## Documentation migration inventory

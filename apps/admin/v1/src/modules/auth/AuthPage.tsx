@@ -4,11 +4,14 @@ import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { InlineError } from "../../components/feedback/StateCard";
-import { safeMessage } from "../../lib/api-client";
 import { useAuth } from "./AuthProvider";
-import { signInWithGoogle } from "./auth.api";
 import { AUTH_COPY } from "./auth.constant";
-import { loginDestination } from "./auth-redirect";
+import {
+  clearLoginDestination,
+  googleReturnDestination,
+  loginDestination,
+  rememberLoginDestination,
+} from "./auth-redirect";
 import { loadGoogleIdentity } from "./google";
 
 export function AuthPage() {
@@ -16,22 +19,32 @@ export function AuthPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const host = useRef<HTMLDivElement>(null);
-  const signingIn = useRef(false);
+  const loginState = useRef<unknown>(location.state);
   const [error, setError] = useState<string | null>(null);
   const [googleError, setGoogleError] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  const googleReturn =
+    new URLSearchParams(location.search).get("google") === "success";
+  const destination = googleReturn
+    ? googleReturnDestination()
+    : loginDestination(location.state);
   useEffect(() => {
+    loginState.current = location.state;
+    if (auth.user) clearLoginDestination();
+  }, [auth.user, location.state]);
+  useEffect(() => {
+    if (auth.user) return;
     const params = new URLSearchParams(location.search);
     const googleError = params.get("google_error");
-    if (!googleError) return;
+    if (!googleError && !googleReturn) return;
     setError(
       googleError === "denied"
         ? "This Google account does not have access to the admin workspace."
         : "Google sign-in could not be completed. Please try again.",
     );
     params.delete("google_error");
+    params.delete("google");
     navigate(
       {
         pathname: location.pathname,
@@ -41,6 +54,8 @@ export function AuthPage() {
       { replace: true, state: location.state },
     );
   }, [
+    auth.user,
+    googleReturn,
     location.hash,
     location.pathname,
     location.search,
@@ -48,6 +63,7 @@ export function AuthPage() {
     navigate,
   ]);
   useEffect(() => {
+    if (auth.user) return;
     let cancelled = false;
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as
       string | undefined;
@@ -62,37 +78,11 @@ export function AuthPage() {
       try {
         await loadGoogleIdentity();
         if (cancelled || !host.current || !window.google) return;
-        const onCredential = (response: { credential?: string }) => {
-          if (cancelled || signingIn.current) return;
-          if (!response.credential) {
-            setError(AUTH_COPY.GOOGLE_UNAVAILABLE);
-            return;
-          }
-          signingIn.current = true;
-          setBusy(true);
-          setError(null);
-          void signInWithGoogle(response.credential)
-            .then((user) => {
-              if (!cancelled) auth.setUser(user);
-            })
-            .catch((cause: unknown) => {
-              if (!cancelled) setError(safeMessage(cause));
-            })
-            .finally(() => {
-              signingIn.current = false;
-              if (!cancelled) setBusy(false);
-            });
-        };
-        const mobileBrowser = isMobileBrowser();
         window.google.accounts.id.initialize({
           client_id: clientId,
           auto_select: false,
-          ...(mobileBrowser
-            ? {
-                ux_mode: "redirect" as const,
-                login_uri: `${window.location.origin}/api/v2/admin/auth/google/redirect`,
-              }
-            : { callback: onCredential }),
+          ux_mode: "redirect",
+          login_uri: `${window.location.origin}/api/v2/admin/auth/google/redirect`,
         });
         host.current.replaceChildren();
         window.google.accounts.id.renderButton(host.current, {
@@ -104,6 +94,7 @@ export function AuthPage() {
           ),
           text: "continue_with",
           shape: "pill",
+          click_listener: () => rememberLoginDestination(loginState.current),
         });
       } catch {
         if (!cancelled) setGoogleError(true);
@@ -115,9 +106,8 @@ export function AuthPage() {
     return () => {
       cancelled = true;
     };
-  }, [attempt, auth.setUser]);
-  if (auth.user)
-    return <Navigate to={loginDestination(location.state)} replace />;
+  }, [attempt, auth.user]);
+  if (auth.user) return <Navigate to={destination} replace />;
   return (
     <main className="auth-page">
       <div className="auth-orbit orbit-one" />
@@ -164,22 +154,12 @@ export function AuthPage() {
           <p className="auth-form-description">
             {AUTH_COPY.SIGN_IN_DESCRIPTION}
           </p>
-          <div className="google-button-area" aria-busy={busy || loading}>
+          <div className="google-button-area" aria-busy={loading}>
             <div
               ref={host}
-              className={`google-button-host ${busy || loading || googleError ? "hidden" : ""}`}
+              className={`google-button-host ${loading || googleError ? "hidden" : ""}`}
             />
-            {busy && (
-              <div
-                className="auth-loading"
-                role="status"
-                aria-label="Signing you in"
-              >
-                <span className="auth-loading-spinner" aria-hidden="true" />
-                <span>Signing in…</span>
-              </div>
-            )}
-            {loading && !busy && (
+            {loading && (
               <div
                 className="auth-loading"
                 role="status"
@@ -204,9 +184,8 @@ export function AuthPage() {
           )}
           {error && <InlineError message={error} />}
           <p className="auth-location-note">
-            At sign-in, we ask to record your browser location. If permission is
-            declined or unavailable, we use an approximate public IP location
-            for the login record.
+            The login record may include an approximate location based on your
+            public IP address.
           </p>
           <div className="auth-access-note">
             <Icon name="shield" size={18} />
@@ -218,12 +197,5 @@ export function AuthPage() {
         </section>
       </div>
     </main>
-  );
-}
-
-function isMobileBrowser() {
-  return (
-    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
   );
 }

@@ -1,5 +1,11 @@
 # 1More verification report
 
+## Admin Google redirect on all browsers · 2026-12-19
+
+- **ID-02 · PASSED** — Admin `npm run build` and `npm run test:e2e -- admin.spec.ts --workers=2 --timeout=65000`. All 26 Chromium cases passed. Google fixtures use a cross-site top-level POST and strict session cookie, exercise denial and retry with popups blocked on desktop and mobile, restore a deep link after an expired session and reject an unverified success marker. The first full run caught eager destination storage on logout and a missing explicit-session epoch. The final run verified both corrections.
+- **ID-02 · PASSED** — API `npm run build:compile` and `npm run test:unit`. All 277 tests passed, including Google callback host allowlist, double-submit CSRF, redirect response and session cookie checks.
+- **ID-02 · NOT RUN** — Live Google OAuth sign-in on the hosted admin site. The browser tests mock Google and the admin API. Production requires the configured callback URI. [Google Identity Services](https://developers.google.com/identity/gsi/web/guides/display-button#redirect-mode)
+
 ## DIGIPIN map entry · 2026-12-19
 
 - **MAP-DIGIPIN-01 · PASSED** — `npm run build:compile` then `npm run test:unit` in API v2. All 277 tests passed. DIGIPIN cases cover edge and sample coordinates, uppercase canonical output, legacy paste, rejected input, provider-free exact search and reverse lookup during a provider outage.
