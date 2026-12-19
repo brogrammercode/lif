@@ -87,6 +87,8 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
                   geometry: { coordinates: [87.01, 25.25] },
                   properties: {
                     name: "Station",
+                    category: "station",
+                    display_address: "Station Road, Pilot City",
                     marker_icon_url: markerIconUrl,
                   },
                 },
@@ -106,6 +108,7 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
           lon: "87.01",
           display_name: "Station, Pilot City",
           name: "Station",
+          category: "station",
           address: "Station Road, Pilot City",
           catalogue_place_id: placeId,
           marker_icon_url: markerIconUrl,
@@ -123,6 +126,24 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
           category: "hospital",
         },
       ]);
+    if (path === `/api/v2/city-catalogue/places/${placeId}`)
+      return reply({
+        id: placeId,
+        name: "Station",
+        category: "station",
+        latitude: 25.25,
+        longitude: 87.01,
+        display_address: "Station Road, Pilot City",
+        marker_icon_url: markerIconUrl,
+        meeting_points: [
+          {
+            id: "east",
+            name: "East entrance",
+            note: "Passenger bay",
+            use: "PICKUP",
+          },
+        ],
+      });
     const base = "/api/v2/admin/city-catalogue/cities";
     const imports = `${base}/${cityId}/imports`;
     if (path === imports && request.method() === "POST") {
@@ -358,11 +379,13 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   const mapIcon = placePicker.locator(`img[src="${markerIconUrl}"]`);
   await expect(mapIcon).toBeVisible();
   await expect(
-    placePicker.getByTitle("Pilot Clinic").locator("svg.lucide-hospital"),
+    placePicker
+      .getByTitle("Pilot Clinic")
+      .getByRole("img", { name: "Hospital" }),
   ).toBeVisible();
   expect(
     await mapIcon.evaluate((icon) => {
-      const pin = icon.previousElementSibling!;
+      const pin = icon.parentElement!.nextElementSibling!;
       return (
         icon.getBoundingClientRect().bottom <= pin.getBoundingClientRect().top
       );
@@ -371,6 +394,19 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   await placePicker.getByRole("button", { name: "Zoom out" }).click();
   await expect(
     placePicker.locator(`img[src="${markerIconUrl}"]`),
+  ).toBeVisible();
+  await placePicker
+    .getByRole("button", { name: "Station", exact: true })
+    .click();
+  const mappedDetails = placePicker.getByRole("region", {
+    name: "Place details",
+  });
+  await expect(
+    mappedDetails.getByText("Station Road, Pilot City"),
+  ).toBeVisible();
+  await expect(mappedDetails.getByText("East entrance")).toBeVisible();
+  await expect(
+    mappedDetails.getByRole("img", { name: "Station" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(placePicker).toHaveCount(0);
@@ -390,9 +426,12 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
     markerIconUrl,
   );
   await expect(
+    catalogueResult.getByRole("img", { name: "Station" }).locator("svg"),
+  ).toBeVisible();
+  await expect(
     placePicker
       .getByRole("button", { name: "Pilot Clinic, Pilot City" })
-      .locator("svg.lucide-hospital"),
+      .getByRole("img", { name: "Hospital" }),
   ).toBeVisible();
   await catalogueResult.click();
   await expect(
@@ -501,6 +540,12 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   await expect(
     explorer.getByText("Approximate area · Bhagalpur, Bihar · GeoNames"),
   ).toBeVisible();
+  await explorer.getByRole("button", { name: "Station", exact: true }).click();
+  const explorerDetails = explorer.getByRole("region", {
+    name: "Place details",
+  });
+  await expect(explorerDetails.getByText("East entrance")).toBeVisible();
+  await expect(explorerDetails.getByText("25.250000, 87.010000")).toBeVisible();
   await expect(
     explorer.getByRole("button", { name: "Confirm location" }),
   ).toHaveCount(0);

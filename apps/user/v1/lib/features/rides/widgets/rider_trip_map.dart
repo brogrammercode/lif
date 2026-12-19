@@ -262,6 +262,10 @@ class _RiderMapState extends State<RiderTripMap> {
         styleString: HomeConstants.MAP_STYLE_URL,
         onMapCreated: (c) => _controller = c,
         onStyleLoadedCallback: _style,
+        featureTapsTriggersMapClick: true,
+        onMapClick: (point, _) async {
+          await _catalogue?.showPlaceAt(context, point);
+        },
         trackCameraPosition: true,
         onCameraIdle: () {
           final layer = _catalogue;

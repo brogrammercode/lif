@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { MapPin } from "lucide-react";
 import { CatalogueMarkerIcon } from "./CatalogueMarkerIcon";
+import { CataloguePlaceDetails } from "./CataloguePlaceDetails";
+import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import {
   usePublishedMapPlaces,
@@ -137,6 +140,8 @@ export function AdminMap({
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [tileError, setTileError] = useState(false);
   const [visible, setVisible] = useState(false);
+  const [selected, setSelected] =
+    useState<PublishedMapPlaces["features"][number]>();
   useEffect(() => {
     const node = surface.current;
     if (!node) return;
@@ -272,7 +277,7 @@ export function AdminMap({
           role="region"
           aria-label={onMove ? "Interactive map" : "Map preview"}
           tabIndex={onMove ? 0 : undefined}
-          className={`absolute inset-0 ${onMove ? "touch-none cursor-grab active:cursor-grabbing focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand" : ""}`}
+          className={`absolute inset-0 isolate ${onMove ? "touch-none cursor-grab active:cursor-grabbing focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand" : ""}`}
           onPointerDown={(event) => {
             if (!onMove || !event.isPrimary || event.button !== 0) return;
             if ((event.target as Element).closest("[data-map-place]")) return;
@@ -310,7 +315,7 @@ export function AdminMap({
           }}
         >
           {tiles}
-          {catalogue?.features?.map((feature) => {
+          {catalogue?.features?.map((feature, index, features) => {
             const [longitude, latitude] = feature.geometry.coordinates;
             const point = project({ longitude, latitude }, view.zoom);
             const x =
@@ -321,33 +326,31 @@ export function AdminMap({
             const key = `${Math.floor(x / 106)}/${Math.floor(y / 30)}`;
             const showLabel = !labels.has(key);
             labels.add(key);
-            const Tag = onPlaceSelect ? "button" : "span";
             return (
-              <Tag
+              <button
                 key={feature.id}
                 title={feature.properties.name}
-                type={onPlaceSelect ? "button" : undefined}
-                aria-label={onPlaceSelect ? feature.properties.name : undefined}
-                data-map-place={onPlaceSelect ? "" : undefined}
-                onClick={
-                  onPlaceSelect ? () => onPlaceSelect(feature) : undefined
+                type="button"
+                aria-label={feature.properties.name}
+                data-map-place=""
+                onClick={() =>
+                  onPlaceSelect ? onPlaceSelect(feature) : setSelected(feature)
                 }
-                className={`absolute -translate-y-1/2 ${onPlaceSelect ? "cursor-pointer text-left" : "pointer-events-none"}`}
-                style={{ left: x, top: y }}
+                className="absolute flex -translate-x-1/2 -translate-y-full cursor-pointer flex-col items-center rounded-full focus-visible:z-[301]! focus-visible:outline-brand"
+                style={{ left: x, top: y, zIndex: features.length - index }}
               >
-                <span className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-brand" />
                 <CatalogueMarkerIcon
-                  framePhoto
                   url={feature.properties.marker_icon_url}
                   category={feature.properties.category}
-                  className="absolute bottom-[calc(50%+5px)] size-6 max-w-none -translate-x-1/2 object-contain"
+                  size={28}
                 />
+                <span className="size-1.5 rounded-full border border-white bg-brand" />
                 {showLabel && (
-                  <span className="ml-1.5 block max-w-28 truncate rounded bg-white/95 px-1 text-xs text-ink">
+                  <span className="absolute top-full left-1/2 block max-w-28 -translate-x-1/2 truncate rounded bg-white/95 px-1 text-xs text-ink">
                     {feature.properties.name}
                   </span>
                 )}
-              </Tag>
+              </button>
             );
           })}
           {rings && (
@@ -413,6 +416,26 @@ export function AdminMap({
           © OpenStreetMap contributors
         </a>
       </div>
+      {selected &&
+        createPortal(
+          <Dialog
+            compact
+            title="Place details"
+            onClose={() => setSelected(undefined)}
+          >
+            <div className="trip-dialog-body">
+              <CataloguePlaceDetails
+                place={{
+                  ...selected.properties,
+                  id: selected.id,
+                  longitude: selected.geometry.coordinates[0],
+                  latitude: selected.geometry.coordinates[1],
+                }}
+              />
+            </div>
+          </Dialog>,
+          document.body,
+        )}
     </div>
   );
 }

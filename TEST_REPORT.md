@@ -1,5 +1,11 @@
 # 1More verification report
 
+## Place avatars and marker details · 2026-12-19
+
+- **CITY-13 · PASSED** — Admin `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts --workers=1 --timeout=65000`. Two Chromium cases passed. The catalogue case checks the white stroke, category fallback, marker opens in both picker and explorer, exact coordinates, verified entrance details and confirmation.
+- **CITY-13 · PASSED** — Flutter `flutter analyze --no-pub` and `flutter test --no-pub test/features/rides/catalogue_place_sheet_test.dart test/features/rides/location_search_test.dart --reporter expanded`. Ten focused tests passed, including avatar sprite pixels, browse details, pickup gate selection and the small-screen correction form. `flutter test --no-pub test/features/saved_places/shared_places_test.dart --name 'pasted maps pin|map explorer shows' --reporter expanded` passed both cases.
+- **CITY-13 · NOT RUN** — Native Android/iOS MapLibre rendering and hosted admin acceptance. The Flutter tests cover the generated sprite and sheet widgets.
+
 ## Place CSV import and codes · 2026-12-18
 
 - **CITY-12 · PASSED** — Admin `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts --workers=1 --timeout=65000`. Chromium covered shared upload, filled CSV download, malformed-header feedback, ten displayed rows out of twelve, duplicate status, reloadable preview and application.

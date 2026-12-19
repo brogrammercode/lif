@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:user/components/ui/solid_ui.dart';
 import 'package:user/core/network/api_result.dart';
+import 'package:user/features/city_catalogue/catalogue_location_widgets.dart';
 import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
 import 'package:user/features/city_catalogue/city_catalogue_repository.dart';
 import 'package:user/features/rides/ride_display.dart';
@@ -11,7 +12,9 @@ Future<Map<String, dynamic>?> showCataloguePlaceSheet(
   BuildContext context, {
   required Map<String, dynamic> place,
   required CityCatalogueRepository repository,
-  required bool pickup,
+  bool? pickup,
+  bool loadDetails = false,
+  bool allowPinSelection = false,
 }) => showModalBottomSheet<Map<String, dynamic>>(
   context: context,
   isScrollControlled: true,
@@ -21,17 +24,22 @@ Future<Map<String, dynamic>?> showCataloguePlaceSheet(
     place: place,
     repository: repository,
     pickup: pickup,
+    loadDetails: loadDetails,
+    allowPinSelection: allowPinSelection,
   ),
 );
 
 class _CataloguePlaceSheet extends StatefulWidget {
   final Map<String, dynamic> place;
   final CityCatalogueRepository repository;
-  final bool pickup;
+  final bool? pickup;
+  final bool loadDetails, allowPinSelection;
   const _CataloguePlaceSheet({
     required this.place,
     required this.repository,
     required this.pickup,
+    required this.loadDetails,
+    required this.allowPinSelection,
   });
 
   @override
@@ -42,6 +50,33 @@ class _CataloguePlaceSheetState extends State<_CataloguePlaceSheet> {
   final _report = TextEditingController();
   bool _reporting = false, _busy = false, _sent = false;
   String? _lastReport, _requestKey;
+  late Map<String, dynamic> _place = widget.place;
+  late bool _loading = widget.loadDetails;
+  bool _loadFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.loadDetails) _fetchDetails();
+  }
+
+  Future<void> _fetchDetails() async {
+    try {
+      final place = await widget.repository.detail('${widget.place['id']}');
+      if (!mounted) return;
+      setState(() {
+        _place = {...widget.place, ...place};
+        _loadFailed = false;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadFailed = true;
+        _loading = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -50,7 +85,7 @@ class _CataloguePlaceSheetState extends State<_CataloguePlaceSheet> {
   }
 
   void _choose([Map<String, dynamic>? point]) {
-    final place = widget.place;
+    final place = _place;
     final title = point == null
         ? '${place['name']}'
         : "${place['name']} · ${point['name']}";
@@ -106,12 +141,29 @@ class _CataloguePlaceSheetState extends State<_CataloguePlaceSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final place = widget.place;
-    final use = widget.pickup ? 'PICKUP' : 'DROPOFF';
-    final points = rideMaps(
-      place['meeting_points'],
-    ).where((p) => p['use'] == use || p['use'] == 'BOTH').toList();
-    final label = widget.pickup ? 'Pickup point' : 'Drop-off point';
+    final place = _place;
+    final use = widget.pickup == null
+        ? null
+        : widget.pickup!
+        ? 'PICKUP'
+        : 'DROPOFF';
+    final points = rideMaps(place['meeting_points'])
+        .where((p) => use == null || p['use'] == use || p['use'] == 'BOTH')
+        .toList();
+    final label = use == null
+        ? 'Place details'
+        : widget.pickup!
+        ? 'Pickup point'
+        : 'Drop-off point';
+    final coordinate = ridePoint(
+      place['latitude'] ?? place['lat'],
+      place['longitude'] ?? place['lon'],
+    );
+    final canPick =
+        coordinate != null &&
+        (widget.pickup != null || widget.allowPinSelection) &&
+        !_loading &&
+        !_loadFailed;
     return AnimatedPadding(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -135,42 +187,70 @@ class _CataloguePlaceSheetState extends State<_CataloguePlaceSheet> {
                 children: [
                   Row(
                     children: [
-                      if (place['marker_icon_url'] is String ||
-                          place['category'] is String) ...[
-                        CatalogueMarkerIcon(
-                          url: place['marker_icon_url'],
-                          category: place['category'],
-                          size: 36,
-                          fallback: const Icon(Icons.place_outlined),
-                        ),
-                        const SizedBox(width: 10),
-                      ],
+                      CatalogueMarkerIcon(
+                        url: place['marker_icon_url'],
+                        category: place['category'],
+                        size: 44,
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              '${place['name']}',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: RideTokens.ink,
-                              ),
+                            MapLocationCopy(
+                              title: '${place['name'] ?? 'Place'}',
+                              address:
+                                  '${place['display_address'] ?? place['display_name'] ?? place['address'] ?? ''}',
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${place['display_address'] ?? place['address']}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                height: 1.35,
-                                color: RideTokens.muted,
+                            if (place['category'] != null ||
+                                coordinate != null) ...[
+                              const SizedBox(height: 4),
+                              DefaultTextStyle(
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: RideTokens.muted,
+                                ),
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 2,
+                                  children: [
+                                    if (place['category'] != null)
+                                      Text(
+                                        catalogueCategoryLabel(
+                                          place['category'],
+                                        ),
+                                      ),
+                                    if (coordinate != null)
+                                      Text(
+                                        '${coordinate.latitude.toStringAsFixed(6)}, ${coordinate.longitude.toStringAsFixed(6)}',
+                                      ),
+                                  ],
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),
                     ],
                   ),
+                  if (_loading) const RideFlowSkeleton(),
+                  if (_loadFailed)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'The latest place details are unavailable.',
+                      ),
+                      trailing: TextButton(
+                        onPressed: () {
+                          setState(() {
+                            _loading = true;
+                            _loadFailed = false;
+                          });
+                          _fetchDetails();
+                        },
+                        child: const Text('Retry'),
+                      ),
+                    ),
                   if (_reporting) ...[
                     const SizedBox(height: 12),
                     SolidTextFormField(
@@ -203,17 +283,30 @@ class _CataloguePlaceSheetState extends State<_CataloguePlaceSheet> {
                       _CatalogueOption(
                         icon: Icons.verified_outlined,
                         title: '${point['name']}',
-                        note: point['note'] as String? ?? '',
-                        onTap: () => _choose(point),
+                        note: [
+                          if (use == null)
+                            switch (point['use']) {
+                              'PICKUP' => 'Pickup',
+                              'DROPOFF' => 'Drop-off',
+                              _ => 'Pickup and drop-off',
+                            },
+                          if (point['note'] case final String note
+                              when note.isNotEmpty)
+                            note,
+                        ].join(' · '),
+                        onTap: canPick && use != null
+                            ? () => _choose(point)
+                            : null,
                       ),
                     ],
-                    const Divider(height: 1),
-                    _CatalogueOption(
-                      icon: Icons.location_on_outlined,
-                      title: 'Use the place pin',
-                      note: 'Approximate location',
-                      onTap: _choose,
-                    ),
+                    if (canPick) const Divider(height: 1),
+                    if (canPick)
+                      _CatalogueOption(
+                        icon: Icons.location_on_outlined,
+                        title: 'Use the place pin',
+                        note: 'Approximate location',
+                        onTap: _choose,
+                      ),
                     if (place['attribution'] case final String credit)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
@@ -255,7 +348,7 @@ class _CataloguePlaceSheetState extends State<_CataloguePlaceSheet> {
 class _CatalogueOption extends StatelessWidget {
   final IconData icon;
   final String title, note;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _CatalogueOption({
     required this.icon,
@@ -276,11 +369,9 @@ class _CatalogueOption extends StatelessWidget {
       leading: Icon(icon, size: 20, color: RideTokens.ink),
       title: Text(title, style: text.bodyMedium),
       subtitle: note.isEmpty ? null : Text(note, style: text.bodySmall),
-      trailing: const Icon(
-        Icons.chevron_right,
-        size: 18,
-        color: RideTokens.muted,
-      ),
+      trailing: onTap == null
+          ? null
+          : const Icon(Icons.chevron_right, size: 18, color: RideTokens.muted),
       onTap: onTap,
     );
   }

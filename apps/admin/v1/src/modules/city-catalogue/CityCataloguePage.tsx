@@ -168,8 +168,7 @@ export function CityCataloguePage({ tab }: { tab: CatalogueTab }) {
             <CatalogueMarkerIcon
               url={row.data.marker_icon_url}
               category={row.data.category}
-              className="size-8 shrink-0"
-              avatar
+              size={30}
             />
             <EntityIdentityCopy
               title={row.data.name}

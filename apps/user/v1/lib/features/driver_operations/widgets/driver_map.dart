@@ -267,6 +267,10 @@ class _DriverMapState extends State<DriverMap> {
         myLocationRenderMode: MyLocationRenderMode.normal,
         onMapCreated: (c) => _controller = c,
         onStyleLoadedCallback: _style,
+        featureTapsTriggersMapClick: true,
+        onMapClick: (point, _) async {
+          await _catalogue?.showPlaceAt(context, point);
+        },
         trackCameraPosition: true,
         onCameraIdle: () {
           final layer = _catalogue;

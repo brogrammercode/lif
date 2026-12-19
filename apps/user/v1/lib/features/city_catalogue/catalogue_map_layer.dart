@@ -1,12 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:user/core/network/dio_client.dart';
 import 'package:user/core/state/data_source_scope.dart';
 import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
+import 'package:user/features/city_catalogue/catalogue_place_sheet.dart';
 import 'package:user/features/city_catalogue/city_catalogue_repository.dart';
 import 'package:user/features/rides/ride_display.dart';
 
@@ -22,9 +21,10 @@ class CatalogueMapLayer {
   final CityCatalogueRepository repository;
   final attributions = ValueNotifier<List<String>>([]);
   MapLibreMapController? _map;
-  final _markerNames = <String, String>{};
+  final _markerNames = <(String, String), String>{};
   final _categoryMarkers = <String>{};
-  final _loadingMarkers = <String, Future<void>>{};
+  final _loadingMarkers = <(String, String), Future<void>>{};
+  bool _detailsOpen = false;
   int _styleGeneration = 0;
   int _nextMarker = 0;
   int _generation = 0;
@@ -73,9 +73,9 @@ class CatalogueMapLayer {
         _icon,
         const SymbolLayerProperties(
           iconImage: ['get', 'marker_image'],
-          iconSize: .375,
+          iconSize: .46,
           iconAnchor: 'bottom',
-          iconOffset: [0, -14],
+          iconOffset: [0, -9],
           iconAllowOverlap: true,
           iconIgnorePlacement: true,
         ),
@@ -152,9 +152,9 @@ class CatalogueMapLayer {
           .whereType<String>()
           .toList();
       final pending = features
-          .map((feature) => rideMap(feature['properties'])['marker_icon_url'])
-          .whereType<String>()
-          .where((url) => !_markerNames.containsKey(url))
+          .map((feature) => _markerKey(rideMap(feature['properties'])))
+          .nonNulls
+          .where((key) => !_markerNames.containsKey(key))
           .toSet()
           .toList();
       for (var start = 0; start < pending.length && current(); start += 8) {
@@ -183,7 +183,7 @@ class CatalogueMapLayer {
           : 'other';
       final categoryMarker = 'catalogue-category-$categoryKey';
       final marker =
-          _markerNames[properties['marker_icon_url']] ??
+          _markerNames[_markerKey(properties)] ??
           (_categoryMarkers.contains(categoryMarker) ? categoryMarker : null);
       return marker == null
           ? feature
@@ -194,173 +194,114 @@ class CatalogueMapLayer {
     }).toList(),
   });
 
+  (String, String)? _markerKey(Map<String, dynamic> properties) {
+    final url = catalogueImageUri(properties['marker_icon_url']);
+    if (url == null) return null;
+    final category = properties['category'];
+    return (
+      url.toString(),
+      category is String && catalogueCategoryIcons.containsKey(category)
+          ? category
+          : 'other',
+    );
+  }
+
   Future<void> _registerCategoryMarkers(MapLibreMapController map, int style) =>
       Future.wait(
-        catalogueCategoryIcons.entries.map((entry) async {
-          final recorder = ui.PictureRecorder();
-          final canvas = Canvas(recorder);
-          canvas.drawCircle(
-            const Offset(32, 32),
-            31,
-            Paint()..color = const Color(0xFFFFFFFF),
-          );
-          canvas.drawCircle(
-            const Offset(32, 32),
-            30,
-            Paint()
-              ..color = const Color(0xFF3344CC)
-              ..strokeWidth = 2
-              ..style = PaintingStyle.stroke,
-          );
-          final icon = entry.value;
-          final glyph = TextPainter(
-            text: TextSpan(
-              text: String.fromCharCode(icon.codePoint),
-              style: TextStyle(
-                fontSize: 38,
-                color: const Color(0xFF3344CC),
-                fontFamily: icon.fontFamily,
-                package: icon.fontPackage,
-              ),
-            ),
-            textDirection: TextDirection.ltr,
-          )..layout();
-          glyph.paint(
-            canvas,
-            Offset((64 - glyph.width) / 2, (64 - glyph.height) / 2),
-          );
-          glyph.dispose();
-          final picture = recorder.endRecording();
+        catalogueCategoryIcons.keys.map((category) async {
           try {
-            final image = await picture.toImage(64, 64);
-            try {
-              final png = await image.toByteData(
-                format: ui.ImageByteFormat.png,
-              );
-              if (png == null || _styleGeneration != style) return;
-              final name = 'catalogue-category-${entry.key}';
-              await map.addImage(
-                name,
-                png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
-              );
-              if (_styleGeneration == style) _categoryMarkers.add(name);
-            } finally {
-              image.dispose();
-            }
+            final png = await catalogueMarkerSprite(category);
+            if (png == null || _styleGeneration != style) return;
+            final name = 'catalogue-category-$category';
+            await map.addImage(name, png);
+            if (_styleGeneration == style) _categoryMarkers.add(name);
           } catch (_) {
-            // Keep the coordinate dot if artwork registration fails.
-          } finally {
-            picture.dispose();
+            // Keep the coordinate dot if the style cannot load the avatar.
           }
         }),
       );
 
-  Future<void> _loadMarker(String url) => _loadingMarkers.putIfAbsent(url, () {
-    final map = _map;
-    final style = _styleGeneration;
-    return _registerMarker(url, map, style).whenComplete(() {
-      if (_styleGeneration == style) _loadingMarkers.remove(url);
-    });
-  });
+  Future<void> _loadMarker((String, String) key) =>
+      _loadingMarkers.putIfAbsent(key, () {
+        final map = _map;
+        final style = _styleGeneration;
+        return _registerMarker(key, map, style).whenComplete(() {
+          if (_styleGeneration == style) _loadingMarkers.remove(key);
+        });
+      });
 
   Future<void> _registerMarker(
-    String url,
+    (String, String) key,
     MapLibreMapController? map,
     int style,
   ) async {
-    final uri = Uri.tryParse(url);
-    if (map == null ||
-        uri == null ||
-        uri.scheme != 'https' ||
-        !uri.hasAuthority) {
-      return;
-    }
+    if (map == null) return;
+    final (url, category) = key;
     try {
-      final data = await NetworkAssetBundle(
-        uri,
-      ).load(url).timeout(const Duration(seconds: 4));
-      if (_styleGeneration != style) return;
-      final codec = await ui.instantiateImageCodec(
-        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-        targetWidth: 64,
-        targetHeight: 64,
-      );
-      try {
-        final frame = await codec.getNextFrame();
-        try {
-          final png = await _markerPng(frame.image);
-          if (png == null || _styleGeneration != style) return;
-          final name = 'catalogue-marker-${_nextMarker++}';
-          await map.addImage(
-            name,
-            png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
-          );
-          if (_styleGeneration == style) _markerNames[url] = name;
-        } finally {
-          frame.image.dispose();
-        }
-      } finally {
-        codec.dispose();
-      }
+      final png = await loadCatalogueMarkerSprite(Uri.parse(url), category);
+      if (png == null || _styleGeneration != style) return;
+      final name = 'catalogue-marker-${_nextMarker++}';
+      await map.addImage(name, png);
+      if (_styleGeneration == style) _markerNames[key] = name;
     } catch (_) {
-      // Retain the category marker if the custom icon is unavailable.
+      // Retain the category avatar if the custom image is unavailable.
     }
   }
 
-  Future<ByteData?> _markerPng(ui.Image source) async {
-    final rgba = await source.toByteData(format: ui.ImageByteFormat.rawRgba);
-    final lastColumn = source.width - 1;
-    final lastRow = source.width * (source.height - 1);
-    final corners = [0, lastColumn, lastRow, lastRow + lastColumn];
-    if (rgba == null ||
-        corners.any((pixel) => rgba.getUint8(pixel * 4 + 3) < 250)) {
-      return source.toByteData(format: ui.ImageByteFormat.png);
-    }
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    const center = Offset(32, 30);
-    final outline = Path()
-      ..addOval(Rect.fromCircle(center: center, radius: 29));
-    canvas.drawShadow(outline, const Color(0x600D1524), 4, false);
-    canvas.drawCircle(center, 29, Paint()..color = const Color(0xFFFFFFFF));
-    final inner = Rect.fromCircle(center: center, radius: 25);
-    canvas.clipPath(Path()..addOval(inner));
-    final side = math.min(source.width, source.height).toDouble();
-    canvas.drawImageRect(
-      source,
-      Rect.fromCenter(
-        center: Offset(source.width / 2, source.height / 2),
-        width: side,
-        height: side,
-      ),
-      inner,
-      Paint()..filterQuality = FilterQuality.high,
-    );
-    final picture = recorder.endRecording();
+  Future<Map<String, dynamic>?> placeAt(math.Point<double> point) async {
+    final map = _map;
+    if (map == null) return null;
     try {
-      final image = await picture.toImage(64, 64);
-      try {
-        return await image.toByteData(format: ui.ImageByteFormat.png);
-      } finally {
-        image.dispose();
-      }
-    } finally {
-      picture.dispose();
-    }
-  }
-
-  Future<String?> placeAt(math.Point<double> point) async {
-    try {
-      final features = await _map?.queryRenderedFeatures(point, [
+      final features = await map.queryRenderedFeatures(point, [
         _icon,
         _dot,
         _label,
       ], null);
-      if (_disposed || features == null || features.isEmpty) return null;
-      final id = rideMap(rideMap(features.first)['properties'])['id'];
-      return id is String ? id : null;
+      if (_disposed || !identical(_map, map) || features.isEmpty) return null;
+      final feature = rideMap(features.first);
+      final properties = rideMap(feature['properties']);
+      final id = properties['id'] ?? feature['id'];
+      final coordinates = rideMap(feature['geometry'])['coordinates'];
+      if (id is! String) return null;
+      return {
+        ...properties,
+        'id': id,
+        if (coordinates is List && coordinates.length >= 2) ...{
+          'latitude': coordinates[1],
+          'longitude': coordinates[0],
+        },
+      };
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<bool> showPlaceAt(
+    BuildContext context,
+    math.Point<double> point, {
+    bool allowPinSelection = false,
+    ValueChanged<Map<String, dynamic>>? onSelected,
+    bool Function()? isCurrent,
+  }) async {
+    if (_detailsOpen) return true;
+    final place = await placeAt(point);
+    if (_detailsOpen) return true;
+    if (place == null || !context.mounted || isCurrent?.call() == false) {
+      return false;
+    }
+    _detailsOpen = true;
+    try {
+      final selection = await showCataloguePlaceSheet(
+        context,
+        repository: repository,
+        place: place,
+        loadDetails: true,
+        allowPinSelection: allowPinSelection,
+      );
+      if (selection != null && context.mounted) onSelected?.call(selection);
+      return true;
+    } finally {
+      _detailsOpen = false;
     }
   }
 

@@ -79,7 +79,7 @@ class MapLocationResult extends StatelessWidget {
               url: place['marker_icon_url'],
               category: place['category'],
               size: 24,
-              fallback: Icon(fallbackIcon, size: 24, color: RideTokens.muted),
+              fallback: fallbackIcon,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -130,16 +130,7 @@ class MapPinDetails extends StatelessWidget {
     children: [
       Row(
         children: [
-          CatalogueMarkerIcon(
-            url: markerIcon,
-            category: category,
-            size: 28,
-            fallback: const Icon(
-              Icons.place_outlined,
-              size: 24,
-              color: RideTokens.muted,
-            ),
-          ),
+          CatalogueMarkerIcon(url: markerIcon, category: category, size: 28),
           const SizedBox(width: 12),
           Expanded(
             child: MapLocationCopy(

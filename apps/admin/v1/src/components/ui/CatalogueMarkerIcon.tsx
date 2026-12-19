@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Hospital,
   Landmark,
@@ -10,96 +10,77 @@ import {
   Utensils,
 } from "lucide-react";
 
-const categoryIcons = {
-  station: TrainFront,
-  hospital: Hospital,
-  school: School,
-  market: ShoppingBasket,
-  shop: Store,
-  landmark: Landmark,
-  food: Utensils,
+const categories = {
+  station: { icon: TrainFront, label: "Station" },
+  hospital: { icon: Hospital, label: "Hospital" },
+  school: { icon: School, label: "School" },
+  market: { icon: ShoppingBasket, label: "Market" },
+  shop: { icon: Store, label: "Shop" },
+  landmark: { icon: Landmark, label: "Landmark" },
+  food: { icon: Utensils, label: "Food" },
+  other: { icon: MapPin, label: "Place" },
 };
 
-const photoChecks = new Map<string, Promise<boolean>>();
+function categoryInfo(category?: string) {
+  return category && Object.hasOwn(categories, category)
+    ? categories[category as keyof typeof categories]
+    : categories.other;
+}
 
-function isFullBleedPhoto(url: string) {
-  const cached = photoChecks.get(url);
-  if (cached) return cached;
-  const check = new Promise<boolean>((resolve) => {
-    const image = new Image();
-    image.crossOrigin = "anonymous";
-    image.onerror = () => resolve(false);
-    image.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 4;
-      const context = canvas.getContext("2d");
-      if (!context) return resolve(false);
-      try {
-        context.drawImage(image, 0, 0, 4, 4);
-        const { data } = context.getImageData(0, 0, 4, 4);
-        resolve([3, 15, 51, 63].every((index) => (data[index] ?? 0) >= 250));
-      } catch {
-        resolve(false);
-      }
-    };
-    image.src = url;
-  });
-  if (photoChecks.size >= 150) {
-    const first = photoChecks.keys().next().value;
-    if (first) photoChecks.delete(first);
-  }
-  photoChecks.set(url, check);
-  return check;
+export function catalogueCategoryLabel(category?: string) {
+  return categoryInfo(category).label;
 }
 
 export function CatalogueMarkerIcon({
   url,
   category,
-  className,
-  framePhoto = false,
-  avatar = false,
+  size = 28,
+  className = "",
 }: {
   url?: string | null;
   category?: string;
-  className: string;
-  framePhoto?: boolean;
-  avatar?: boolean;
+  size?: number;
+  className?: string;
 }) {
   const [failedUrl, setFailedUrl] = useState<string>();
-  const [photoUrl, setPhotoUrl] = useState<string>();
-  useEffect(() => {
-    if (avatar || !framePhoto || !url) return;
-    let current = true;
-    void isFullBleedPhoto(url).then((photo) => {
-      if (current) setPhotoUrl(photo ? url : undefined);
-    });
-    return () => {
-      current = false;
-    };
-  }, [avatar, framePhoto, url]);
-  const framed = avatar || (framePhoto && url === photoUrl);
-  const frame = "rounded-full border-2 border-white bg-white shadow-sm";
-  if (!url || url === failedUrl) {
-    const Icon =
-      category && Object.hasOwn(categoryIcons, category)
-        ? categoryIcons[category as keyof typeof categoryIcons]
-        : MapPin;
-    return (
-      <span
-        className={`${className} grid place-items-center text-ink ${avatar ? frame : "rounded-full border border-line bg-white"}`}
-      >
-        <Icon aria-hidden="true" size={14} strokeWidth={1.7} />
-      </span>
-    );
-  }
+  const { icon: Glyph, label } = categoryInfo(category);
+  const badge = Math.round(size * 0.46);
+  const frame =
+    "size-full rounded-full border-2 border-white bg-canvas shadow-sm";
   return (
-    <img
-      src={url}
-      alt=""
-      draggable={false}
-      referrerPolicy="no-referrer"
-      onError={() => setFailedUrl(url)}
-      className={`${className}${framed ? ` ${frame} object-cover!` : ""}`}
-    />
+    <span
+      className={`relative inline-grid shrink-0 ${className}`}
+      style={{ width: size, height: size }}
+      role="img"
+      aria-label={label}
+    >
+      {url && url !== failedUrl ? (
+        <img
+          src={url}
+          alt=""
+          draggable={false}
+          referrerPolicy="no-referrer"
+          onError={() => setFailedUrl(url)}
+          className={`${frame} object-cover`}
+        />
+      ) : (
+        <span className={`${frame} grid place-items-center text-ink`}>
+          <Glyph
+            aria-hidden="true"
+            size={Math.round(size * 0.52)}
+            strokeWidth={1.7}
+          />
+        </span>
+      )}
+      {category && (
+        <span
+          aria-hidden="true"
+          className="absolute right-0 bottom-0 grid place-items-center rounded-full border border-white bg-ink text-white shadow-sm"
+          style={{ width: badge, height: badge }}
+        >
+          <Glyph size={Math.round(badge * 0.62)} strokeWidth={1.8} />
+        </span>
+      )}
+    </span>
   );
 }

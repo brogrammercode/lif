@@ -1123,12 +1123,22 @@ class HomePageState extends State<HomePage>
   }
 
   Future<void> _onCatalogueMapClick(math.Point<double> screen, LatLng _) async {
-    if (_activeRide != null || _rideSheetOpen || _locationSheetOpen) return;
-    final id = await _catalogueLayer?.placeAt(screen);
-    if (mounted && id != null) await _selectCataloguePlace(id);
+    final layer = _catalogueLayer;
+    if (layer == null || _rideSheetOpen || _locationSheetOpen) return;
+    if (_activeRide != null) {
+      await layer.showPlaceAt(context, screen);
+      return;
+    }
+    final place = await layer.placeAt(screen);
+    if (mounted && place != null) {
+      await _selectCataloguePlace(place['id'] as String, seed: place);
+    }
   }
 
-  Future<void> _selectCataloguePlace(String id) async {
+  Future<void> _selectCataloguePlace(
+    String id, {
+    Map<String, dynamic>? seed,
+  }) async {
     if (_locationSheetOpen) return;
     final field = _isLocationSelection
         ? (_selectionEditsPickup ? SearchField.from : SearchField.to)
@@ -1136,15 +1146,14 @@ class HomePageState extends State<HomePage>
     final generation = _searchGeneration;
     _locationSheetOpen = true;
     try {
-      final place = await _controller.catalogue.detail(id);
-      if (!mounted || generation != _searchGeneration) return;
       FocusScope.of(context).unfocus();
       if (!mounted) return;
       final result = await showCataloguePlaceSheet(
         context,
-        place: place,
+        place: {...?seed, 'id': id},
         repository: _controller.catalogue,
         pickup: field == SearchField.from,
+        loadDetails: true,
       );
       if (!mounted || result == null || generation != _searchGeneration) return;
       if (!_isLocationSelection) _activeField = field;
@@ -1158,7 +1167,7 @@ class HomePageState extends State<HomePage>
 
   void _onSuggestionSelected(dynamic suggestion, {bool exact = false}) {
     if (suggestion['catalogue_place_id'] case final String id) {
-      unawaited(_selectCataloguePlace(id));
+      unawaited(_selectCataloguePlace(id, seed: rideMap(suggestion)));
       return;
     }
     _debounce?.cancel();
@@ -1540,6 +1549,7 @@ class HomePageState extends State<HomePage>
                           if (layer != null) unawaited(layer.refresh());
                         },
                         onMapClick: _onCatalogueMapClick,
+                        featureTapsTriggersMapClick: true,
                         trackCameraPosition: true,
                         tiltGesturesEnabled: true,
                         attributionButtonPosition:

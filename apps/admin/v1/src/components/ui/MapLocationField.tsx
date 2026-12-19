@@ -6,6 +6,7 @@ import { useAdminResource, useDebouncedText } from "../../lib/useAdminResource";
 import { AdminMap, overview, type MapPoint, type MapView } from "./AdminMap";
 import { Button } from "./Button";
 import { CatalogueMarkerIcon } from "./CatalogueMarkerIcon";
+import { CataloguePlaceDetails } from "./CataloguePlaceDetails";
 import { Dialog } from "./Dialog";
 import { Field } from "./Field";
 import { Skeleton } from "./Skeleton";
@@ -13,6 +14,7 @@ import { EntityIdentityCopy } from "./VehicleIdentity";
 
 type SearchResult = {
   lat: string;
+  catalogue_place_id?: string;
   lon: string;
   display_name: string;
   name?: string;
@@ -243,7 +245,7 @@ export function MapLocationDialog({
                         <CatalogueMarkerIcon
                           url={result.marker_icon_url}
                           category={result.category}
-                          className="size-7 shrink-0 object-contain"
+                          size={28}
                         />
                         <EntityIdentityCopy {...locationCopy(result)} />
                       </div>
@@ -267,10 +269,11 @@ export function MapLocationDialog({
         <AdminMap
           view={view}
           centrePin
-          onPlaceSelect={({ geometry, properties }) => {
+          onPlaceSelect={({ geometry, properties, id: placeId }) => {
             const [longitude, latitude] = geometry.coordinates;
             choose({
               ...properties,
+              catalogue_place_id: placeId,
               lat: String(latitude),
               lon: String(longitude),
               display_name:
@@ -291,41 +294,56 @@ export function MapLocationDialog({
             setView(next);
           }}
         />
-        {canConfirm && (
-          <div
-            aria-live="polite"
-            className="grid gap-2 rounded-lg border border-line px-3 py-2.5"
-          >
-            <div className="vehicle-identity">
-              <CatalogueMarkerIcon
-                url={location?.marker_icon_url}
-                category={location?.category}
-                className="size-8 shrink-0 object-contain"
-              />
-              <EntityIdentityCopy
-                title={
-                  location ? locationCopy(location).title : "Pinned location"
-                }
-                detail={
-                  location
-                    ? locationCopy(location).detail
-                    : requestedPin &&
-                        (!reversePath ||
-                          reverse.loading ||
-                          (reverse.dataPath !== reversePath &&
-                            reverse.errorPath !== reversePath))
-                      ? "Finding the address…"
-                      : undefined
-                }
-              />
+        {selection?.catalogue_place_id ? (
+          <CataloguePlaceDetails
+            key={selection.catalogue_place_id}
+            place={{
+              id: selection.catalogue_place_id,
+              name: locationCopy(selection).title,
+              category: selection.category,
+              marker_icon_url: selection.marker_icon_url,
+              display_address: locationCopy(selection).detail,
+              longitude: Number(selection.lon),
+              latitude: Number(selection.lat),
+            }}
+          />
+        ) : (
+          canConfirm && (
+            <div
+              aria-live="polite"
+              className="grid gap-2 rounded-lg border border-line px-3 py-2.5"
+            >
+              <div className="vehicle-identity">
+                <CatalogueMarkerIcon
+                  url={location?.marker_icon_url}
+                  category={location?.category}
+                  size={30}
+                />
+                <EntityIdentityCopy
+                  title={
+                    location ? locationCopy(location).title : "Pinned location"
+                  }
+                  detail={
+                    location
+                      ? locationCopy(location).detail
+                      : requestedPin &&
+                          (!reversePath ||
+                            reverse.loading ||
+                            (reverse.dataPath !== reversePath &&
+                              reverse.errorPath !== reversePath))
+                        ? "Finding the address…"
+                        : undefined
+                  }
+                />
+              </div>
+              <p className="flex items-center gap-1.5 text-xs text-muted">
+                <LocateFixed size={14} aria-hidden="true" />
+                <span className="tabular-nums">
+                  {view.latitude.toFixed(6)}, {view.longitude.toFixed(6)}
+                </span>
+              </p>
             </div>
-            <p className="flex items-center gap-1.5 text-xs text-muted">
-              <LocateFixed size={14} aria-hidden="true" />
-              <span className="tabular-nums">
-                {view.latitude.toFixed(6)}, {view.longitude.toFixed(6)}
-              </span>
-            </p>
-          </div>
+          )
         )}
         {confirm && view.zoom < 12 && (
           <p className="field-hint">Zoom in to confirm the pin.</p>

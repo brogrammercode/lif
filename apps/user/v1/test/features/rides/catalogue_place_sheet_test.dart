@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -76,19 +77,107 @@ void main() {
   testWidgets('a catalogue place without an upload shows its category icon', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: CatalogueMarkerIcon(
-          url: null,
-          category: 'hospital',
-          size: 24,
-          fallback: Icon(Icons.place_outlined),
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: CatalogueMarkerIcon(url: null, category: 'hospital', size: 24),
         ),
-      ),
-    );
-    expect(find.byIcon(Icons.local_hospital_outlined), findsOneWidget);
-    expect(find.byType(Image), findsNothing);
+      );
+      expect(find.bySemanticsLabel('Hospital'), findsOneWidget);
+      expect(find.byType(Image), findsNothing);
+    } finally {
+      semantics.dispose();
+    }
   });
+
+  test(
+    'the map avatar sprite has a transparent corner, white stroke and category badge',
+    () async {
+      final png = (await catalogueMarkerSprite('hospital'))!;
+      final codec = await ui.instantiateImageCodec(png);
+      final frame = await codec.getNextFrame();
+      try {
+        final bytes = (await frame.image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        int pixel(int x, int y) => bytes.getUint32((y * 64 + x) * 4);
+        expect(pixel(0, 0) & 0xff, 0);
+        expect(pixel(29, 4), 0xffffffff);
+        expect(pixel(55, 53), 0x101010ff);
+      } finally {
+        frame.image.dispose();
+        codec.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'a marker opens browse details, loads verified gates and keeps selection read only',
+    (tester) async {
+      final dio = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) => handler.resolve(
+              Response(
+                requestOptions: options,
+                data: {
+                  'status': 'success',
+                  'data': {
+                    'id': '1797000000001',
+                    'name': 'Pilot Clinic',
+                    'display_address': 'Market Road, Bhagalpur',
+                    'category': 'hospital',
+                    'latitude': 25.25,
+                    'longitude': 87.01,
+                    'meeting_points': [
+                      {
+                        'name': 'North gate',
+                        'use': 'BOTH',
+                        'note': 'Main entrance',
+                      },
+                    ],
+                  },
+                },
+              ),
+            ),
+          ),
+        );
+      addTearDown(dio.close);
+      final repository = CityCatalogueRepository(
+        DioClient.forTesting(client: dio, createRefreshClient: Dio.new),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showCataloguePlaceSheet(
+                  context,
+                  place: const {
+                    'id': '1797000000001',
+                    'name': 'Pilot Clinic',
+                    'category': 'hospital',
+                  },
+                  repository: repository,
+                  loadDetails: true,
+                ),
+                child: const Text('Open marker'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open marker'));
+      await tester.pumpAndSettle();
+      expect(find.text('Place details'), findsOneWidget);
+      expect(find.text('Market Road, Bhagalpur'), findsOneWidget);
+      expect(find.text('North gate'), findsOneWidget);
+      expect(find.text('Pickup and drop-off · Main entrance'), findsOneWidget);
+      expect(find.text('25.250000, 87.010000'), findsOneWidget);
+      expect(find.text('Use the place pin'), findsNothing);
+    },
+  );
 
   testWidgets('a pickup only offers applicable gates and keeps the reference', (
     tester,
@@ -155,9 +244,12 @@ void main() {
     expect(find.text('Use the place pin'), findsOneWidget);
     expect(find.text('West Gate'), findsNothing);
     expect(find.text('Passenger bay'), findsOneWidget);
-    final marker = tester.widget<Image>(find.byType(Image));
-    expect((marker.image as NetworkImage).url, contains('railway.webp'));
-    expect(marker.fit, BoxFit.contain);
+    final marker = tester.widget<CatalogueMarkerIcon>(
+      find.byType(CatalogueMarkerIcon),
+    );
+    expect(marker.url, contains('railway.webp'));
+    expect(marker.category, 'station');
+    await tester.ensureVisible(find.text('Report a correction'));
     await tester.tap(find.text('Report a correction'));
     await tester.pumpAndSettle();
     final reportField = find.byType(SolidTextFormField);

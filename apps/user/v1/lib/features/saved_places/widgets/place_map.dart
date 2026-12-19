@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:io' as io;
 import 'dart:ui' as ui;
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:user/components/ui/liquid_glass.dart';
 import 'package:user/features/city_catalogue/catalogue_map_credit.dart';
 import 'package:user/features/city_catalogue/catalogue_map_layer.dart';
+import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
 import 'package:user/features/home/constants/home.constant.dart';
 import 'package:user/features/rides/widgets/ride_map_pin_assets.dart';
 import 'package:user/features/rides/ride_display.dart';
@@ -83,68 +83,23 @@ class _PlaceMapState extends State<PlaceMap> {
   }
 
   String _avatarIconName(Map<String, dynamic> place) =>
-      'place-avatar-${'${place['id']}'.hashCode}';
-
-  Future<Uint8List?> _makeAvatarIcon(String url) async {
-    final stream = NetworkImage(url).resolve(const ImageConfiguration());
-    final completer = Completer<ui.Image>();
-    late final ImageStreamListener listener;
-    listener = ImageStreamListener(
-      (frame, synchronousCall) {
-        if (!completer.isCompleted) completer.complete(frame.image);
-      },
-      onError: (error, stackTrace) {
-        if (!completer.isCompleted) completer.completeError(error, stackTrace);
-      },
-    );
-    stream.addListener(listener);
-    try {
-      final source = await completer.future.timeout(const Duration(seconds: 4));
-      final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder);
-      const center = Offset(36, 36);
-      canvas.drawCircle(center, 35, Paint()..color = Colors.white);
-      canvas.save();
-      canvas.clipPath(
-        Path()..addOval(Rect.fromCircle(center: center, radius: 30)),
-      );
-      canvas.drawImageRect(
-        source,
-        _centerCrop(source.width.toDouble(), source.height.toDouble()),
-        const Rect.fromLTWH(6, 6, 60, 60),
-        Paint()..filterQuality = FilterQuality.high,
-      );
-      canvas.restore();
-      final picture = recorder.endRecording();
-      final image = await picture.toImage(72, 72);
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      image.dispose();
-      picture.dispose();
-      return data?.buffer.asUint8List();
-    } catch (_) {
-      return null;
-    } finally {
-      stream.removeListener(listener);
-    }
-  }
-
-  Rect _centerCrop(double width, double height) {
-    final side = math.min(width, height);
-    return Rect.fromLTWH((width - side) / 2, (height - side) / 2, side, side);
-  }
+      'place-avatar-${Object.hash(place['id'], placePhotos(place).firstOrNull, place['place_type'])}';
 
   Future<void> _addSelectedAvatar(MapLibreMapController controller) async {
     final selected = widget.places
         .where((place) => '${place['id']}' == widget.selectedId)
         .firstOrNull;
     if (selected == null) return;
-    final url = placePhotos(selected).firstOrNull;
-    if (url == null) return;
+    final uri = catalogueImageUri(placePhotos(selected).firstOrNull);
+    if (uri == null) return;
     final name = _avatarIconName(selected);
     if (_avatarIcons.contains(name)) return;
-    final bytes = await _makeAvatarIcon(url);
-    if (bytes == null || !mounted || controller != _controller) return;
     try {
+      final bytes = await loadCatalogueMarkerSprite(
+        uri,
+        _savedPlaceCategory(selected),
+      );
+      if (bytes == null || !mounted || controller != _controller) return;
       await controller.addImage(name, bytes);
       _avatarIcons.add(name);
     } catch (_) {}
@@ -456,49 +411,38 @@ class _PlaceMapState extends State<PlaceMap> {
   Future<void> _tap(math.Point<double> point, LatLng coordinate) async {
     final tap = ++_tapGeneration;
     final catalogue = _catalogue;
-    if (widget.onPicked != null) {
-      if (widget.onCatalogueSelected != null && catalogue != null) {
-        final id = await catalogue.placeAt(point);
-        if (!mounted ||
-            tap != _tapGeneration ||
-            !identical(catalogue, _catalogue)) {
-          return;
-        }
-        if (id != null) {
-          try {
-            final place = await catalogue.repository.detail(id);
-            if (!mounted ||
-                tap != _tapGeneration ||
-                !identical(catalogue, _catalogue)) {
-              return;
-            }
-            widget.onCatalogueSelected?.call({
-              ...place,
-              'lat': place['latitude'],
-              'lon': place['longitude'],
-              'display_name': [
-                place['name'],
-                place['address'],
-              ].whereType<String>().join(', '),
-            });
+    bool isCurrent() =>
+        mounted && tap == _tapGeneration && identical(catalogue, _catalogue);
+    if (widget.onPicked == null && widget.onSelected != null) {
+      try {
+        final features = await _controller?.queryRenderedFeatures(point, [
+          'place-pins',
+        ], null);
+        if (!isCurrent()) return;
+        if (features != null && features.isNotEmpty) {
+          final id = rideMap(rideMap(features.first)['properties'])['id'];
+          if (id is String) {
+            widget.onSelected?.call(id);
             return;
-          } catch (_) {
-            if (!mounted || tap != _tapGeneration) return;
           }
         }
+      } catch (_) {
+        if (!isCurrent()) return;
       }
-      await _move(coordinate);
+    }
+    if (!mounted) return;
+    if (catalogue != null &&
+        await catalogue.showPlaceAt(
+          context,
+          point,
+          isCurrent: isCurrent,
+          allowPinSelection: widget.onCatalogueSelected != null,
+          onSelected: (selection) =>
+              widget.onCatalogueSelected?.call(selection),
+        )) {
       return;
     }
-    try {
-      final features = await _controller?.queryRenderedFeatures(point, [
-        'place-pins',
-      ], null);
-      if (!mounted || features == null || features.isEmpty) return;
-      final feature = Map<String, dynamic>.from(features.first as Map);
-      final id = rideMap(feature['properties'])['id'];
-      if (id is String) widget.onSelected?.call(id);
-    } catch (_) {}
+    if (isCurrent() && widget.onPicked != null) await _move(coordinate);
   }
 
   @override
@@ -661,39 +605,17 @@ class _PlaceAvatarMarker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = selected ? 48.0 : 42.0;
-    final photo = placePhotos(place).firstOrNull;
-    return Container(
-      width: size,
-      height: size,
-      padding: const EdgeInsets.all(3),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x33000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: ClipOval(
-        child: photo == null
-            ? ColoredBox(
-                color: const Color(0xFFF2F2F2),
-                child: Icon(placeIcon(place), size: 21),
-              )
-            : Image.network(
-                photo,
-                fit: BoxFit.cover,
-                cacheWidth: 120,
-                errorBuilder: (_, error, stack) => ColoredBox(
-                  color: const Color(0xFFF2F2F2),
-                  child: Icon(placeIcon(place), size: 21),
-                ),
-              ),
-      ),
+    return CatalogueMarkerIcon(
+      url: placePhotos(place).firstOrNull,
+      category: _savedPlaceCategory(place),
+      size: selected ? 48 : 42,
     );
   }
 }
+
+String _savedPlaceCategory(Map<String, dynamic> place) =>
+    switch (place['place_type']) {
+      'HOME' => 'home',
+      'WORK' => 'work',
+      _ => 'other',
+    };

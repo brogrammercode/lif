@@ -2,6 +2,8 @@
 
 ## Current checkpoint
 
+- **Latest checkpoint:** CITY-13 adds the shared circular avatar and category badge in admin and mobile. The Flutter painter also renders MapLibre sprites. Marker details use the published-place endpoint, with browse and selection actions appropriate to the map. Hosted admin and native-device acceptance remain open. [Evidence](TEST_REPORT.md#place-avatars-and-marker-details--2026-12-19)
+
 - **Latest checkpoint:** CITY-12 added the shared uploader, filled sample download and reloadable import preview. Duplicate, invalid and stale rows are skipped. Explicit code and ID updates keep the same place identity. Backfill and schema sync ran against configured `lif_test`, with Ladyluck verified as `L1`. Hosted UI acceptance remains open. [Evidence](TEST_REPORT.md#place-csv-import-and-codes--2026-12-18)
 
 - **Latest checkpoint:** CITY-11 passed Chromium, API, PostGIS and Flutter checks. The push scope includes CITY-10 because it updates the same shared picker and geocode contract. Ladyluck's published address renders as `Ladyluck Barari, Bhagalpur` with the available fields. Use Add/Edit place, review and publication to update the address when complete source data is available. [Evidence](TEST_REPORT.md#catalogue-address-display--2026-12-18)
