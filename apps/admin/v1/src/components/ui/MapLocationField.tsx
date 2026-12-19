@@ -8,6 +8,7 @@ import { Button } from "./Button";
 import { CatalogueMarkerIcon } from "./CatalogueMarkerIcon";
 import { CataloguePlaceDetails } from "./CataloguePlaceDetails";
 import { Dialog } from "./Dialog";
+import { DigipinValue } from "./DigipinValue";
 import { Field } from "./Field";
 import { Skeleton } from "./Skeleton";
 import { EntityIdentityCopy } from "./VehicleIdentity";
@@ -23,10 +24,13 @@ type SearchResult = {
   attribution?: string;
   category?: string;
   marker_icon_url?: string | null;
-  address_level?: "locality" | "coordinates";
+  address_level?: "locality" | "coordinates" | "digipin";
+  digipin?: string;
 };
 
 function locationCopy(result: SearchResult) {
+  if (result.address_level === "digipin")
+    return { title: "Pinned location", detail: "" };
   if (result.address_level === "coordinates")
     return { title: "Pinned location", detail: "" };
   const [label, ...parts] = (result.display_name ?? "").split(",");
@@ -147,20 +151,25 @@ export function MapLocationDialog({
       : null;
   const search = useAdminResource<SearchResult[]>(path);
   const coordinates = new URLSearchParams({
-    latitude: view.latitude.toFixed(6),
-    longitude: view.longitude.toFixed(6),
+    latitude: String(view.latitude),
+    longitude: String(view.longitude),
     pin: "true",
   }).toString();
-  const requestedPin = canConfirm && !selection ? coordinates : "";
+  const codeSelection = selection?.address_level === "digipin";
+  const requestedPin =
+    canConfirm && (!selection || codeSelection) ? coordinates : "";
   const settledPin = useDebouncedText(requestedPin);
   const reversePath =
     requestedPin && requestedPin === settledPin
       ? `/geocode/reverse?${settledPin}`
       : null;
   const reverse = useAdminResource<SearchResult>(reversePath);
-  const location =
-    selection ??
-    (reversePath && reverse.dataPath === reversePath ? reverse.data : null);
+  const resolved =
+    reversePath && reverse.dataPath === reversePath ? reverse.data : null;
+  const location = codeSelection
+    ? (resolved ?? selection)
+    : (selection ?? resolved);
+  const currentCode = location?.digipin ?? selection?.digipin;
   function choose(result: SearchResult) {
     const latitude = Number(result.lat),
       longitude = Number(result.lon);
@@ -174,7 +183,11 @@ export function MapLocationDialog({
     setSelection(result);
     setView({ latitude, longitude, zoom: Math.max(view.zoom, 17) });
     setCanConfirm(true);
-    setQuery(locationCopy(result).title);
+    setQuery(
+      result.address_level === "digipin" && result.digipin
+        ? result.digipin
+        : locationCopy(result).title,
+    );
     setTyping(false);
     setRequest(null);
   }
@@ -247,7 +260,12 @@ export function MapLocationDialog({
                           category={result.category}
                           size={28}
                         />
-                        <EntityIdentityCopy {...locationCopy(result)} />
+                        {result.address_level === "digipin" &&
+                        result.digipin ? (
+                          <DigipinValue code={result.digipin} />
+                        ) : (
+                          <EntityIdentityCopy {...locationCopy(result)} />
+                        )}
                       </div>
                       {result.attribution === "GeoNames" && (
                         <span className="shrink-0 text-xs text-muted">
@@ -342,6 +360,9 @@ export function MapLocationDialog({
                   {view.latitude.toFixed(6)}, {view.longitude.toFixed(6)}
                 </span>
               </p>
+              {currentCode && (
+                <DigipinValue key={currentCode} code={currentCode} copyable />
+              )}
             </div>
           )
         )}

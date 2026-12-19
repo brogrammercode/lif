@@ -356,9 +356,20 @@ class UserAppRepository {
     String text, {
     bool pickup = false,
     bool expandShortLinks = true,
-  }) => LocationSearch(
-    redirect: expandShortLinks ? null : (_) async => null,
-  ).resolve(text, reverse: reversePlace, pickup: pickup);
+  }) => LocationSearch(redirect: expandShortLinks ? null : (_) async => null)
+      .resolve(
+        text,
+        reverse: reversePlace,
+        decodeDigipin: decodeDigipin,
+        pickup: pickup,
+      );
+
+  Future<Map<String, dynamic>?> decodeDigipin(String code) async {
+    final results = await searchMapPlaces(code, suggest: false);
+    return results
+        .where((place) => place['address_level'] == 'digipin')
+        .firstOrNull;
+  }
 
   Future<List<Map<String, dynamic>>> searchPlaces(String query) =>
       searchMapPlaces(query);

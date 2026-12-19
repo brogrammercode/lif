@@ -2,6 +2,8 @@
 
 ## Current checkpoint
 
+- **Latest checkpoint:** MAP-DIGIPIN-01 adds India Post DIGIPIN entry, derived pin codes and copy controls to the shared API, admin map and Flutter rider and saved-place flows. Local tests passed. Changes are uncommitted on `main` based on `b434e7b`. A hosted and native-device pilot follows an authorized release. Driver trip display, sharing links and CSV support are separate follow-up items. [Architecture](context/DIGIPIN_ARCHITECTURE.md), [evidence](TEST_REPORT.md#digipin-map-entry--2026-12-19)
+
 - **Latest checkpoint:** CITY-13 adds the shared circular avatar and category badge in admin and mobile. The Flutter painter also renders MapLibre sprites. Marker details use the published-place endpoint, with browse and selection actions appropriate to the map. Hosted admin and native-device acceptance remain open. [Evidence](TEST_REPORT.md#place-avatars-and-marker-details--2026-12-19)
 
 - **Latest checkpoint:** CITY-12 added the shared uploader, filled sample download and reloadable import preview. Duplicate, invalid and stale rows are skipped. Explicit code and ID updates keep the same place identity. Backfill and schema sync ran against configured `lif_test`, with Ladyluck verified as `L1`. Hosted UI acceptance remains open. [Evidence](TEST_REPORT.md#place-csv-import-and-codes--2026-12-18)

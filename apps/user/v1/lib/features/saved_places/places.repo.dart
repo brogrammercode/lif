@@ -109,7 +109,11 @@ class PlacesRepository {
   }
 
   Future<LocationSearchResult?> resolveLocation(String text) =>
-      const LocationSearch().resolve(text, reverse: reverse);
+      const LocationSearch().resolve(
+        text,
+        reverse: reverse,
+        decodeDigipin: UserAppRepository(client: _client).decodeDigipin,
+      );
   Future<List<Map<String, dynamic>>> search(String query) =>
       UserAppRepository(client: _client).searchPlaces(query);
 

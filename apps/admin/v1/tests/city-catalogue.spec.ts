@@ -101,6 +101,19 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
             : [],
         attributions: [],
       });
+    if (
+      path.endsWith("/geocode/search") &&
+      url.searchParams.get("q") === "22M 5788 7MM"
+    )
+      return reply([
+        {
+          lat: "25.245012283325195",
+          lon: "86.9840145111084",
+          display_name: "22M57887MM",
+          digipin: "22M57887MM",
+          address_level: "digipin",
+        },
+      ]);
     if (path.endsWith("/geocode/search"))
       return reply([
         {
@@ -546,6 +559,21 @@ test("creates a city from a GeoJSON export, then reviews and publishes a draft",
   });
   await expect(explorerDetails.getByText("East entrance")).toBeVisible();
   await expect(explorerDetails.getByText("25.250000, 87.010000")).toBeVisible();
+  await explorer.getByRole("searchbox").fill("22M 5788 7MM");
+  const codeReverse = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return (
+      url.pathname.endsWith("/geocode/reverse") &&
+      url.searchParams.get("latitude") === "25.245012283325195" &&
+      url.searchParams.get("longitude") === "86.9840145111084"
+    );
+  });
+  await explorer.getByRole("button", { name: "22M57887MM" }).click();
+  await codeReverse;
+  await expect(explorer.getByText("25.245012, 86.984015")).toBeVisible();
+  await expect(
+    explorer.getByRole("button", { name: "Copy DIGIPIN" }),
+  ).toBeVisible();
   await expect(
     explorer.getByRole("button", { name: "Confirm location" }),
   ).toHaveCount(0);

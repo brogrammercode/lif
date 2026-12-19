@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
+import 'package:user/features/city_catalogue/digipin_value.dart';
 import 'package:user/components/ui/solid_ui.dart';
 
 class MapLocationCopy extends StatelessWidget {
@@ -83,11 +84,17 @@ class MapLocationResult extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: MapLocationCopy(
-                title: name.isEmpty ? 'Selected location' : name,
-                address: subtitle,
-                maxAddressLines: place['display_address'] == null ? 2 : null,
-              ),
+              child:
+                  place['address_level'] == 'digipin' &&
+                      place['digipin'] is String
+                  ? DigipinValue(place['digipin'] as String)
+                  : MapLocationCopy(
+                      title: name.isEmpty ? 'Selected location' : name,
+                      address: subtitle,
+                      maxAddressLines: place['display_address'] == null
+                          ? 2
+                          : null,
+                    ),
             ),
             if (distance != null) ...[
               const SizedBox(width: 8),
@@ -113,6 +120,7 @@ class MapPinDetails extends StatelessWidget {
   final Object? category;
   final Object? addressLevel;
   final Object? attribution;
+  final Object? digipin;
   const MapPinDetails({
     super.key,
     required this.point,
@@ -122,6 +130,7 @@ class MapPinDetails extends StatelessWidget {
     this.category,
     this.addressLevel,
     this.attribution,
+    this.digipin,
   });
 
   @override
@@ -134,7 +143,10 @@ class MapPinDetails extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: MapLocationCopy(
-              title: addressLevel != 'coordinates' && title?.isNotEmpty == true
+              title:
+                  addressLevel != 'coordinates' &&
+                      addressLevel != 'digipin' &&
+                      title?.isNotEmpty == true
                   ? title!
                   : 'Pinned location',
               address: switch (addressLevel) {
@@ -143,7 +155,7 @@ class MapPinDetails extends StatelessWidget {
                       .whereType<String>()
                       .where((part) => part.isNotEmpty)
                       .join(' · '),
-                'coordinates' => '',
+                'coordinates' || 'digipin' => '',
                 _ => address,
               },
             ),
@@ -163,6 +175,7 @@ class MapPinDetails extends StatelessWidget {
           ),
         ],
       ),
+      if (digipin case final String code) DigipinValue(code, copyable: true),
     ],
   );
 }

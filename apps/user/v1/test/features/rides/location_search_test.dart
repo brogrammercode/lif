@@ -40,6 +40,33 @@ class _CataloguePlaces extends PlacesRepository {
 }
 
 void main() {
+  test(
+    'DIGIPIN paste keeps its exact cell and drops the nearby booking reference',
+    () async {
+      final result = await const LocationSearch().resolve(
+        'DIGIPIN: 22M 5788 7MM',
+        decodeDigipin: (_) async => {
+          'lat': '25.245',
+          'lon': '86.984',
+          'digipin': '22M57887MM',
+        },
+        reverse: (_, _) async => {
+          'lat': '25.25',
+          'lon': '87',
+          'display_name': 'Barari, Bhagalpur',
+          'catalogue_place_id': 'other-place',
+        },
+      );
+      expect(result?.place, {
+        'lat': 25.245,
+        'lon': 86.984,
+        'display_name': 'Barari, Bhagalpur',
+        'digipin': '22M57887MM',
+      });
+      expect(LocationSearch.isDigipin('22M-578-87MM'), isTrue);
+      expect(LocationSearch.isDigipin('22M57887M0'), isFalse);
+    },
+  );
   testWidgets(
     'published place suggestions wait for one full second of idle typing',
     (tester) async {

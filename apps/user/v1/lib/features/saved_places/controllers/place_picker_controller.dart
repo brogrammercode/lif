@@ -99,6 +99,7 @@ class PlacePickerController extends FeatureController {
         'category': place['category'],
         'address_level': place['address_level'],
         'attribution': place['attribution'],
+        'digipin': place['digipin'],
         'place_type': selected['place_type'] ?? 'OTHER',
       };
       results = [];
@@ -132,6 +133,7 @@ class PlacePickerController extends FeatureController {
         'category': null,
         'address_level': null,
         'attribution': null,
+        'digipin': null,
         'place_type': selected['place_type'] ?? 'OTHER',
       };
       resolving = true;
@@ -154,6 +156,7 @@ class PlacePickerController extends FeatureController {
             'category': result['category'],
             'address_level': result['address_level'],
             'attribution': result['attribution'],
+            'digipin': result['digipin'],
           },
         );
       } catch (_) {

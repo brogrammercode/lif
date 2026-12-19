@@ -5,6 +5,7 @@ import 'package:user/core/network/api_result.dart';
 import 'package:user/features/city_catalogue/catalogue_location_widgets.dart';
 import 'package:user/features/city_catalogue/catalogue_marker_icon.dart';
 import 'package:user/features/city_catalogue/city_catalogue_repository.dart';
+import 'package:user/features/city_catalogue/digipin_value.dart';
 import 'package:user/features/rides/ride_display.dart';
 import 'package:user/features/rides/widgets/rider_flow_components.dart';
 
@@ -102,6 +103,8 @@ class _CataloguePlaceSheetState extends State<_CataloguePlaceSheet> {
       if (address != null) 'display_address': label,
       'marker_icon_url': place['marker_icon_url'],
       'category': place['category'],
+      if (point == null && place['digipin'] != null)
+        'digipin': place['digipin'],
       'lat': point?['latitude'] ?? place['latitude'],
       'lon': point?['longitude'] ?? place['longitude'],
       'catalogue': <String, dynamic>{
@@ -233,6 +236,8 @@ class _CataloguePlaceSheetState extends State<_CataloguePlaceSheet> {
                       ),
                     ],
                   ),
+                  if (place['digipin'] case final String code)
+                    DigipinValue(code, copyable: true),
                   if (_loading) const RideFlowSkeleton(),
                   if (_loadFailed)
                     ListTile(

@@ -1890,6 +1890,7 @@ class HomePageState extends State<HomePage>
                           category: pinDetails?['category'],
                           addressLevel: pinDetails?['address_level'],
                           attribution: pinDetails?['attribution'],
+                          digipin: pinDetails?['digipin'],
                         ),
                       if (_suggestions.isEmpty &&
                           !_isFetchingSuggestions &&

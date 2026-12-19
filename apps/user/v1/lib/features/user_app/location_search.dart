@@ -29,6 +29,18 @@ class LocationSearch {
     caseSensitive: false,
   );
   static final _pin = RegExp('!3d($_number)!4d($_number)');
+  static const _symbols = r'[23456789CJKLMPFT]';
+  static final _digipin = RegExp(
+    '^($_symbols{10}|$_symbols{3}\\s+$_symbols{4}\\s+$_symbols{3}|$_symbols{3}-$_symbols{3}-$_symbols{4})\$',
+    caseSensitive: false,
+  );
+  static final _digipinLabel = RegExp(
+    r'^DIGIPIN(?:\s*:\s*|\s+)',
+    caseSensitive: false,
+  );
+
+  static bool isDigipin(String text) =>
+      _digipin.hasMatch(text.trim().replaceFirst(_digipinLabel, ''));
 
   static _Point? _valid(double? lat, double? lon) =>
       lat != null && lon != null && lat.abs() <= 90 && lon.abs() <= 180
@@ -79,6 +91,7 @@ class LocationSearch {
   }
 
   static bool recognizes(String text) =>
+      isDigipin(text) ||
       _url.hasMatch(text) ||
       text.trim().toLowerCase().startsWith('geo:') ||
       _decimal.hasMatch(text.trim().replaceAll('−', '-')) ||
@@ -87,14 +100,28 @@ class LocationSearch {
   Future<LocationSearchResult?> resolve(
     String text, {
     required Future<Map<String, dynamic>> Function(double, double) reverse,
+    Future<Map<String, dynamic>?> Function(String)? decodeDigipin,
     bool pickup = false,
   }) async {
     var point = _coordinates(text);
     String? query;
+    String? digipin;
+    if (isDigipin(text) && decodeDigipin != null) {
+      final cell = await decodeDigipin(text);
+      final latitude = double.tryParse('${cell?['lat']}');
+      final longitude = double.tryParse('${cell?['lon']}');
+      point = _valid(latitude, longitude);
+      digipin = cell?['digipin'] as String?;
+      if (point == null || digipin == null) {
+        throw StateError('Could not resolve this DIGIPIN. Try again.');
+      }
+    }
     if (point == null) {
       final match = _url.firstMatch(text);
       if (match == null) {
-        if (recognizes(text)) throw StateError('Enter valid coordinates.');
+        if (recognizes(text) && !isDigipin(text)) {
+          throw StateError('Enter valid coordinates.');
+        }
         return null;
       }
       final link = match[0]!.replaceFirst(RegExp(r'[),.;]+$'), '');
@@ -127,10 +154,19 @@ class LocationSearch {
       // Preserve the exact point if reverse geocoding is unavailable.
     }
     final display = '${address['display_name'] ?? ''}'.trim();
+    final result = {...address};
+    if (digipin != null) {
+      // A nearby catalogue result is a label for this point. Using its
+      // booking reference would replace the selected cell with another pin.
+      result.remove('catalogue_place_id');
+      result.remove('catalogue');
+      result['digipin'] = digipin;
+      if (display.isEmpty) result['address_level'] = 'digipin';
+    }
     return (
       place: {
-        ...address,
-        'display_name': display.isEmpty ? '$lat, $lon' : display,
+        ...result,
+        'display_name': display.isEmpty ? digipin ?? '$lat, $lon' : display,
         'lat': lat,
         'lon': lon,
       },

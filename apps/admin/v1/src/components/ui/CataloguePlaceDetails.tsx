@@ -3,6 +3,7 @@ import { InlineError } from "../feedback/StateCard";
 import { useAdminResource } from "../../lib/useAdminResource";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
+import { DigipinValue } from "./DigipinValue";
 import {
   CatalogueMarkerIcon,
   catalogueCategoryLabel,
@@ -23,6 +24,7 @@ export type CataloguePlaceSummary = {
 
 type PublishedPlace = CataloguePlaceSummary & {
   attribution?: string;
+  digipin?: string | null;
   meeting_points?: {
     id: string;
     name: string;
@@ -75,6 +77,9 @@ export function CataloguePlaceDetails({
           {detail.latitude.toFixed(6)}, {detail.longitude.toFixed(6)}
         </span>
       </p>
+      {full?.digipin && (
+        <DigipinValue key={full.digipin} code={full.digipin} copyable />
+      )}
       {failed ? (
         <div className="grid justify-items-start gap-2">
           <InlineError message={failed} />

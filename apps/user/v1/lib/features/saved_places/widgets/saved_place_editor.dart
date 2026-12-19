@@ -40,6 +40,7 @@ class _PlaceEditorState extends State<SavedPlaceEditor> {
   LatLng? get _selected => _controller.selected;
   set _selected(LatLng? value) => _controller.selected = value;
   Timer? _debounce;
+  Object? _digipin;
   int get _generation => _controller.generation;
   set _generation(int value) => _controller.generation = value;
   bool get _searching => _controller.searching;
@@ -69,6 +70,7 @@ class _PlaceEditorState extends State<SavedPlaceEditor> {
     final generation = ++_generation;
     setState(() {
       _selected = null;
+      _digipin = null;
       _results = [];
       _error = null;
       _searching = false;
@@ -99,6 +101,7 @@ class _PlaceEditorState extends State<SavedPlaceEditor> {
     final name = '${place['display_name']}'.trim();
     setState(() {
       _selected = ridePoint(place['lat'], place['lon']);
+      _digipin = place['digipin'];
       _address.text = name.length > 300 ? name.substring(0, 300) : name;
       _results = [];
       _searching = false;
@@ -204,7 +207,11 @@ class _PlaceEditorState extends State<SavedPlaceEditor> {
             if (_selected case final point?)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: MapPinDetails(point: point, address: _address.text),
+                child: MapPinDetails(
+                  point: point,
+                  address: _address.text,
+                  digipin: _digipin,
+                ),
               ),
             if (_selected == null && !_searching && _results.isEmpty)
               const Text(

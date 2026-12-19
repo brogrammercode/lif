@@ -10,6 +10,7 @@ import {
 } from '../city_catalogue/city-catalogue.repository.js';
 import { GeocodeSearchGuard } from './geocode-search.guard.js';
 import { reverseIndiaLocality } from './india-place-index.js';
+import { decodeDigipin, encodeDigipin } from '../../common/digipin.js';
 import {
   GEOCODE_REVERSE_MESSAGE,
   GEOCODE_SEARCH_MESSAGE,
@@ -49,6 +50,21 @@ export class GeocodeController {
   ) {
     if (!request.auth && input.suggest)
       return success([], GEOCODE_SEARCH_MESSAGE);
+    const cell = decodeDigipin(input.q);
+    if (cell) {
+      return success(
+        [
+          {
+            lat: String(cell.latitude),
+            lon: String(cell.longitude),
+            display_name: cell.code,
+            digipin: cell.code,
+            address_level: 'digipin',
+          },
+        ],
+        GEOCODE_SEARCH_MESSAGE,
+      );
+    }
     const curated = request.auth
       ? await this.catalogue
           .searchLocations(
@@ -100,11 +116,16 @@ export class GeocodeController {
     @Query(new ZodValidationPipe(reverse_schema)) input: ReverseInput,
     @Req() request: Pick<Request, 'auth'>,
   ) {
+    const digipin = input.pin
+      ? encodeDigipin(input.latitude, input.longitude)
+      : null;
+    const pinCode = digipin ? { digipin } : {};
     if (request.auth) {
       const match = await this.catalogue
         .reverseLocation(input.latitude, input.longitude)
         .catch(() => null);
-      if (match) return success(match, GEOCODE_REVERSE_MESSAGE);
+      if (match)
+        return success({ ...match, ...pinCode }, GEOCODE_REVERSE_MESSAGE);
     }
     const coordinates = {
       lat: String(input.latitude),
@@ -113,7 +134,7 @@ export class GeocodeController {
     try {
       const address = await this.geocodeService.reverse_geocode(input);
       return success(
-        input.pin ? { ...address, ...coordinates } : address,
+        input.pin ? { ...address, ...coordinates, ...pinCode } : address,
         GEOCODE_REVERSE_MESSAGE,
       );
     } catch (error) {
@@ -126,7 +147,8 @@ export class GeocodeController {
       )
         throw error;
       const nearby = reverseIndiaLocality(input);
-      if (nearby) return success(nearby, GEOCODE_REVERSE_MESSAGE);
+      if (nearby)
+        return success({ ...nearby, ...pinCode }, GEOCODE_REVERSE_MESSAGE);
       const city = request.auth
         ? await this.catalogue
             .resolveCity(input.latitude, input.longitude)
@@ -136,6 +158,7 @@ export class GeocodeController {
         return success(
           {
             ...coordinates,
+            ...pinCode,
             name: city.name,
             display_name: city.name,
             address_level: 'locality',
@@ -145,6 +168,7 @@ export class GeocodeController {
       return success(
         {
           ...coordinates,
+          ...pinCode,
           display_name: `${input.latitude.toFixed(6)}, ${input.longitude.toFixed(6)}`,
           address_level: 'coordinates',
         },

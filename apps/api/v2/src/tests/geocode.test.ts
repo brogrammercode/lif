@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import { afterEach, it, mock } from 'node:test';
 import { AppError } from '../core/error.js';
 import { config } from '../core/config.js';
+import {
+  decodeDigipin,
+  encodeDigipin,
+  normalizeDigipin,
+} from '../common/digipin.js';
 import { catalogueAddress } from '../features/city_catalogue/catalogue-address.js';
 import { GeocodeService } from '../features/geocode/geocode.service.js';
 import { GeocodeController } from '../features/geocode/geocode.controller.js';
@@ -74,6 +79,55 @@ afterEach(() => mock.restoreAll());
 const account = {
   auth: { user_id: 'fixture', role: 'RIDER', token_type: 'access' as const },
 };
+
+it('matches official DIGIPIN examples, cell centres and grid edges', () => {
+  for (const [latitude, longitude, code] of [
+    [13.11179621, 80.20264269, '4T396F42L7'],
+    [25.245, 86.984, '22M57887MM'],
+    [2.5, 63.5, 'LLLLLLLLLL'],
+    [38.5, 99.5, '8888888888'],
+    [11.5, 72.5, '4LLLLLLLLL'],
+  ] as const) {
+    assert.equal(encodeDigipin(latitude, longitude), code);
+    const cell = decodeDigipin(code)!;
+    assert.equal(encodeDigipin(cell.latitude, cell.longitude), code);
+  }
+  const bengaluru = decodeDigipin('4P3JK852C9')!;
+  assert.equal(bengaluru.latitude.toFixed(6), '12.971601');
+  assert.equal(bengaluru.longitude.toFixed(6), '77.594584');
+  assert.equal(normalizeDigipin('DIGIPIN: 4t3 96f4 2l7'), '4T396F42L7');
+  assert.equal(normalizeDigipin('4T3-96F-42L7'), '4T396F42L7');
+  assert.equal(decodeDigipin('4T396F42L0'), null);
+  assert.equal(decodeDigipin('Lady Luck'), null);
+  assert.equal(encodeDigipin(38.5001, 99.5), null);
+  assert.equal(encodeDigipin(NaN, 85), null);
+});
+
+it('decodes a pasted DIGIPIN before reaching the database or geocoder', async () => {
+  const provider = mock.method(globalThis, 'fetch', async () => {
+    throw new Error('DIGIPIN decode must stay local');
+  });
+  const catalogue = { searchLocations: mock.fn() };
+  const controller = new GeocodeController(
+    new GeocodeService(),
+    catalogue as unknown as CityCatalogueRepository,
+  );
+  const input = { q: '4T3 96F4 2L7', limit: 5, suggest: true };
+  const { data } = await controller.search(input, account);
+  const cell = decodeDigipin('4T396F42L7')!;
+  assert.deepEqual(data, [
+    {
+      lat: String(cell.latitude),
+      lon: String(cell.longitude),
+      display_name: cell.code,
+      digipin: cell.code,
+      address_level: 'digipin',
+    },
+  ]);
+  assert.equal(provider.mock.callCount(), 0);
+  assert.equal(catalogue.searchLocations.mock.callCount(), 0);
+  assert.deepEqual((await controller.search(input, {})).data, []);
+});
 
 it('serves a published place ahead of the provider and keeps its booking reference', async () => {
   const curated = {
@@ -180,7 +234,8 @@ it('finds Barari and Bhagalpur from bundled data when catalogue and upstream are
   const station = barari.data.find((place) =>
     place.display_name.includes('Railroad Station'),
   );
-  assert.equal(station?.attribution, 'GeoNames');
+  assert.ok(station && 'attribution' in station);
+  assert.equal(station.attribution, 'GeoNames');
   assert.match(
     station?.display_name ?? '',
     /Barari Railroad Station, Bhagalpur, Bihar/,
@@ -275,7 +330,7 @@ it('uses published pins first and preserves dragged coordinates for normal provi
         account,
       )
     ).data,
-    curated,
+    { ...curated, digipin: encodeDigipin(12.9, 77.5) },
   );
   assert.equal(fetch.mock.callCount(), 0);
   assert.deepEqual(
@@ -285,7 +340,7 @@ it('uses published pins first and preserves dragged coordinates for normal provi
         account,
       )
     ).data,
-    { ...place, lat: '12.9006' },
+    { ...place, lat: '12.9006', digipin: encodeDigipin(12.9006, 77.5) },
   );
   assert.equal(fetch.mock.callCount(), 1);
 });
@@ -310,6 +365,8 @@ it('returns a labelled nearby locality during a provider outage and keeps bare c
   assert.equal(nearby.data.address_level, 'locality');
   assert.equal(nearby.data.lat, '25.245');
   assert.equal(nearby.data.lon, '86.984');
+  assert.ok('digipin' in nearby.data);
+  assert.equal(nearby.data.digipin, '22M57887MM');
   const away = await controller.reverse(
     { latitude: 0, longitude: 0, pin: 'true' },
     account,

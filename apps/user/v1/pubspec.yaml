@@ -52,6 +52,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/logo.png
+    - assets/images/digipin.png
     - assets/images/splash-poster.jpg
     - assets/images/login-tennis-bg.png
     - assets/images/ride_car_marker.png

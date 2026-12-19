@@ -234,6 +234,7 @@ class _PickerState extends State<PlacePickerPage> {
                   category: _selected['category'],
                   addressLevel: _selected['address_level'],
                   attribution: _selected['attribution'],
+                  digipin: _selected['digipin'],
                 )
               else
                 const MapLocationCopy(

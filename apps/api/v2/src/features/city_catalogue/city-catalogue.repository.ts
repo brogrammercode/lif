@@ -25,6 +25,7 @@ import type {
 } from './dto/catalogue.dto.js';
 import * as sql from './sql/catalogue.sql.js';
 import { catalogueAddress } from './catalogue-address.js';
+import { encodeDigipin } from '../../common/digipin.js';
 import {
   planCatalogueImport,
   type ImportCandidate,
@@ -224,6 +225,7 @@ export class CityCatalogueRepository {
       ...refs,
       ...place,
       display_address: catalogueAddress(place, city_name),
+      digipin: encodeDigipin(place.latitude, place.longitude),
     };
   }
 

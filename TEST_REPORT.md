@@ -1,5 +1,14 @@
 # 1More verification report
 
+## DIGIPIN map entry · 2026-12-19
+
+- **MAP-DIGIPIN-01 · PASSED** — `npm run build:compile` then `npm run test:unit` in API v2. All 277 tests passed. DIGIPIN cases cover edge and sample coordinates, uppercase canonical output, legacy paste, rejected input, provider-free exact search and reverse lookup during a provider outage.
+- **MAP-DIGIPIN-01 · PASSED** — `node --input-type=module -` against the built codec and the pinned India Post reference. Compared 4,099 grid coordinates and decoded centre results, including round trips. [Pinned reference](https://github.com/INDIAPOST-gov/digipin/blob/a15339e8fdea93b13ae0d7336e567c9ae6ceac8e/src/digipin.js)
+- **MAP-DIGIPIN-01 · PASSED** — `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts --workers=1 --timeout=65000` in admin. Two Chromium cases passed. The catalogue case validates code search, copy control and full-precision reverse coordinates, with the existing picker and catalogue workflows.
+- **MAP-DIGIPIN-01 · PASSED** — `flutter analyze --no-pub` and `flutter test --no-pub test/features/rides/location_search_test.dart test/features/rides/catalogue_place_sheet_test.dart --reporter expanded` (11 cases). `flutter test --no-pub test/features/saved_places/shared_places_test.dart --name 'pasted maps pin|map explorer shows' --reporter expanded` passed both cases. DIGIPIN input preserves the decoded centre even when reverse lookup returns a nearby catalogue reference.
+- **MAP-DIGIPIN-01 · PASSED** — `node --import ./dist-tests/src/tests/setup.js scripts/smoke-city-catalogue.mjs lif_digipin_test` in isolated PostGIS. Existing catalogue city checks, import and publication behavior passed. No schema change was needed.
+- **MAP-DIGIPIN-01 · NOT RUN** — Hosted admin, Android/iOS device pilot and real trips after rollout. No push or deployment was requested.
+
 ## Place avatars and marker details · 2026-12-19
 
 - **CITY-13 · PASSED** — Admin `npm run build` and `npm run test:e2e -- city-catalogue.spec.ts promotional-offers.spec.ts --workers=1 --timeout=65000`. Two Chromium cases passed. The catalogue case checks the white stroke, category fallback, marker opens in both picker and explorer, exact coordinates, verified entrance details and confirmation.
