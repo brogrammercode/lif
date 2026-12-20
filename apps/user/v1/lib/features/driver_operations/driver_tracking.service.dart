@@ -73,6 +73,7 @@ class DriverTrackingService {
         intervalDuration: const Duration(seconds: 5),
         foregroundNotificationConfig: const ForegroundNotificationConfig(
           notificationTitle: '1More driver location',
+          notificationIcon: AndroidResource(name: 'ic_notification'),
           notificationText:
               'Location is shared while you are online or on a trip.',
           enableWakeLock: true,

@@ -1,3 +1,4 @@
+import { NotificationDeliveryModule } from '../notifications/notification-delivery.module.js';
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module.js';
 import {
@@ -13,7 +14,7 @@ import { PromotionalOfferService } from './promotional-offer.service.js';
 import { RideCouponRepository } from './ride-coupon.repository.js';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, NotificationDeliveryModule],
   controllers: [
     EngagementController,
     AdminLeaderboardController,

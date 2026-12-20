@@ -1,3 +1,4 @@
+import 'package:user/core/notifications/push_notifications.dart';
 import 'package:dio/dio.dart';
 import 'package:user/core/state/feature_controller.dart';
 import 'package:user/core/network/dio_client.dart';
@@ -34,6 +35,7 @@ class SessionController extends FeatureController {
           : Future.value(signedInUser);
       final reads = await Future.wait<Object>([profile, _loadTravel(profile)]);
       final user = reads[0] as UserModel;
+      PushNotifications.instance.signedIn(user.id);
       final travel = reads[1] as Map<String, dynamic>;
       if (user.partnerStatus != 'EXITED' &&
           travel['driver_operations_allowed'] != false &&

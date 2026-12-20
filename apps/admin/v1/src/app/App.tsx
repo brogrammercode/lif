@@ -1,11 +1,13 @@
 import {
   SUPPORT_AI_PATH,
+  SUPPORT_NOTIFICATIONS_PATH,
   SUPPORT_CONFIGURE_PATH,
   SUPPORT_CONTACT_PATH,
   SUPPORT_FAQS_PATH,
   SUPPORT_HELP_DESK_PATH,
   SUPPORT_INBOX_PATH,
 } from "../modules/support/support.routes";
+import { NotificationDeliveryPage } from "../modules/support/NotificationDeliveryPage";
 import { SupportAiPage } from "../modules/support/SupportAiPage";
 import {
   SupportFaqPage,
@@ -210,6 +212,7 @@ export function App() {
             element={<SupportContactsPage />}
           />
           <Route path={SUPPORT_AI_PATH} element={<SupportAiPage />} />
+          <Route path={SUPPORT_NOTIFICATIONS_PATH} element={<NotificationDeliveryPage />} />
         </Route>
         <Route
           path="/support"

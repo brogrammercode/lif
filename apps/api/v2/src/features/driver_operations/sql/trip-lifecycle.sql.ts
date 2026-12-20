@@ -46,17 +46,3 @@ export async function recordTripEvent(
     ],
   );
 }
-
-export async function notifyTripParticipant(
-  tx: SqlClient,
-  userId: string,
-  rideId: string,
-  title: string,
-  body: string,
-) {
-  await tx.query(
-    `INSERT INTO notifications (id,user_id,type,title,body,data,updated_at)
-    VALUES ($1,$2,'RIDE_UPDATE',$3,$4,jsonb_build_object('ride_id',$5::text),clock_timestamp())`,
-    [await nextEntityId(tx), userId, title, body, rideId],
-  );
-}

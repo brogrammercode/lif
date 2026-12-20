@@ -57,7 +57,7 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIBackgroundModes</key>
-	<array><string>location</string></array>
+	<array><string>location</string><string>remote-notification</string></array>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Your driver location is shared while you are online or on a trip.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

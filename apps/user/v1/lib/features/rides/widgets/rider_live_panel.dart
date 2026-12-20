@@ -8,7 +8,7 @@ import 'package:user/features/rides/ride_display.dart';
 import 'package:user/features/rides/ride_fare_summary.dart';
 import 'package:user/features/rides/widgets/ride_glass.dart';
 import 'package:user/features/rides/widgets/rider_flow_components.dart';
-import 'package:video_player/video_player.dart';
+import 'package:lottie/lottie.dart';
 
 /// Reference search / approach / ongoing layouts share one data-bound panel.
 class RiderLivePanel extends StatelessWidget {
@@ -198,76 +198,28 @@ class RiderLivePanel extends StatelessWidget {
   }
 }
 
-class MutedDriverSearchAnimation extends StatefulWidget {
+class MutedDriverSearchAnimation extends StatelessWidget {
   const MutedDriverSearchAnimation({super.key});
 
   @override
-  State<MutedDriverSearchAnimation> createState() =>
-      _MutedDriverSearchAnimationState();
-}
-
-class _MutedDriverSearchAnimationState extends State<MutedDriverSearchAnimation>
-    with WidgetsBindingObserver {
-  late final VideoPlayerController _video = VideoPlayerController.asset(
-    'assets/videos/driver_search_animation.mp4',
-  );
-  bool _ready = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _start();
-  }
-
-  Future<void> _start() async {
-    try {
-      await _video.initialize();
-      await _video.setVolume(0);
-      await _video.setLooping(true);
-      if (!mounted) return;
-      setState(() => _ready = true);
-      await _video.play();
-    } catch (_) {
-      // Keep ride search usable if a platform video decoder is unavailable.
-    }
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_ready) return;
-    if (state == AppLifecycleState.resumed) {
-      _video.play();
-    } else {
-      _video.pause();
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _video.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    if (!_ready || !_video.value.isInitialized) {
-      return const SizedBox(height: 115);
-    }
     return LayoutBuilder(
       builder: (context, constraints) {
-        final aspectRatio = _video.value.aspectRatio;
+        const aspectRatio = 150 / 96;
         final maxWidth = math.min(constraints.maxWidth * .62, 220.0);
         final height = math.min(maxWidth / aspectRatio, 115.0);
-        final width = height * aspectRatio;
         return Center(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(14),
-            child: SizedBox(
-              width: width,
+            child: Lottie.asset(
+              'assets/animations/finding-driver.json',
+              width: height * aspectRatio,
               height: height,
-              child: VideoPlayer(_video),
+              fit: BoxFit.contain,
+              animate:
+                  TickerMode.valuesOf(context).enabled &&
+                  !MediaQuery.disableAnimationsOf(context),
+              errorBuilder: (_, _, _) => SizedBox(height: height),
             ),
           ),
         );

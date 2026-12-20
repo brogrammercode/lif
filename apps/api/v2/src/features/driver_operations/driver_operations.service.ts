@@ -36,7 +36,6 @@ import {
 } from './sql/trip-access.sql.js';
 import { tripContextSnapshot } from './sql/trip-context.sql.js';
 import {
-  notifyTripParticipant,
   recordTripEvent,
   resetTripVerification,
 } from './sql/trip-lifecycle.sql.js';
@@ -354,13 +353,6 @@ export class DriverOperationsService {
             `INSERT INTO ride_events (id,ride_id,event_type,updated_at)
             VALUES ($1,$2,'NO_DRIVER_FOUND',clock_timestamp())`,
             [await nextEntityId(tx), ride_id],
-          );
-          await tx.query(
-            `INSERT INTO notifications (id,user_id,type,title,body,data,updated_at)
-            VALUES ($1,$2,'RIDE_UPDATE','No driver available',
-              'No driver accepted this request. You have not been charged.',
-              jsonb_build_object('ride_id',$3::text),clock_timestamp())`,
-            [await nextEntityId(tx), ride.rider_id, ride_id],
           );
           return;
         }
@@ -898,13 +890,6 @@ export class DriverOperationsService {
         arrival_radius_m: settings.arrival_radius_m,
         accuracy_m: driver.last_location_accuracy_m,
       });
-      await notifyTripParticipant(
-        tx,
-        trip.rider_id,
-        ride_id,
-        'Your driver has arrived',
-        'Your driver is at pickup. Confirm the ride and share the trip code when you are ready.',
-      );
     });
     return this.context(user_id, ride_id);
   }
@@ -1020,13 +1005,6 @@ export class DriverOperationsService {
             rider_confirmed: true,
             driver_verified: true,
           });
-          await notifyTripParticipant(
-            tx,
-            trip.rider_id,
-            ride_id,
-            'Ride started',
-            'Your ride has started after both start checks were completed.',
-          );
         }
         return { started };
       },
@@ -1108,13 +1086,6 @@ export class DriverOperationsService {
       await recordTripEvent(tx, ride_id, user_id, 'TRIP_COMPLETED', {
         fare_source: 'ACCEPTED_QUOTE',
       });
-      await notifyTripParticipant(
-        tx,
-        trip.rider_id,
-        ride_id,
-        'Ride completed',
-        'Choose an available method to pay the displayed fare.',
-      );
       await insertUserLog(tx, {
         actor_id: user_id,
         entity_type: 'Ride',
@@ -1293,14 +1264,6 @@ export class DriverOperationsService {
         action: receipt ? 'DRIVER_COLLECTION_REPORT' : 'SELECT_DIRECT_PAYMENT',
         after_data: { method, received: paid },
       });
-      if (paid)
-        await notifyTripParticipant(
-          tx,
-          trip.rider_id,
-          ride_id,
-          'Payment received',
-          'Your driver confirmed receipt of the full fare.',
-        );
     });
     return this.context(user_id, ride_id);
   }
@@ -1634,13 +1597,6 @@ export class DriverOperationsService {
           ? 'PASSENGER_NO_SHOW_REPORTED'
           : 'CANCELLATION_REPORTED',
         { review_required: true, reason_code: reason_code ?? 'OTHER' },
-      );
-      await notifyTripParticipant(
-        tx,
-        trip.rider_id,
-        ride_id,
-        'Ride cancelled',
-        'The trip ended. Any proposed charge requires admin review and can be disputed.',
       );
     });
     return this.context(user_id, ride_id);

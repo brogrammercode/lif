@@ -1,3 +1,5 @@
+import { waitUntil } from '@vercel/functions';
+import { NotificationDeliveryService } from '../notifications/notification-delivery.service.js';
 import { Injectable } from '@nestjs/common';
 import type {
   AdminLeaderboardQuery,
@@ -8,10 +10,24 @@ import { EngagementRepository } from './engagement.repository.js';
 
 @Injectable()
 export class EngagementService {
-  constructor(private readonly repository: EngagementRepository) {}
+  constructor(
+    private readonly repository: EngagementRepository,
+    private readonly notifications: NotificationDeliveryService,
+  ) {}
 
-  home(user: string, query: HomeQuery) {
-    return this.repository.home(user, query);
+  async home(user: string, query: HomeQuery) {
+    const home = await this.repository.home(user, query);
+    if (home.offers.length) {
+      const work = this.notifications
+        .queueEligibleCampaign(user, query.latitude, query.longitude)
+        .catch(() => undefined);
+      try {
+        waitUntil(work);
+      } catch {
+        // The local server retains the task without a Vercel request context.
+      }
+    }
+    return home;
   }
 
   standings(user: string, query: LeaderboardQuery) {

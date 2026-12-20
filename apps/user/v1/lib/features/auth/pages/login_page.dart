@@ -305,38 +305,44 @@ class _GoogleSignInButton extends StatelessWidget {
     child: InkWell(
       onTap: onPressed,
       borderRadius: BorderRadius.circular(36),
-      child: SizedBox(
-        height: 64,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (busy)
-              const SizedBox.square(
-                dimension: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.black,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 64),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (busy)
+                const SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.black,
+                  ),
+                )
+              else
+                const Text(
+                  'G',
+                  style: TextStyle(
+                    color: AppColors.googleBlue,
+                    fontSize: 23,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              )
-            else
-              const Text(
-                'G',
-                style: TextStyle(
-                  color: AppColors.googleBlue,
-                  fontSize: 23,
-                  fontWeight: FontWeight.w800,
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  busy ? 'Signing in…' : UserConstants.GOOGLE_AUTH_BUTTON,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.black,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            const SizedBox(width: 12),
-            Text(
-              busy ? 'Signing in…' : UserConstants.GOOGLE_AUTH_BUTTON,
-              style: const TextStyle(
-                color: Colors.black,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

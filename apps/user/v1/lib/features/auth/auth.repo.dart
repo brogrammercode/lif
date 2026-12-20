@@ -1,3 +1,4 @@
+import 'package:user/core/notifications/push_notifications.dart';
 import 'package:user/features/driver_operations/driver_tracking.service.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:user/core/config.dart';
@@ -66,6 +67,7 @@ class AuthRepository {
 
   Future<void> signOut() async {
     await DriverTrackingService.instance.stop(goOffline: true);
+    await PushNotifications.instance.signedOut();
     await _client.signOut();
     if (_googleInitialized) await _googleSignIn.signOut();
   }

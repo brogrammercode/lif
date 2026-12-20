@@ -1,7 +1,7 @@
 name: user
 description: 1more user app.
 publish_to: "none"
-version: 0.1.31+31
+version: 0.1.32+32
 
 environment:
   sdk: ^3.10.4
@@ -42,6 +42,8 @@ dependencies:
   pdf: ^3.13.1
   camera: 0.12.0+2
   razorpay_flutter: ^1.4.7
+  lottie: ^3.8.2
+  firebase_messaging: ^16.7.1
 
 dev_dependencies:
   flutter_test:
@@ -60,7 +62,7 @@ flutter:
     - assets/images/location_access.png
     - assets/images/support-mascot.png
     - assets/images/demo-promotional-banners.jpg
-    - assets/videos/driver_search_animation.mp4
+    - assets/animations/finding-driver.json
     - assets/videos/login-background.mp4
     - assets/videos/splash.mp4
     - .env

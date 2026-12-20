@@ -173,3 +173,25 @@ Code checkpoint `7263817`. Local toolchain Node 24.22.1, npm 11.19.1, Flutter 3.
 ## UI verification scope
 
 Use the [admin design](ARCHITECTURE.md#admin-design-system) and [mobile design](ARCHITECTURE.md#flutter-design-system) sections. Browser tests validate layout and interactions through fixtures. Flutter widget tests cover representative structures, scaling and input constraints. No committed screenshot-golden suite was found in the initial test inventory. For significant changes check narrow/desktop widths, focus and action states, loading/empty/error transitions, preserved inputs, text scale and safe areas. A physical MapLibre view and camera/checkout integration still require hardware.
+
+## Brand, mobile media and notifications · 2026-12-20
+
+- **NOTIFY-01 · PASSED** — Admin `npm run build`. Vite reported an existing bundle-size warning. Final targeted `flutter analyze --no-pub` passed for eight changed files across authentication, notifications, tracking, the ride panel and the login widget test.
+- **NOTIFY-01 · PASSED** — FFmpeg inspected the packaged 3.00-second 1080 × 1920 splash and 13.70-second 720 × 1280 login clips. Both contain one video stream and zero audio streams. The Lottie JSON and Android/iOS sound resources are bundled.
+- **NOTIFY-02 · PASSED** — API `npm run build` and `npm run test:unit` (277 passed). The first unit pass caught the missing readable audit label for the device route. Added the label and reran the suite successfully.
+- **NOTIFY-02 · PASSED** — `npm run prisma:validate` and isolated PGlite verification of historical compatible SQL migrations plus the notification migration. Fixture checks covered rider/driver ownership, same-state replay, ride request/assignment/arrival/start/completion/cancellation, payment, profile completion, unrelated devices, expired/stale claim conditions and claim replay. City/PostGIS-only migrations were excluded from the isolated fixture.
+- **NOTIFY-02 · PASSED** — Verified the configured `lif_test` target and used its direct connection for `prisma migrate deploy`. Migration `202612200001_notification_delivery` applied. The Prisma schema mirror was then aligned to the existing foreign-key actions. The schema diff was empty. Safe direct `prisma db push --skip-generate` confirmed schema sync, `prisma generate` succeeded, and a read-only check found the queue, eight event triggers and the migration audit row.
+- **NOTIFY-01 · PASSED** — `flutter build apk --debug --no-pub` built the unsigned-for-release debug APK. Existing tooling emitted forward-compatibility warnings.
+- **NOTIFY-01 · PASSED** — 18 targeted Flutter tests for login, exit/session restoration, trip panels and driver tracking. The first run exposed a narrow, large-text login overflow and an obsolete expectation for glass widgets. Constrained the button label and updated the test to use the actual video login.
+- **NOTIFY-01 · PASSED** — Inspected the debug APK for both videos, the Lottie file and five Android sounds. Checked the five iOS CAF headers, build resource references and APNs entitlement XML locally.
+- **NOTIFY-03 · NOT RUN** — Real Firebase/APNs send, physical Android/iOS sound playback, signed release verification and live admin visual acceptance. A device was not connected. Native playback remains subject to OS permission and user settings.
+
+### Notification follow-up and Android release
+
+- **NOTIFY-03 · PASSED** — API `npm run prisma:validate`, `npm run build` and `npm run test:unit` (277 passing). The new routes are covered by the route and audit manifests.
+- **NOTIFY-03 · PASSED** — Isolated PostgreSQL fixtures confirmed promotional opt-in queueing, account-scoped route alerts, review notifications and reminder replay protection.
+- **NOTIFY-03 · PASSED** — Applied migration `202612200002_notification_preferences` to verified `lif_test`. Live-to-schema diff was empty, safe schema sync reported up to date, and the Prisma client generated successfully.
+- **NOTIFY-03 · PASSED** — `flutter analyze --no-pub lib/features/notifications/pages/notifications_page.dart`.
+- **NOTIFY-03 · NOT RUN** — Production provider delivery, APNs, installed Android and iOS behavior. The sender and physical devices are external rollout gates.
+- **NOTIFY-03 · PASSED** — Admin `npm run build` verified the new Support → Configure → Notifications dashboard. Existing bundle-size warning remains.
+- **NOTIFY-03 · PASSED** — Android release artifact `1More_20_dec.apk`. Android tooling verified the package, version name `0.1.32`, version code `32` and APK signature. The first attempt was stopped under severe memory pressure. The successful local build used a session-only Gradle heap limit.

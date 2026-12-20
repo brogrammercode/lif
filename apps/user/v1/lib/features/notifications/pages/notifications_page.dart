@@ -1,3 +1,4 @@
+import 'package:user/core/network/dio_client.dart';
 import 'package:user/components/ui/app_error_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:user/components/ui/app_page.dart';
@@ -122,8 +123,79 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Widget build(BuildContext context) => AppPage(
     title: UserAppCopy.NOTIFICATIONS,
     scrollable: true,
-    child: _body(),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.repository == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: OutlinedButton.icon(
+              onPressed: _preferences,
+              icon: const Icon(Icons.tune_rounded),
+              label: const Text('Notification preferences'),
+            ),
+          ),
+        _body(),
+      ],
+    ),
   );
+
+  Future<void> _preferences() async {
+    const path = '/me/notifications/preferences';
+    final client = DioClient();
+    try {
+      final payload = rideMap(await client.getData(path));
+      final preferences = rideMap(payload['data']);
+      var offers = preferences['promotions'] == true;
+      var quiet = preferences['quiet_hours'] == true;
+      if (!mounted) return;
+      final saved = await showModalBottomSheet<bool>(
+        context: context,
+        useSafeArea: true,
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (context, update) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Notification preferences',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  SwitchListTile(
+                    title: const Text('Offers and coupons'),
+                    value: offers,
+                    onChanged: (value) => update(() => offers = value),
+                  ),
+                  SwitchListTile(
+                    title: const Text('Quiet hours'),
+                    subtitle: const Text(
+                      '10 PM to 8 AM IST for routine alerts',
+                    ),
+                    value: quiet,
+                    onChanged: (value) => update(() => quiet = value),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(sheetContext, true),
+                    child: const Text('Save'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      if (saved == true) {
+        await client.patchData(
+          path,
+          data: {'promotions': offers, 'quiet_hours': quiet},
+        );
+      }
+    } catch (error) {
+      if (mounted) showAppError(context, ApiResult.errorMessage(error));
+    }
+  }
 
   Widget _body() {
     if (_loading && _items.isEmpty) {

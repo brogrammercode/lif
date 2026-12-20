@@ -1,5 +1,6 @@
 import {
   SUPPORT_AI_PATH,
+  SUPPORT_NOTIFICATIONS_PATH,
   SUPPORT_CONFIGURE_PATH,
   SUPPORT_CONTACT_PATH,
   SUPPORT_FAQS_PATH,
@@ -426,6 +427,7 @@ function WorkspaceShell() {
               <>
                 <NavLink to={SUPPORT_CONTACT_PATH}>Contact</NavLink>
                 <NavLink to={SUPPORT_AI_PATH}>AI</NavLink>
+                <NavLink to={SUPPORT_NOTIFICATIONS_PATH}>Notifications</NavLink>
               </>
             ) : (
               <>

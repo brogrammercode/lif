@@ -15,9 +15,6 @@ class StartupSplash extends StatefulWidget {
 }
 
 class _StartupSplashState extends State<StartupSplash> {
-  // The supplied clip opens on black. Use the same branded frame for the
-  // poster and playback handoff so a slow decoder doesn't flash black.
-  static const _posterPosition = Duration(milliseconds: 800);
   late final VideoPlayerController _video = VideoPlayerController.asset(
     'assets/videos/splash.mp4',
     videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
@@ -43,8 +40,6 @@ class _StartupSplashState extends State<StartupSplash> {
       if (!mounted || _finished) return;
       await _video.setVolume(0);
       if (!mounted || _finished) return;
-      await _video.seekTo(_posterPosition);
-      if (!mounted || _finished) return;
       _deadline?.cancel();
       _deadline = Timer(
         _video.value.duration + const Duration(seconds: 1),
@@ -67,7 +62,7 @@ class _StartupSplashState extends State<StartupSplash> {
       _finish();
     } else if (!_showVideo &&
         value.isPlaying &&
-        value.position > _posterPosition) {
+        value.position > Duration.zero) {
       setState(() => _showVideo = true);
     }
   }

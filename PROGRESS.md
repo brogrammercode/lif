@@ -52,3 +52,7 @@ The seven root documents govern new work. Existing feature files retain exact pr
 - Phase A zero commission and direct-only payment are historical launch constraints. Current confirmed cash, wallet accounting, Razorpay checkout and configured category commission are reflected separately from live provider rollout. The prior root instructions also described builds generating Prisma. The checked-in API build compiles and prepares dependencies, with generation and migrations separate.
 - Earlier UI snapshots include glass, Outfit/green layouts and off-repo visual references. The current solid mobile implementation and source CSS govern exact values. The detailed design docs retain historical intent. No original off-repo screenshot or production theme was assumed.
 - Some completed checkboxes in older feature plans leave device, database, or production acceptance outstanding. Unresolved settings and approvals remain open in TASKS. No cleanup, data migration, release, or application change was executed by this consolidation.
+
+### Brand and notification delivery · 2026-12-20
+
+NOTIFY-01 and NOTIFY-02 replace admin and Flutter brand/media assets and connect native sounds to a PostgreSQL-backed notification delivery flow. Triggered inbox entries and the delivery outbox commit with domain state. Existing support and partner notices share delivery. The [plan](context/BRAND_MEDIA_AND_NOTIFICATIONS_PLAN.md) tracks device validation, provider setup and remaining campaign controls.

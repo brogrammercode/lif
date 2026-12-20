@@ -42,6 +42,8 @@ const CONFIG_SCHEMA = z.object({
     .default('development'),
   PORT: z.coerce.number().int().positive().max(65535).default(4001),
   DB_STRING: z.string().min(1),
+  FCM_PROJECT_ID: z.string().regex(/^[a-z][a-z0-9-]{4,29}$/).optional(),
+  FCM_SERVICE_ACCOUNT_JSON: z.string().min(1).optional(),
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN: z
     .string()

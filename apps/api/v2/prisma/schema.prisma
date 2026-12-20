@@ -131,6 +131,8 @@ enum TicketPriority {
 }
 
 model User {
+  notification_preferences NotificationPreference?
+  notification_campaign_receipts NotificationCampaignReceipt[]
   catalogue_corrections CatalogueCorrection[]
   wallets                  Wallet[]
   payout_methods           DriverPayoutMethod[]
@@ -259,6 +261,7 @@ model Device {
   updated_at   DateTime  @updatedAt @db.Timestamptz(3)
 
   user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  notification_deliveries NotificationDelivery[]
 
   @@index([user_id, revoked_at])
   @@map("devices")
@@ -621,6 +624,7 @@ model Ride {
 }
 
 model PromotionalOffer {
+  notification_campaign_receipts NotificationCampaignReceipt[]
   id                   String   @id @default(dbgenerated("next_entity_id()"))
   title                String
   enabled              Boolean  @default(false)
@@ -1167,9 +1171,28 @@ model Notification {
 
   user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
+  deliveries NotificationDelivery[]
+
   @@index([user_id, read_at, created_at])
   @@index([channel, sent_at, updated_at])
   @@map("notifications")
+}
+
+model NotificationDelivery {
+  notification_id String
+  device_id       String
+  attempts        Int          @default(0)
+  available_at    DateTime     @default(now()) @db.Timestamptz(6)
+  expires_at      DateTime     @db.Timestamptz(6)
+  completed_at    DateTime?    @db.Timestamptz(6)
+  outcome         String?
+  notification    Notification @relation(fields: [notification_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  device          Device       @relation(fields: [device_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  // The ready queue uses a partial index defined in SQL migration.
+  @@id([notification_id, device_id])
+  @@index([expires_at], map: "notification_deliveries_expiry_idx")
+  @@map("notification_deliveries")
 }
 
 model SupportTicket {
@@ -1848,4 +1871,26 @@ model CatalogueCorrection {
   @@unique([reporter_id, request_key])
   @@index([place_id, created_at], map: "catalogue_corrections_place_idx")
   @@map("catalogue_corrections")
+}
+
+
+model NotificationPreference {
+  user_id     String  @id
+  promotions  Boolean @default(false)
+  quiet_hours Boolean @default(false)
+  user        User    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("notification_preferences")
+}
+
+model NotificationCampaignReceipt {
+  user_id    String
+  offer_id   String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  user       User @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  offer      PromotionalOffer @relation(fields: [offer_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, offer_id])
+  @@index([user_id, created_at(sort: Desc)], map: "notification_campaign_receipts_limit_idx")
+  @@map("notification_campaign_receipts")
 }

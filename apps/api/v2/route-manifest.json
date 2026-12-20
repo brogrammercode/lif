@@ -1048,6 +1048,38 @@
     "idempotent": false
   },
   {
+    "feature": "admin_notification_delivery",
+    "handler": "metrics",
+    "method": "get",
+    "path": "admin/notifications/metrics",
+    "guards": ["AuthGuard", "AdminGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "notification_delivery",
+    "handler": "get_preferences",
+    "method": "get",
+    "path": "me/notifications/preferences",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "notification_delivery",
+    "handler": "update_preferences",
+    "method": "patch",
+    "path": "me/notifications/preferences",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
+    "feature": "notification_delivery",
+    "handler": "register_device",
+    "method": "post",
+    "path": "me/notifications/device",
+    "guards": ["AuthGuard"],
+    "idempotent": false
+  },
+  {
     "feature": "user",
     "handler": "get_user_notifications",
     "method": "get",

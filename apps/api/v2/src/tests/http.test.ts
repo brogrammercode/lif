@@ -1,3 +1,4 @@
+import { NotificationDeliveryService } from '../features/notifications/notification-delivery.service.js';
 import { SupportAssistantService } from '../features/support/support-assistant.service.js';
 import { EngagementService } from '../features/engagement/engagement.service.js';
 import { PendingService } from '../features/admin_pending/pending.service.js';
@@ -279,6 +280,7 @@ it('dispatches all daily cron jobs through one protected route and isolates fail
     async () => {},
   );
   mock.method(app.get(SupportAssistantService), 'drain', async () => {});
+  mock.method(app.get(NotificationDeliveryService), 'recover', async () => {});
   const refresh = mock.method(
     app.get(EngagementService),
     'refreshLeaderboard',
@@ -300,6 +302,7 @@ it('dispatches all daily cron jobs through one protected route and isolates fail
       { job: 'payout_transfers', status: 'completed' },
       { job: 'support_ai_recovery', status: 'completed' },
       { job: 'leaderboard_refresh', status: 'completed' },
+      { job: 'notification_delivery_recovery', status: 'completed' },
     ],
   });
   assert.equal(cleanup.mock.callCount(), 1);

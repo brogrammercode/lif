@@ -1,3 +1,4 @@
+import { NotificationDeliveryService } from '../notifications/notification-delivery.service.js';
 import { SupportAssistantService } from '../support/support-assistant.service.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { AuditRetentionService } from '../../core/audit_retention.service.js';
@@ -18,6 +19,7 @@ export class CronJobs {
     private readonly topups: WalletTopUps,
     private readonly assistant: SupportAssistantService,
     private readonly engagement: EngagementService,
+    private readonly notifications: NotificationDeliveryService,
   ) {}
 
   async run() {
@@ -39,6 +41,9 @@ export class CronJobs {
     const leaderboard = this.run_job('leaderboard_refresh', () =>
       this.engagement.refreshLeaderboard(),
     );
+    const notifications = this.run_job('notification_delivery_recovery', () =>
+      this.notifications.recover(),
+    );
     const results = await Promise.all([
       audit,
       topups,
@@ -46,6 +51,7 @@ export class CronJobs {
       transfers,
       support,
       leaderboard,
+      notifications,
     ]);
     const failures = results.filter((result) => result.status === 'failed');
     if (failures.length)
