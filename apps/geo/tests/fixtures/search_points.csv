@@ -1,0 +1,7 @@
+external_id,name,category,longitude,latitude
+fixture-1,Synthetic School One,EDUCATION,86.9201,25.2401
+fixture-2,Synthetic School Two,EDUCATION,86.9202,25.2402
+fixture-3,Synthetic School Three,EDUCATION,86.923,25.243
+fixture-4,Synthetic Clinic,HEALTHCARE,86.924,25.244
+fixture-5,Synthetic Hole School,EDUCATION,86.9223,25.2415
+fixture-6,Synthetic Outside School,EDUCATION,86.926,25.2415

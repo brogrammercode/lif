@@ -1,0 +1,36 @@
+category,english_alias,hindi_alias
+RESIDENTIAL,housing society,आवासीय सोसायटी
+LOCALITY,mohalla,मोहल्ला
+ROAD_INFRASTRUCTURE,road,सड़क
+TRANSPORTATION,bus stop,बस स्टॉप
+EDUCATION,school,विद्यालय
+HEALTHCARE,hospital,अस्पताल
+PHARMACY,chemist,दवा की दुकान
+RELIGIOUS,temple,मंदिर
+FOOD_BEVERAGE,restaurant,रेस्तरां
+GROCERY,kirana,किराना
+RETAIL,apparel,कपड़ों की दुकान
+MARKET,bazaar,बाज़ार
+BANKING,bank,बैंक
+GOVERNMENT,government office,सरकारी कार्यालय
+PUBLIC_SAFETY,police station,थाना
+MUNICIPAL,ward office,वार्ड कार्यालय
+WATER,water tank,पानी की टंकी
+INDUSTRIAL,factory,कारखाना
+PROFESSIONAL,consultancy,परामर्श केंद्र
+DIGITAL,digital service centre,डिजिटल सेवा केंद्र
+AUTOMOBILE,garage,गैरेज
+FUEL_ENERGY,petrol station,पेट्रोल पंप
+HOSPITALITY,hotel,होटल
+FITNESS,gym,व्यायामशाला
+PERSONAL_CARE,barber shop,नाई की दुकान
+RECREATION,playground,खेल का मैदान
+EVENTS,wedding hall,विवाह भवन
+SOCIAL_WELFARE,anganwadi,आंगनवाड़ी
+NATURAL,river,नदी
+HISTORICAL,monument,स्मारक
+LOGISTICS,courier service,कूरियर सेवा
+HOME_SERVICES,hardware store,हार्डवेयर की दुकान
+AGRICULTURE,seed shop,बीज की दुकान
+FUNERAL,cremation ground,श्मशान घाट
+GENERAL_LANDMARK,public landmark,सार्वजनिक स्थल

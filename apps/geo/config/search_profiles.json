@@ -1,0 +1,5 @@
+{
+  "fast": {"cell_m": 250, "max_cells": 300, "max_tasks": 350, "max_attempts": 2, "requests": 60, "runtime_s": 90, "disk_mib": 64, "depth": 1, "variants": 2, "passes": 2},
+  "standard": {"cell_m": 250, "max_cells": 600, "max_tasks": 800, "max_attempts": 3, "requests": 160, "runtime_s": 180, "disk_mib": 128, "depth": 2, "variants": 3, "passes": 3},
+  "exhaustive": {"cell_m": 250, "max_cells": 1000, "max_tasks": 1600, "max_attempts": 3, "requests": 250, "runtime_s": 300, "disk_mib": 256, "depth": 2, "variants": 4, "passes": 3}
+}

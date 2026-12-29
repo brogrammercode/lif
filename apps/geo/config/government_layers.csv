@@ -1,0 +1,14 @@
+layer_id,path,category,geometry,name_field,code_field,ward_field,ulb_field,locality_field,collection_status
+school,/Education_Deptt/School/MapServer/0,institution,esriGeometryPoint,School_Nam,Dise_code,,,GP_Name,RIGHTS_REVIEW
+hospital,/Health_Dept/Hospital/MapServer/0,institution,esriGeometryPoint,HealthFaci,HealthFa_1,,,TownName,RIGHTS_REVIEW
+anganwadi,/Social_Welfare/Aganwadi/MapServer/0,institution,esriGeometryPoint,,AWCGOICode,,,,RIGHTS_REVIEW
+important_places,/ELECTION/Importante_Place/MapServer/0,institution,esriGeometryPoint,BoothName,Id,Wardname,Ulb_code,,RIGHTS_REVIEW
+assembly_booths,/ELECTION/Booth_2025/MapServer/0,polling_station,esriGeometryPoint,PART_NAME,OBJECTID,,,TOWN_NAME,WRONG_JURISDICTION
+river,/WATER_IRRIGATION/Rivers/MapServer/0,river,esriGeometryPolygon,NAME,Id,,,,RIGHTS_REVIEW
+water,/WATER_IRRIGATION/WaterBody/MapServer/0,geographic_reference,esriGeometryPolygon,NAME,Id,,,,RIGHTS_REVIEW
+bus,/OTHER/Bus_Stand/MapServer/0,transport,esriGeometryPoint,,,,,,RIGHTS_REVIEW
+office,/RCD_DEPT/Office/MapServer/0,public_office,esriGeometryPoint,,,,,,RIGHTS_REVIEW
+bridge,/RCD_DEPT/RCD_BRIDGE/MapServer/0,bridge,esriGeometryPoint,,,,,,RIGHTS_REVIEW
+roads,/RCD_DEPT/ROAD_BIHAR/MapServer/0,road,esriGeometryPolyline,,,,,,RIGHTS_REVIEW
+post,/OTHER/Post_Office/MapServer/0,public_office,esriGeometryPoint,,,,,,RIGHTS_REVIEW
+ward_development,,ward_development,,,,,,,NO_LAYER_VERIFIED

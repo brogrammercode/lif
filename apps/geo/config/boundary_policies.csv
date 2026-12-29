@@ -1,0 +1,4 @@
+source_id,ulb_code,ward_no,disposition,expires_on,evidence_url,attribution
+bihar_begis,249630,01,REVIEW_REQUIRED,,https://gis.bihar.gov.in/DEPTS/ElectionNew.aspx,Bihar Election Geo-Intelligence System
+bihar_sec,249630,01,REVIEW_REQUIRED,,https://gis.bihar.gov.in/DEPTS/secb.aspx,State Election Commission Bihar
+bihar_ward_layer,249630,01,REVIEW_REQUIRED,,https://gisserver.bihar.gov.in/arcgis/rest/services/AdministrativrBoundaries/Ward/MapServer/0,Bihar GIS

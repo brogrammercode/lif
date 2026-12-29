@@ -1,0 +1,9 @@
+category,subcategory,app_category
+HEALTHCARE,HOSPITAL,hospital
+EDUCATION,SCHOOL,school
+TRANSPORTATION,RAILWAY_STATION,station
+MARKET,,market
+RETAIL,,shop
+FOOD_BEVERAGE,,food
+HISTORICAL,,landmark
+GENERAL_LANDMARK,,landmark

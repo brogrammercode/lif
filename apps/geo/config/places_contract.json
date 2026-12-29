@@ -1,0 +1,11 @@
+{
+  "checkout": "da3724c3a64c8b71e12bd37175a54a15a5f61760",
+  "files": {
+    "apps/admin/v1/src/modules/city-catalogue/catalogue.api.ts": "8b716f0701ad17369992f2656c64a6a8bf8850de525eaa16206f7b77965c655e",
+    "apps/admin/v1/src/lib/csv-records.ts": "189ea4b6716851d7d09b1f08f5675f574ada2440844b49ae1d32bd377cafb0b4",
+    "apps/api/v2/src/features/city_catalogue/dto/catalogue.dto.ts": "2dc7abad9e36a1178ee06d89b5d6674dc920f0cea8666fe5ce27c368ac86d92c",
+    "apps/api/v2/src/features/city_catalogue/catalogue-import.ts": "b0f60e42d41f9fbe1fec7557ce4402281b3dff7329d747012007de8a40bbefca",
+    "apps/api/v2/src/features/city_catalogue/sql/catalogue.sql.ts": "aea7250c105b02bcd40d4ef0cc0bfce005bac505d6bc99ef72bd005ad7b7fce1",
+    "apps/api/v2/src/common/dto/opaque-id.dto.ts": "5e399294d4b4593ef7b91fe18443273d382758b1fabc7efc03679bd4a9a61cc7"
+  }
+}

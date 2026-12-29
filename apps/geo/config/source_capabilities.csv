@@ -1,0 +1,12 @@
+source_id,adapter,url,mode,format,pagination,filters,categories,status,as_of,max_bytes,interval_ms,request_limit
+bihar_ward_layer,arcgis,https://gisserver.bihar.gov.in/arcgis/rest/services/AdministrativrBoundaries/Ward/MapServer/0,PUBLIC_HTTPS,application/json,OBJECT_IDS,ulb|ward|object_id|point,administrative,LIVE_REFERENCE,2026-12-28,524288,250,160
+bihar_begis,browser,https://gis.bihar.gov.in/DEPTS/ElectionNew.aspx,PUBLIC_BROWSER,text/html,NONE,NONE,administrative,REFERENCE_ONLY,2026-12-27,0,0,0
+bihar_sec,browser,https://gis.bihar.gov.in/DEPTS/secb.aspx,PUBLIC_BROWSER,text/html,NONE,NONE,administrative,REFERENCE_ONLY,2026-12-27,0,0,0
+bihar_sec_form6,sec_form6,https://sec.bihar.gov.in/ForPublic/NagarNikayPopulationReport.aspx,PUBLIC_HTTPS,text/html,NONE,ulb|ward,administrative,LIVE_REFERENCE,2026-12-28,524288,500,12
+bihar_public_layers,government,https://gisserver.bihar.gov.in/arcgis/rest/services,PUBLIC_HTTPS,application/json,OBJECT_IDS,ulb|ward,public_facility|infrastructure,LIVE_REFERENCE,2026-12-28,524288,250,50
+google_maps,browser,https://www.google.com/maps,PUBLIC_BROWSER,text/html,NONE,NONE,reference,REFERENCE_ONLY,2026-12-28,0,0,0
+geofabrik_checksum,geofabrik_checksum,https://download.geofabrik.de/asia/india/eastern-zone/eastern-zone-260101.osm.pbf.md5,PUBLIC_HTTPS,application/octet-stream,NONE,NONE,infrastructure,LIVE_APPROVED,2026-12-28,4096,500,12
+geofabrik_index,geofabrik_index,https://download.geofabrik.de/asia/india/eastern-zone/index.html,PUBLIC_HTTPS,text/html,NONE,NONE,infrastructure,LIVE_REFERENCE,2026-12-28,524288,500,12
+overture_places,local_extract,https://docs.overturemaps.org/attribution/,LOCAL_FILE,text/csv,NONE,bbox,poi,VERIFIED_LOCAL_EXTRACT,2026-12-27,0,0,0
+osm_eastern_zone,local_extract,https://download.geofabrik.de/asia/india/eastern-zone.html,LOCAL_FILE,application/octet-stream,NONE,bbox,poi,VERIFIED_LOCAL_EXTRACT,2026-12-27,0,0,0
+osm_overpass,overpass,https://overpass.private.coffee/api/interpreter,PUBLIC_HTTPS,application/json,NONE,bbox,poi,UNAVAILABLE,2026-12-27,2097152,1000,20

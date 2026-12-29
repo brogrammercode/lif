@@ -1,0 +1,11 @@
+source_id,priority,class,format,status,evidence_url,reason
+overture_places,10,LICENSED_EXTRACT,geojson,VERIFIED_LOCAL_EXTRACT,https://docs.overturemaps.org/attribution/,Dated regional Places snapshot with per-record upstream licence
+osm_eastern_zone,20,LICENSED_EXTRACT,pbf,VERIFIED_LOCAL_EXTRACT,https://download.geofabrik.de/asia/india/eastern-zone/index.html,Dated extract and separate ODbL graph
+bihar_public_layers,30,OFFICIAL_DIRECTORY,json,METADATA_ONLY,https://gisserver.bihar.gov.in/arcgis/rest/services,Exact government layers verified and feature reuse under review
+bihar_sec_form6,40,WARD_REPORT,html,REFERENCE_ONLY,https://sec.bihar.gov.in/SECOfficial/TermsConditions.aspx,Official Ward 01 directional descriptions for reference
+bihar_sec,45,REGULATORY_LIST,html,REVIEW_REQUIRED,https://sec.bihar.gov.in/forpublic/ListOfPollingBooth.aspx,Public municipal booths observed and commercial reuse unverified
+bhagalpur_municipal,50,WARD_REPORT,pdf,REVIEW_REQUIRED,https://bhagalpurnagarnigam.in/downloads/,Municipal works and road references lack a verified reusable ward-specific document
+india_open_data,60,OFFICIAL_DIRECTORY,csv,NO_PILOT_DATASET,https://data.gov.in/Godl,Dataset-specific licence and Ward 01 scope must be verified
+first_party_merchant,70,MERCHANT_SITE,html,NO_PILOT_SOURCE,,Register the exact branch domain and permissions before intake
+first_party_survey,80,FIRST_PARTY,csv|gpx|geojson,INPUT_ONLY,,Accept reviewed local evidence under the P12 handoff
+commercial_directory,90,BUSINESS_DIRECTORY,json,UNSUPPORTED,,No qualifying pilot directory rights registered

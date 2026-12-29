@@ -1,0 +1,3 @@
+task_id,poi_id,name,name_hi,category
+fixture-001,fixture-a,Synthetic place A,परीक्षण स्थान,EDUCATION
+fixture-002,fixture-b,"Synthetic place B, West",,UNKNOWN

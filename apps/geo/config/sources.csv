@@ -1,0 +1,4 @@
+source_id,reference_url,access,policy,collection_status,reason
+bihar_begis,https://gis.bihar.gov.in/DEPTS/ElectionNew.aspx,PUBLIC_REFERENCE,REVIEW_REQUIRED,BLOCKED,Exact official layer and allowed retention and reuse require verification
+bihar_sec,https://gis.bihar.gov.in/DEPTS/secb.aspx,PUBLIC_REFERENCE,REVIEW_REQUIRED,BLOCKED,Official electoral interface is a source lead for urban ward metadata
+bihar_ward_layer,https://gisserver.bihar.gov.in/arcgis/rest/services/AdministrativrBoundaries/Ward/MapServer/0,PUBLIC_REFERENCE,REVIEW_REQUIRED,BLOCKED,Official identity and schema observed; geometry revision and reuse rights unverified

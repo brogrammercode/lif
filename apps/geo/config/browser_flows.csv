@@ -1,0 +1,6 @@
+flow_id,source_id,field,action,navigation_url,download_url,status,evidence_url,checked_on
+sec_form6,bihar_sec_form6,delimitation,REFERENCE,https://sec.bihar.gov.in/ForPublic/NagarNikayPopulationReport.aspx,,ELIGIBLE,https://sec.bihar.gov.in/SECOfficial/TermsConditions.aspx,2026-12-28
+sec_polling,bihar_sec,polling,REFERENCE,https://sec.bihar.gov.in/forpublic/ListOfPollingBooth.aspx,,REVIEW_REQUIRED,https://sec.bihar.gov.in/SECOfficial/TermsConditions.aspx,2026-12-28
+google_targeted,google_maps,reference,REFERENCE,https://www.google.com/maps,,MANUAL_REFERENCE_ONLY,https://www.google.com/help/terms_maps/,2026-12-28
+google_collection,google_maps,reference,DOWNLOAD,https://www.google.com/maps,,BLOCKED_TERMS,https://www.google.com/help/terms_maps/,2026-12-28
+geofabrik_checksum,geofabrik_checksum,checksum,DOWNLOAD,https://download.geofabrik.de/asia/india/eastern-zone/index.html,https://download.geofabrik.de/asia/india/eastern-zone/eastern-zone-260101.osm.pbf.md5,ELIGIBLE,https://www.openstreetmap.org/copyright,2026-12-28

@@ -1,0 +1,2 @@
+state_code,state_code_system,district_code,district_code_system,ulb_code,ulb_code_system,district,name,ulb_type,aliases,effective_from,effective_to,observed_on,source_id,source_url
+IN-BR,ISO-3166-2,224,Bihar GIS DIST_CODE,249630,Bihar SEC GIS ULB_CODE,Bhagalpur,Bhagalpur Nagar Nigam,Nagar Nigam,Bhagalpur Municipal Corporation,,,2026-12-28,bihar_ward_layer,https://gisserver.bihar.gov.in/arcgis/rest/services/AdministrativrBoundaries/Ward/MapServer/0

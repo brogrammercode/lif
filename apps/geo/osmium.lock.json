@@ -1,0 +1,11 @@
+{
+  "abi": "cp314-win_amd64",
+  "wheels": [
+    {
+      "name": "osmium",
+      "version": "4.4.0",
+      "url": "https://files.pythonhosted.org/packages/aa/d7/69c784b9c653602100a1d9da839d7a996a24456581ecdbe19d0e28ce09c6/osmium-4.4.0-cp314-cp314-win_amd64.whl",
+      "sha256": "0dbf5e72b057744d297e65d3bcce2ca0159820952f3cfd26328db7fd41b4f07e"
+    }
+  ]
+}

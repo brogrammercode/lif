@@ -1,0 +1,6 @@
+observation_id,source_id,source_record_id,name,category,coordinate_role,latitude,longitude
+alpha,fixture_a,one,Synthetic Shop,RETAIL,ACTUAL,25.0000,87.0000
+beta,fixture_a,two,Synthetic Shop,RETAIL,ACTUAL,25.0001,87.0000
+gamma,fixture_b,three,Synthetic Shop,RETAIL,ACTUAL,25.0002,87.0000
+delta,fixture_c,four,Synthetic Shop,RETAIL,ANCHOR,25.0002,87.0000
+epsilon,fixture_a,one,Synthetic Shop,RETAIL,ACTUAL,25.1000,87.0000

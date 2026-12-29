@@ -1,0 +1,5 @@
+/.runtime/
+/.venv/
+/managed/
+__pycache__/
+.pytest_cache/

@@ -1,0 +1,8 @@
+source_id,mode,request_shape,categories,field,required,status
+fixture_ranked,fixture,CIRCLE,*,fixture,YES,FIXTURE
+fixture_rectangular,fixture,RECTANGLE,EDUCATION|HEALTHCARE,fixture,YES,FIXTURE
+overture_places,partition,PARTITION,*,poi,YES,LOCAL
+osm_eastern_zone,graph,PARTITION,NATURAL|LOCALITY|ROAD_INFRASTRUCTURE|TRANSPORTATION|WATER|GOVERNMENT,named_features,NO,LOCAL
+bihar_ward_layer,reference,REFERENCE_CHECK,*,extent,NO,LIVE_REFERENCE
+bihar_public_layers,government,RECTANGLE,EDUCATION|HEALTHCARE|GOVERNMENT|SOCIAL_WELFARE,institution,YES,UNAVAILABLE
+google_maps,browser,CIRCLE,*,reference,NO,UNAVAILABLE

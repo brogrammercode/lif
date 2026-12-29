@@ -1,0 +1,18 @@
+source_id,field,acquire,process,retain,export,derive,expires_on,evidence_url,revision,attribution
+bihar_ward_layer,metadata,REFERENCE_ONLY,REFERENCE_ONLY,DENY,REFERENCE_ONLY,DENY,2027-12-28,https://gisserver.bihar.gov.in/arcgis/rest/services/AdministrativrBoundaries/Ward/MapServer/0,bihar-reference-1,Bihar GIS Ward service
+bihar_ward_layer,identity,REFERENCE_ONLY,REFERENCE_ONLY,ALLOW,REFERENCE_ONLY,REFERENCE_ONLY,2027-12-28,https://gisserver.bihar.gov.in/arcgis/rest/services/AdministrativrBoundaries/Ward/MapServer/0,bihar-reference-1,Bihar GIS Ward service
+bihar_ward_layer,extent,REFERENCE_ONLY,REFERENCE_ONLY,DENY,REFERENCE_ONLY,DENY,2027-12-28,https://gisserver.bihar.gov.in/arcgis/rest/services/AdministrativrBoundaries/Ward/MapServer/0,bihar-reference-1,Bihar GIS Ward service
+bihar_ward_layer,point_count,REFERENCE_ONLY,REFERENCE_ONLY,DENY,REFERENCE_ONLY,DENY,2027-12-28,https://gisserver.bihar.gov.in/arcgis/rest/services/AdministrativrBoundaries/Ward/MapServer/0,bihar-reference-1,Bihar GIS Ward service
+bihar_ward_layer,geometry,REVIEW_REQUIRED,REVIEW_REQUIRED,REVIEW_REQUIRED,REVIEW_REQUIRED,REVIEW_REQUIRED,,https://gisserver.bihar.gov.in/arcgis/rest/services/AdministrativrBoundaries/Ward/MapServer/0,bihar-reference-1,Bihar GIS Ward service
+bihar_sec,delimitation,REVIEW_REQUIRED,REVIEW_REQUIRED,REVIEW_REQUIRED,REVIEW_REQUIRED,REVIEW_REQUIRED,,https://sec.bihar.gov.in/InstructionLetterReportNP.aspx,bihar-reference-1,Bihar State Election Commission
+bihar_sec_form6,delimitation,REFERENCE_ONLY,REFERENCE_ONLY,DENY,REFERENCE_ONLY,DENY,2027-12-28,https://sec.bihar.gov.in/ForPublic/NagarNikayPopulationReport.aspx,bihar-form6-reference-1,Bihar State Election Commission
+overture_places,poi,ALLOW,ALLOW,ALLOW,REFERENCE_ONLY,ALLOW,2027-12-28,https://docs.overturemaps.org/attribution/,overture-2026-12-16,Overture Maps Foundation and upstream contributors
+osm_eastern_zone,poi,ALLOW,ALLOW,ALLOW,REFERENCE_ONLY,ALLOW,2027-12-28,https://www.openstreetmap.org/copyright,osm-odbl-1,OpenStreetMap contributors
+osm_overpass,poi,ALLOW,ALLOW,ALLOW,REFERENCE_ONLY,ALLOW,2027-12-28,https://www.openstreetmap.org/copyright,osm-odbl-1,OpenStreetMap contributors
+osm_eastern_zone,named_features,ALLOW,ALLOW,ALLOW,REFERENCE_ONLY,ALLOW,2027-12-28,https://www.openstreetmap.org/copyright,osm-odbl-1,OpenStreetMap contributors
+bihar_public_layers,metadata,REFERENCE_ONLY,REFERENCE_ONLY,DENY,REFERENCE_ONLY,DENY,2027-12-28,https://gisserver.bihar.gov.in/arcgis/rest/services,gov-facility-meta-1,Bihar GIS service catalogue
+bihar_public_layers,institution,REVIEW_REQUIRED,REVIEW_REQUIRED,REVIEW_REQUIRED,REVIEW_REQUIRED,REVIEW_REQUIRED,,https://gisserver.bihar.gov.in/arcgis/rest/services,gov-facility-meta-1,Bihar GIS service catalogue
+bihar_sec,polling,REVIEW_REQUIRED,REVIEW_REQUIRED,REVIEW_REQUIRED,REVIEW_REQUIRED,REVIEW_REQUIRED,,https://sec.bihar.gov.in/forpublic/ListOfPollingBooth.aspx,sec-polling-1,Bihar State Election Commission
+geofabrik_checksum,checksum,ALLOW,ALLOW,ALLOW,ALLOW,DENY,2027-12-28,https://www.openstreetmap.org/copyright,geofabrik-checksum-1,Geofabrik and OpenStreetMap contributors
+geofabrik_index,metadata,REFERENCE_ONLY,REFERENCE_ONLY,DENY,REFERENCE_ONLY,DENY,2027-12-28,https://www.openstreetmap.org/copyright,geofabrik-checksum-1,Geofabrik and OpenStreetMap contributors
+google_maps,reference,REVIEW_REQUIRED,REVIEW_REQUIRED,DENY,DENY,DENY,,https://www.google.com/help/terms_maps/,google-browser-terms-1,Google

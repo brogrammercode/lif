@@ -1,0 +1,5 @@
+{
+  "fast": {"max_unresolved_ratio": 0.5, "max_recovery_passes": 1, "require_exact_coverage": false},
+  "standard": {"max_unresolved_ratio": 0.25, "max_recovery_passes": 2, "require_exact_coverage": true},
+  "exhaustive": {"max_unresolved_ratio": 0.1, "max_recovery_passes": 3, "require_exact_coverage": true}
+}
